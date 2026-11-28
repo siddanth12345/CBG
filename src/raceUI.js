@@ -1,5 +1,6 @@
 // Race HUD: a progress bar with a dot per racer, your place, and the track name. Only shown in race matches.
 import { S, raceStandings } from './gameCore.js';
+import { debrisWarn } from './raceTracks.js';
 
 let box = null, bar = null, info = null;
 const dots = new Map();
@@ -18,8 +19,9 @@ export function tickRace() {
     if (rbar && S.replay) { const c = replayClock(), el = rbar.querySelector('[data-clock]'); if (c && el) { const v = clk(c.t) + ' / ' + clk(c.total); if (el.textContent !== v) el.textContent = v; } }
     spectate();
     const on = !!(S.race && S.match && S.match.race && S.gameState === 'playing');
-    if (!on) { if (box) box.style.display = 'none'; return; }
+    if (!on) { if (box) box.style.display = 'none'; debrisHud(false); return; }
     ensure(); box.style.display = 'block';
+    debrisHud(true);
     const st = raceStandings(), me = st.findIndex(x => x.f.slot === (S.mySlot || 0));
     info.textContent = `${S.race.name.toUpperCase()}  •  ${me >= 0 ? ord(me + 1) + ' of ' + st.length : ''}  •  ${Math.max(0, Math.ceil((S.timeLeft || 0) / 60))}s`;
     for (const [k, el] of dots) if (!st.some(x => x.f.slot === k)) { el.remove(); dots.delete(k); }
@@ -112,4 +114,22 @@ function spectate() {
         sbar.innerHTML = `<span>🏁 You finished!${me._finT ? ' ' + fmt(me._finT) : ''} Spectating:</span>${live.map((f) => `<button data-sp="${f.slot}" class="${S.raceCam === f.slot ? 'on' : ''}" style="border-left:6px solid ${esc(f.color)}">${esc(f.name)}</button>`).join('')}<button data-sx="replay">▶ Replay my run</button>${live.some(f => !f.isAI) ? '' : '<button data-sx="skip">⏭ Results now</button>'}`;
     }
     sbar.style.display = 'flex';
+}
+
+// ---------------------------------------------------------------- debris warning: text up top + arrows on the right edge for every shot that is still off-screen
+let dWarn = null, dEdge = null; const dMarks = [];
+function debrisHud(on) {
+    if (!dWarn) {
+        if (!on) return;
+        dWarn = document.createElement('div'); dWarn.textContent = '⚠ DEBRIS INCOMING ⚠';
+        dWarn.style.cssText = 'position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:45;pointer-events:none;font:900 22px system-ui,sans-serif;letter-spacing:.14em;color:#fecaca;background:rgba(127,29,29,.78);border:2px solid #ef4444;border-radius:12px;padding:6px 18px;text-shadow:0 0 10px #ef4444;display:none';
+        dEdge = document.createElement('div'); dEdge.style.cssText = 'position:fixed;right:0;top:0;bottom:0;width:46px;z-index:44;pointer-events:none;background:linear-gradient(270deg,rgba(239,68,68,.55),rgba(239,68,68,0));display:none';
+        document.body.append(dWarn, dEdge);
+    }
+    const t = S.race ? S.race.t : 0, marks = on ? (S.debrisMarks || []) : [], warn = on && debrisWarn(t);
+    const show = warn || marks.length > 0;
+    dWarn.style.display = show ? 'block' : 'none'; dEdge.style.display = show ? 'block' : 'none';
+    if (show) { const k = 0.65 + 0.35 * Math.sin(t * 0.35); dWarn.style.opacity = k.toFixed(2); dEdge.style.opacity = (warn ? k : 0.7).toFixed(2); }
+    while (dMarks.length < Math.min(marks.length, 40)) { const m = document.createElement('div'); m.textContent = '◀'; m.style.cssText = 'position:fixed;right:6px;z-index:46;pointer-events:none;font:900 22px system-ui;color:#fff;text-shadow:0 0 8px #ef4444,0 0 3px #000;display:none'; document.body.appendChild(m); dMarks.push(m); }
+    dMarks.forEach((m, i) => { const y = marks[i]; if (y === undefined) { m.style.display = 'none'; return; } m.style.display = 'block'; m.style.top = `calc(${(y * 100).toFixed(1)}% - 14px)`; });
 }

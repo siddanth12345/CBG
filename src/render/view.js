@@ -469,6 +469,13 @@ export class View {
         }
     }
 
+    /** race debris that is still off the right edge of the screen: where (0..1 down the screen) to draw its warning arrow */
+    updateDebris() {
+        const R = S.race, out = []; S.debrisMarks = out;
+        if (!R || !R.shots || !(S.match && S.match.race)) return;
+        for (const q of R.shots) { const p = this.v2.set(wx(q.x), wy(q.y), 0).project(this.camera); if (p.x > 0.97 && p.x < 12) out.push(Math.max(0.06, Math.min(0.94, -p.y * 0.5 + 0.5))); }
+    }
+
     /** The aim matrix is measured from the player (the camera no longer sits on the map centre). */
     updateAimOrigin() {
         const me = fighters[S.mySlot || 0] || p1;
@@ -485,7 +492,7 @@ export class View {
         if (demo !== this._demo) { this._demo = demo; this.showcase.show(demo); if (!demo) { this.showcase.release(); this.camDist = 0; } }
         this.syncWorld();
         if (demo) this.showcase.place(dt);
-        else { this.placeCamera(dt); this.updateAim(); this.updateAimOrigin(); }
+        else { this.placeCamera(dt); this.updateAim(); this.updateAimOrigin(); this.updateDebris(); }
 
         // screen shake (the original shook the canvas by up to +-shake/2 pixels)
         if (S.screenShake > 0 && !dramaticZoom.active) {

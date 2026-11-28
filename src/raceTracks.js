@@ -92,11 +92,13 @@ export function raceTrack(map) {
             const r = Math.round(900 * 0.6), cx = prev.r + h.gap / 2, o = { by: prev.y, r, sp: (R() < 0.5 ? -1 : 1) * 0.0085, ph: R() * 1.5 };
             const pp = { x: cx - r, y: prev.y, w: r * 2, plus: o }; o.p = pp; nodes.push({ l: pp.x, r: pp.x + pp.w, y: prev.y, dyn: 2 }); obs.plus.push(o);
         }
-        if (boxEl(h, 1) && !h.dyn && (nrm + 1) % 10 === 0) { h.w = BOXW; h.box = 1; }      // every checkpoint platform carries a solid glass cube as wide as the platform
+        const elig = !(h.dyn || h.plus || h.cloud || h.fin);             // platforms that can be a checkpoint
+        const isCp = elig && (nrm + 1) % 10 === 0;
+        if (isCp) { if (h.w < BOXW) h.w = BOXW; h.box = 1; }      // ONLY checkpoint platforms carry a solid glass cube (besides the elevators); on a wide platform it stands at the far end
         x += h.gap; y += h.rise;
         const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
         const n = { l: x, r: x + h.w, y, dyn: h.dyn || 0 };
-        platforms.push(p); nodes.push(n); n.p = p; if (!h.dyn) { nrm++; if (nrm % 10 === 0) n.cp = 1; }  // a checkpoint on every 10th ordinary platform (trap / plus platforms are skipped, the next normal one takes it)
+        platforms.push(p); nodes.push(n); n.p = p; if (elig) { nrm++; if (h.box) n.cp = 1; }  // a checkpoint on every 10th ordinary platform (trap / plus platforms are skipped, the next normal one takes it)
         if (h.cloud) obs.cloud.push({ x0: prev.r - 10, x1: x + 10, y0: Math.min(prev.y, y) - 340, y1: y + 30 });
         x += h.w; prev = n;
     });
@@ -115,7 +117,7 @@ export function raceTrack(map) {
             }
         }
     }
-    for (const p of platforms) if (p.box) { p.fixed = true; obs.box.push({ x: p.x, w: p.w, top: p.y - p.w, y: p.y, open: -1 }); }      // open side faces the start line
+    for (const p of platforms) if (p.box) { p.fixed = true; obs.box.push({ x: p.x + p.w - BOXW, w: BOXW, top: p.y - BOXW, y: p.y, open: -1 }); }      // open side faces the start line
     if (map === 'sunny') for (const p of platforms) if (p.dyn === 'liftU' || p.dyn === 'liftD') obs.box.push({ p, w: p.w, open: 1 });      // the lift is a glass box: closed on the gap side, top, front and back; the doorway faces the platform ahead
     const last = platforms[platforms.length - 1];
     for (const b of obs.box) if (!b.p) platforms.push({ x: b.x, y: b.top, w: b.w, roof: 1, fixed: true });      // the roof of a solid cube is a one-way platform: jump up through it from inside, then walk on
@@ -140,3 +142,7 @@ export function galeOf(slot, t) {
     const r = rng(hash('g' + k + ':' + slot)), a = r() * Math.PI * 2;
     return { k, age, ox: (r() - 0.5) * 360, oy: (r() - 0.5) * 220, ax: Math.cos(a), ay: Math.sin(a), ang: a };
 }
+
+/** race debris: a volley every 5 s, announced 1.5 s ahead. Everything is a pure function of the race clock so guests show the warning too */
+export const DEBRIS = { first: 360, period: 300, warn: 90, count: 24 };
+export const debrisWarn = (t) => t >= DEBRIS.first - DEBRIS.warn && (t < DEBRIS.first || (t - DEBRIS.first) % DEBRIS.period >= DEBRIS.period - DEBRIS.warn);

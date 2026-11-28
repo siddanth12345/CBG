@@ -5,7 +5,7 @@
 //  3800 x 2100. The 3D renderer only *reads* this state; the `fx(...)` hooks and
 //  presentation fields (attackKind, specialKind, ...) never feed back in.
 // ============================================================================
-import { raceTrack, spinAngle, shotPos, plusSolid, galeOf, GALE, LIFT_TRAVEL } from './raceTracks.js';
+import { raceTrack, spinAngle, shotPos, plusSolid, galeOf, GALE, LIFT_TRAVEL, DEBRIS } from './raceTracks.js';
 import { BW_KEYS, bwEval } from './bwSword.js';
 import { MELEE, buildMelee } from './melees.js';
 import { tickExtras, notify, showReward } from './hudExtras.js';
@@ -5941,12 +5941,12 @@ function updateRaceObs(R) {
     // random projectiles: normal, fast and homing ones, always launched from ahead of a racer and flying back towards the start
     const sh = R.shots || (R.shots = []);
     const live = act.filter(f => !f._finT);
-    if (t > RACE_GRACE + 60 && live.length && (R.nextShot = (R.nextShot || 0) - 1) <= 0) {
-        R.nextShot = (28 + Math.floor(Math.random() * 40)) / 1.4;      // 1.4x as many projectiles
-        if (sh.length < 20) {
-            const tg = live[Math.floor(Math.random() * live.length)], r = Math.random(), k = r < 0.5 ? 1 : 0;
-            sh.push({ x: tg.x + 1100 + Math.random() * 500, y: tg.y + (Math.random() - 0.5) * 220, vx: k === 1 ? -19 - Math.random() * 4 : -8 - Math.random() * 3, vy: 0, k, life: 420 });
-        }
+    if (live.length && t >= DEBRIS.first && (t - DEBRIS.first) % DEBRIS.period === 0) { R.vq = R.vq || []; for (let i = 0; i < DEBRIS.count; i++) R.vq.push({ at: t + i * 4, who: i }); }      // a volley every 5 s: 3x the old number of projectiles, fired one after another over ~1.5 s
+    if (R.vq && R.vq.length) for (let i = R.vq.length - 1; i >= 0; i--) {
+        const e = R.vq[i]; if (e.at > t) continue; R.vq.splice(i, 1);
+        if (!live.length || sh.length >= 140) continue;
+        const tg = live[e.who % live.length], k = Math.random() < 0.5 ? 1 : 0;
+        sh.push({ x: tg.x + 2200 + Math.random() * 1000, y: tg.y + (Math.random() - 0.5) * 260, vx: k === 1 ? -19 - Math.random() * 4 : -8 - Math.random() * 3, vy: 0, k, life: 840 });      // 2x the range: spawned twice as far ahead and flying twice as long
     }
     for (let i = sh.length - 1; i >= 0; i--) {
         const q = sh[i]; q.life--;
@@ -5958,7 +5958,7 @@ function updateRaceObs(R) {
         let hit = false;
         if (inGlass(R, q.x, q.y)) { sh.splice(i, 1); continue; }               // glass stops projectiles
         for (const f of live) if (f.invincibleTimer <= 0 && !(f._oc > 0) && !inGlass(R, f.x, f.y) && Math.abs(f.x - q.x) < f.width / 2 + 26 && Math.abs(f.y - q.y) < f.height / 2 + 26) { obsHit(f, -1, -0.3, q.k === 1 ? 15 : 12, q.k === 1 ? 9 : 8, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 30); f._oc = Math.max(f._oc, f.hitstun + 30); hit = true; break; }
-        if (hit || q.life <= 0 || (live.length && q.x < Math.min(...live.map(f => f.x)) - 1800)) sh.splice(i, 1);
+        if (hit || q.life <= 0 || (live.length && q.x < Math.min(...live.map(f => f.x)) - 3600)) sh.splice(i, 1);
     }
     for (const f of act) {
         if (f._finT) continue;
