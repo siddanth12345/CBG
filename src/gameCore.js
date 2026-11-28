@@ -205,7 +205,7 @@ export function setRaceArena(m) {
     setArena('lobby', base === 'sunny' ? 'sunny' : base === 'horizon' || base === 'bighorizon' ? 'horizon' : base === 'lava' || base === 'biglava' ? 'lava' : 'frontier');
     Object.assign(STAGE, t.stage); STAGE.platforms = t.platforms;
     WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - 1800);      // a longer world for the long track
-    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
+    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
     resetHazards();
 }
 /** where the two duel fighters start on the current arena (the big arenas are far from the small one's coordinates) */
@@ -3013,6 +3013,13 @@ class AIBot extends Fighter {
      *  and (from Medium up) use the character's own moves for movement: Side-F dash over big gaps, Up-F to climb back. Quality 0.15 (Easy) .. 1 (Apex). */
     raceDrive(target) {
         this.isShielding = false; this.shieldHold = 0; this.actionTimer++;
+        { const R0 = S.race, tt = R0.t | 0;                          // anti-stall: a racer that makes no progress for 8 s is put back on the last platform it got to (bots that get juggled by the track or keep missing a jump)
+          if (this._rbX === undefined || this.x > this._rbX + 30) { this._rbX = this.x; this._rbT = tt; }
+          if (R0.obs.dyn.some(d => (d.kind === 'liftU' || d.kind === 'liftD') && this.x > d.p.x - 40 && this.x < d.p.x + d.p.w + 40 && Math.abs(this.y - d.p.y) < 700)) this._rbT = tt;
+          if (tt - this._rbT > 480 && this.x < R0.finishX) {
+              let k = -1; for (let i = 0; i < R0.nodes.length; i++) { const n = R0.nodes[i]; if (!n.dyn && n.l <= this._rbX + 40) k = i; }
+              if (k >= 0) { const n = R0.nodes[k]; this.x = (n.l + n.r) / 2; this.y = n.y - this.height / 2 - 2; this.px = this.x; this.py = this.y; this.vx = this.vy = 0; this.hitstun = 0; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 60); this._rbX = this.x; this._rbT = tt; fx('hit', this.x, this.y, 10, 0); }
+          } }
         if (this.hitstun > 0 || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.freezeTimer > 0) return;
         const q = RACE_Q[this.diff || this.level] ?? 0.55, T = RACE_TUNE[this.char] || RACE_TUNE._;
         const R = S.race, N = R.nodes, hh = this.height / 2, feet = this.y + hh, cap = 8.2 * Math.max(0.93, charOf(this.char).walk) * (0.78 + 0.16 * q);
@@ -3023,7 +3030,7 @@ class AIBot extends Fighter {
         if (nxt < 0) nxt = N.length - 1;
         const nn = N[nxt];
         for (const d of R.obs.dyn) if ((d.kind === 'liftU' || d.kind === 'liftD') && this.grounded && Math.abs(feet - d.p.y) < 12 && this.x > d.p.x && this.x < d.p.x + d.p.w) {     // on a lift: wait until it has carried us all the way
-            const end = d.p.by + (d.kind === 'liftU' ? -LIFT_TRAVEL : LIFT_TRAVEL);
+            const end = d.p.by + (d.kind === 'liftU' ? -(d.p.tr || LIFT_TRAVEL) : (d.p.tr || LIFT_TRAVEL));
             if (Math.abs(d.p.y - end) > 40) { const gl = R.map === 'sunny' ? galeOf(this.slot, R.t) : null, cx = d.p.x + d.p.w / 2; this.vx = this.vx * 0.5 + Math.max(-5, Math.min(5, (cx - this.x) * 0.12)) - (gl ? gl.ax * 0.9 : 0); this.facing = 1; return; }      // ride it out: stay on the middle and lean into the gale
         }
         const galeNow = R.map === 'sunny' ? galeOf(this.slot, R.t) : null, qq = RACE_Q[this.diff || this.level] ?? 0.55;
@@ -5611,7 +5618,7 @@ function startMatchSequence(mode, cfg) {
         const sdPick = cfg.mode === 'sudden', raceM = cfg.mode === 'race' || !!cfg.race, sub = !raceM && cfg.mode === 'koth' ? 'koth' : null;
         if (sub === 'koth') cfg.map = HILL_MAP;                          // King of the Hill is always on Sunny Hill
         S.match = {
-            teams: !!cfg.teams, startDamage: sdPick ? 200 : clampN(+cfg.startDamage || 0, 0, 249), stocks: sdPick ? 1 : (cfg.stocks || 3),
+            quick: !!cfg.quick, teams: !!cfg.teams, startDamage: sdPick ? 200 : clampN(+cfg.startDamage || 0, 0, 249), stocks: sdPick ? 1 : (cfg.stocks || 3),
             mode: cfg.mode === 'timer' || raceM || sub ? 'timer' : sdPick ? 'sudden' : 'stock', sub, timeLimit: lim,
             items: raceM ? { on: true, types: ITEM_TYPES.slice(), interval: 10 } : ic.on ? { on: true, types: (ic.types || []).filter(t => ITEM_TYPES.includes(t)), interval: clampN(+ic.interval || 15, 5, 60) } : { on: false, types: [], interval: 15 },
         };
@@ -5847,13 +5854,14 @@ function endGame(winnerText, winnerRole = null) {
             awardMatch({ st: st0, won: race ? !!race.time && race.place === 1 : /YOU WIN|PLAYER 1 WINS/.test(winnerText), char: v ? v.char : 'luminent', mode: S.gameMode, ranked: !!S.ranked || !!S.rankedQ, chaos: !!S.chaos, race, secs: race ? Math.max(1, (S.race.t || 0) / 60) : st0.frames / 60 });
         } catch (e) { /* progress is optional */ }
     }
-    const customMatch = !!S.match && !S.viaQueue && !S.ranked && !S.rankedQ;           // custom matches (lobby or private room) give no coins, challenges or rating
+    const customMatch = !!S.match && !S.match.quick && !S.viaQueue && !S.ranked && !S.rankedQ;           // custom matches (lobby or private room) give no coins, challenges or rating
     if (customMatch && S.gameState === 'playing' && !S.rewardShown && !S.demo && S.gameMode !== 'training') { S.rewardShown = true; try { notify('Custom match: no coins or rating'); } catch (e) { /* hud */ } }
     else if (S.gameState === 'playing' && !S.rewardShown && !S.demo && S.gameMode !== 'training') {
         S.rewardShown = true; if (!S.stats) S.stats = newStats();
         const v = viewerFighter(), won = /YOU WIN|PLAYER 1 WINS/.test(winnerText);
         S.stats.deaths = v ? v.deaths : 0; S.stats.kills = v ? v.kills : 0;
-        try { showReward(reportMatch(S.stats, { won, char: v ? v.char : 'luminent', mode: S.gameMode, ranked: !!S.ranked || !!S.rankedQ, online: !!S.rankedQ, opp: S.oppRating || 0, draw: /DRAW/.test(winnerText), secs: S.stats.frames / 60, maxDmg: S.stats.maxDmg })); } catch (e) { /* meta is optional */ }
+        let racePlace = 0; if (S.race && S.match && S.match.race) { try { const me = raceResults().find(r => r.slot === (v ? v.slot : 0)); if (me) racePlace = me.time ? me.place : 5; } catch (e) { /* none */ } }
+        try { showReward(reportMatch(S.stats, { racePlace, won, char: v ? v.char : 'luminent', mode: S.gameMode, ranked: !!S.ranked || !!S.rankedQ, online: !!S.rankedQ, opp: S.oppRating || 0, draw: /DRAW/.test(winnerText), secs: S.stats.frames / 60, maxDmg: S.stats.maxDmg })); } catch (e) { /* meta is optional */ }
     }
     if (S.clipsPend && S.clipsPend.length) { S.clipsPend[S.clipsPend.length - 1].final = true; for (const c of S.clipsPend) finishClip(c); S.clipsPend = []; }      // the KO that ended the match is already slowed by the game itself
     S.gameState = 'gameover';
@@ -5906,7 +5914,7 @@ function updateRaceObs(R) {
     for (const d of O.dyn) {                                         // trap platforms
         const p = d.p;
         if (d.kind === 'liftU' || d.kind === 'liftD') {              // Sunny Hill lift: stand on it and it rises (white circle with an up arrow) or sinks; empty, it drifts back
-            const hi = p.by + (d.kind === 'liftU' ? -LIFT_TRAVEL : LIFT_TRAVEL);
+            const hi = p.by + (d.kind === 'liftU' ? -(p.tr || LIFT_TRAVEL) : (p.tr || LIFT_TRAVEL));
             const riders = act.filter(f => f.grounded && Math.abs(f.y + f.height / 2 - p.y) < 10 && f.x > p.x - 6 && f.x < p.x + p.w + 6);
             for (const f of riders) f._liftT = R.t;
             const tgt = riders.length ? hi : p.by;
@@ -5964,6 +5972,10 @@ function updateRaceObs(R) {
             }
         }
         f._bxp = f.x;
+        for (const w of O.wall || []) {                              // grassy walls above and below the elevators: solid from the sides
+            const hw = f.width / 2 + 4; if (f.x < w.x0 - hw || f.x > w.x1 + hw || f.y + f.height / 2 < w.a || f.y - f.height / 2 > w.b) continue;
+            const left = f.x < (w.x0 + w.x1) / 2; f.x = left ? w.x0 - hw : w.x1 + hw; if (left ? f.vx > 0 : f.vx < 0) f.vx = 0;
+        }
         for (const w of O.wind || []) if (f.x > w.x0 && f.x < w.x1 && f.y > w.y0 && f.y < w.y1 && f.hitstun <= 0 && !inGlass(R, f.x, f.y)) {      // the headwind over a descent: 3x a gale's push, always on
             f.vx = Math.max(-26, Math.min(26, f.vx + w.ax * GALE.accel * 3)); f.vy = Math.max(-17, Math.min(20, f.vy + w.ay * GALE.accel * 3 * 0.9));
         }

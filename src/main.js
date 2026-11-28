@@ -16,7 +16,7 @@ import {
 } from './gameCore.js';
 import { MetaUI } from './metaUI.js';
 import { initKills, tickKills } from './killsUI.js';
-import { tierOf, getMeta, botFor } from './meta.js';
+import { tierOf, getMeta, botFor, BOT_NAMES } from './meta.js';
 import { held, actionsFor, getNfToggle, toggleNeutral, neutralLatched } from './controls.js';
 import { TouchControls } from './touch.js';
 import { LayoutEditor } from './layoutUI.js';
@@ -316,9 +316,9 @@ for (const [id, mode] of [['easyModeBtn', 'easy'], ['mediumModeBtn', 'medium'], 
     if (rb) rb.addEventListener('click', () => {
         audio.init(); S.ranked = false; S.freeBot = false; S.rankBot = null;
         const ids = CHAR_IDS, ch = ids[Math.floor(Math.random() * ids.length)], map = MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)];
-        const me = displayName() || 'You';
-        showRoulette(ch, () => startMatchSequence('lobby', { mySlot: 0, teams: false, startDamage: 0, stocks: 99, mode: 'race', timeLimit: 5, map, race: true, hazards: true, items: { on: false, types: [] },
-            players: [{ slot: 0, name: me, team: 'a', char: ch, bot: null }, ...[1, 2, 3].map(i => ({ slot: i, name: 'Racer ' + i, team: 'a', char: ch, bot: 'hard' }))] }));
+        const me = displayName() || 'You', rb = botFor(getMeta().rating).bot;       // the racers are as good as the bots your rank would face
+        showRoulette(ch, () => startMatchSequence('lobby', { mySlot: 0, teams: false, startDamage: 0, stocks: 99, mode: 'race', timeLimit: 5, map, race: true, quick: true, hazards: true, items: { on: false, types: [] },
+            players: [{ slot: 0, name: me, team: 'a', char: ch, bot: null }, ...[1, 2, 3].map(i => ({ slot: i, name: BOT_NAMES[rb] ? BOT_NAMES[rb].replace(' Bot', '') + ' ' + i : 'Racer ' + i, team: 'a', char: ch, bot: rb }))] }));
     });
 }
 for (const [id, bot] of [['expertModeBtn', 'expert'], ['masterModeBtn', 'master'], ['apexModeBtn', 'apex']]) {

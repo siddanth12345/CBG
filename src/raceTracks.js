@@ -35,15 +35,22 @@ export function raceTrack(map) {
     };
     const trap = th === 'sunny' ? null : th === 'frontier' ? 'star' : th === 'lava' ? 'fall' : null;
     // act 1: the hand-made chain of the map (scaled), then the first plus gap
-    base.slice(0, -1).forEach(([g, r, w]) => add(sc(g), sc(r), sc(w)));
-    if (map === 'sunny') {                                         // ten lift platforms spread over the course: 5 carry you very high, 5 very low (stand on one and it moves)
-        const TR = LIFT_TRAVEL;
-        for (let k = 0; k < 10; k++) {
-            const up = k % 2 === 0;
-            add(sc(200), sc(k % 3 === 0 ? -40 : 30), sc(240)); add(sc(210), sc(-30), sc(220)); add(sc(220), 0, sc(700), { rest: 1, stage: 1 });
-            add(sc(420), 0, BOX_W, { dyn: up ? 'liftU' : 'liftD', lift: 1 });          // the lift sits next to the platform AHEAD; the wide gap before it holds the big spiked hill (with a doorway at platform height)
-            add(sc(230), up ? -TR : TR, sc(520), { rest: 1 });
+    base.slice(0, map === 'sunny' ? -1 : 6).forEach(([g, r, w]) => add(sc(g), sc(r), sc(w)));
+    if (map === 'sunny') {                                         // six lift platforms in a random order, some carrying you a long way, some a short way; a lift can only go down once you have climbed enough
+        const trs = [1440, 2160, 2880, 3600], ups = [], downs = [];
+        for (let k = 0; k < 3; k++) { ups.push(trs[Math.floor(R() * 4)]); downs.push(trs[Math.floor(R() * 4)]); }
+        let height = 0; const seq = [];
+        while (ups.length || downs.length) {
+            const canDown = downs.length && height >= downs[0], canUp = ups.length;
+            const up = canUp && (!canDown || R() < 0.5);
+            if (!up && !canDown) { const t = downs.shift(); ups.push(t); continue; }       // (never happens: kept for safety)
+            const tr = up ? ups.shift() : downs.shift(); height += up ? tr : -tr; seq.push([up, tr]);
         }
+        seq.forEach(([up, TR], k) => {
+            add(sc(200), sc(k % 3 === 0 ? -40 : 30), sc(240)); if (k % 2 === 0) add(sc(210), sc(-30), sc(220)); add(sc(220), 0, sc(700), { rest: 1, stage: 1 });
+            add(sc(420), 0, BOX_W, { dyn: up ? 'liftU' : 'liftD', lift: 1, tr: TR });          // the lift sits next to the platform AHEAD; the wide gap before it holds the big spiked hill (with a doorway at platform height)
+            add(sc(230), up ? -TR : TR, sc(520), { rest: 1 });
+        });
     }
     // the creative middle: three-platform figures, picked at random for every course, each ending on a stage
     const FIG = {
@@ -51,22 +58,34 @@ export function raceTrack(map) {
         zig: [[150, -60, 140], [170, 80, 120], [150, -60, 140]], tiny: [[125, -20, 90], [135, 35, 90], [135, -35, 90]],
         longhop: [[190, 0, 260], [170, -40, 110], [200, 30, 260]], tower: [[130, -85, 110], [130, -85, 110], [130, 90, 120]],
         pits: [[160, 0, 300], [175, 0, 90], [175, 0, 300]], wave: [[150, -50, 140], [150, 0, 140], [150, 50, 140]],
+        steps4: [[140, -95, 140], [140, -95, 140], [140, -95, 150], [150, -95, 160]], canyon: [[200, 120, 200], [210, -120, 200], [210, 120, 200]],
+        needles: [[150, -25, 70], [160, 30, 70], [160, -30, 70], [170, 25, 70]], stilts: [[170, 0, 120], [190, -130, 100], [190, 130, 100]],
+        leapfrog: [[260, -20, 200], [150, 40, 90], [260, -20, 200]], spiral: [[150, -80, 150], [150, 10, 150], [150, -80, 150], [150, 10, 150]],
+        slide: [[130, 70, 150], [130, 70, 150], [130, 70, 150], [150, 0, 260]], islets: [[220, 20, 110], [230, -40, 110], [230, 30, 110]],
     };
-    const names = Object.keys(FIG);
+    const POOL = { frontier: ['stairsUp', 'zig', 'tiny', 'longhop', 'needles', 'leapfrog', 'steps4', 'stilts'], horizon: ['tiny', 'wave', 'islets', 'needles', 'spiral', 'zig', 'leapfrog'],
+        lava: ['pits', 'tiny', 'canyon', 'stilts', 'islets', 'zig', 'needles'], sunny: ['wave', 'longhop', 'stairsUp', 'stairsDown', 'zig', 'pits', 'slide'] };
+    const POOLM = { big: ['stairsUp', 'steps4', 'tower', 'spiral', 'zig', 'stilts', 'canyon'], bighorizon: ['canyon', 'slide', 'stairsDown', 'stilts', 'wave', 'steps4', 'islets'], biglava: ['steps4', 'spiral', 'stilts', 'canyon', 'zig', 'tower', 'pits'] };
+    const names = (POOLM[map] || POOL[th] || Object.keys(FIG)).slice(); if (names.length < 6) Object.keys(FIG).forEach(k => { if (!names.includes(k)) names.push(k); });
     const fig = (name) => FIG[name].forEach(([g, r, w], i) => add(g + Math.round((R() - 0.5) * 30), r + Math.round((R() - 0.5) * 24), w + Math.round((R() - 0.5) * 30), (i === 1 && trap && R() < 0.4) ? { dyn: trap } : null));
     const plusGap = () => add(sc(2200), 0, sc(560), { plus: 1 });       // the plus signs and their gaps are twice as big
     const bigGap = () => {
         if (th === 'horizon') { add(sc(640), sc(260), sc(440), { cloud: 1 }); add(sc(230), -sc(260), sc(440)); return; }
         add(sc(170), -12, sc(160), { dyn: trap }); add(sc(170), 18, sc(160), { dyn: trap }); add(sc(170), -12, sc(160), { dyn: trap }); add(sc(200), 6, sc(380));
     };
-    plusGap();
-    const order = []; for (let i = 0; i < 3; i++) order.push(names.splice(Math.floor(R() * names.length), 1)[0]);
-    order.forEach((n, i) => { fig(n); if (i === 0) plusGap(); if (i === 1) bigGap(); if (i === 2) plusGap(); });
-    bigGap();
+    // set pieces between the figures: every course gets its own mix, in its own order
+    const bridge = () => add(sc(240), 0, sc(1500 + Math.round(R() * 500)), { rest: 1 });
+    const dropShaft = () => { add(sc(200), sc(300), sc(220)); add(sc(210), sc(300), sc(200)); add(sc(210), sc(300), sc(220)); add(sc(220), -sc(300), sc(200)); add(sc(220), -sc(300), sc(200)); add(sc(220), -sc(300), sc(260)); };
+    const skyline = () => { add(sc(210), -sc(130), sc(200)); add(sc(220), -sc(130), sc(180)); add(sc(220), -sc(130), sc(180)); add(sc(230), sc(130), sc(200)); add(sc(230), sc(130), sc(200)); add(sc(230), sc(130), sc(240)); };
+    const PIECES = [plusGap, bigGap, bridge, th === 'frontier' || th === 'lava' ? dropShaft : skyline, th === 'sunny' ? skyline : bigGap];
+    const nFig = 3, order = []; for (let i = 0; i < nFig; i++) order.push(names.splice(Math.floor(R() * names.length), 1)[0]);
+    const pieces = PIECES.slice(); for (let i = pieces.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pieces[i], pieces[j]] = [pieces[j], pieces[i]]; }
+    if (!pieces.slice(0, nFig).includes(plusGap)) pieces[0] = plusGap;
+    order.forEach((n, i) => { fig(n); pieces[i](); });
     add(sc(2200), 0, sc(700), { plus: 1 });
     add(sc(230), 0, sc(1500), { rest: 1, fin: 1 });
     let x = START.x + START.w, y = START.y;
-    const platforms = [], obs = { spin: [], plus: [], shot: [], cloud: [], spike: [], box: [], wind: [] }, BOXW = BOX_W, boxEl = (h) => !(h.dyn || h.plus || h.rest || h.cloud || h.fin); let boxN = 0, nodes = [{ l: START.x, r: START.x + START.w, y: START.y }];
+    const platforms = [], obs = { spin: [], plus: [], shot: [], cloud: [], spike: [], box: [], wind: [], wall: [] }, BOXW = BOX_W, boxEl = (h) => !(h.dyn || h.plus || h.rest || h.cloud || h.fin); let boxN = 0, nodes = [{ l: START.x, r: START.x + START.w, y: START.y }];
     let prev = { l: START.x, r: START.x + START.w, y: START.y }, nrm = 0;
     hops.forEach((h, i) => {
         if (h.plus) {                                              // a big plus sign in the middle of the gap: its horizontal arm is a platform for part of every quarter turn
@@ -75,7 +94,7 @@ export function raceTrack(map) {
         }
         if (boxEl(h, 1) && !h.dyn && (nrm + 1) % 10 === 0) { h.w = BOXW; h.box = 1; }      // every checkpoint platform carries a solid glass cube as wide as the platform
         x += h.gap; y += h.rise;
-        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; }
+        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
         const n = { l: x, r: x + h.w, y, dyn: h.dyn || 0 };
         platforms.push(p); nodes.push(n); n.p = p; if (!h.dyn) { nrm++; if (nrm % 10 === 0) n.cp = 1; }  // a checkpoint on every 10th ordinary platform (trap / plus platforms are skipped, the next normal one takes it)
         if (h.cloud) obs.cloud.push({ x0: prev.r - 10, x1: x + 10, y0: Math.min(prev.y, y) - 340, y1: y + 30 });
@@ -84,6 +103,8 @@ export function raceTrack(map) {
     if (map === 'sunny') {                                     // BIG spiked hills in the gap before every lift: green rounded columns with spikes standing on their surface; a doorway at platform height lets you cross to the lift, but you can't climb the gap
         for (let i = 1; i < platforms.length - 1; i++) {
             const p = platforms[i], pv = platforms[i - 1], nx = platforms[i + 1]; if ((p.dyn !== 'liftU' && p.dyn !== 'liftD') || pv.dyn || nx.dyn) continue;
+            { const TRv = p.tr || LIFT_TRAVEL, upL = p.dyn === 'liftU', topY = p.by - (upL ? TRv : 0) - BOX_W - 120, botY = p.by + (upL ? 0 : TRv) + 260;       // plain grassy walls above and below every elevator, up to the boundaries, so nobody can fly past it
+              obs.wall.push({ x0: p.x - 6, x1: p.x + p.w + 6, a: Math.min(...nodes.map(n => n.y)) - 3000, b: topY }, { x0: p.x - 6, x1: p.x + p.w + 6, a: botY, b: Math.max(...nodes.map(n => n.y)) + 1500 }); }
             const y0 = p.by, up = p.dyn === 'liftU', lo = Math.max(...nodes.map(n => n.y)) + 1500, hi = Math.min(...nodes.map(n => n.y)) - 3000, lx1 = p.x + p.w;
             if (up) {                                                // AFTER an up lift: a spiked hill in the gap between the lift and the platform ahead, standing from the boundary up to just below the platform
                 const ax0 = lx1 + 10, ax1 = nx.x - 10; if (ax1 - ax0 >= 40) obs.spike.push({ dir: 1, x0: ax0, x1: ax1, a: nx.y + 100, b: lo });

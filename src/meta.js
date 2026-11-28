@@ -167,6 +167,7 @@ export function reportMatch(st, cx) {
         rank = { before, after: M.rating, tier: tierOf(M.rating), up: tierOf(M.rating).name !== tb.name && M.rating > before, down: tierOf(M.rating).name !== tb.name && M.rating < before };
         gain += cx.won ? 20 : 6;
     }
+    if (cx.racePlace) gain += [0, 40, 25, 15, 8][cx.racePlace] || 5;                  // races: a finishing bonus for the podium, a little for everyone else
     gain = Math.round(gain * mult);
     M.coins += gain; changed();
     return { gain, done, rank, coins: M.coins };

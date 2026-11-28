@@ -128,6 +128,13 @@ export function buildRaceObs(root) {
         });
         g.add(im, ic);
     }
+    if ((O.wall || []).length) {                                     // plain grassy walls above and below the elevators (no spikes)
+        const wm = new THREE.MeshStandardMaterial({ color: 0x4fae5a, roughness: 0.85, metalness: 0 });
+        for (const w of O.wall) {
+            const W = wx(w.x1) - wx(w.x0), H = Math.abs(wy(w.b) - wy(w.a)), cx = (wx(w.x0) + wx(w.x1)) / 2, cy = (wy(w.a) + wy(w.b)) / 2;
+            const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 300), wm); m.position.set(cx, cy, 0); g.add(m); addCull(m, w.x0, w.x1);
+        }
+    }
     if ((O.box || []).length) {                                      // glass cubes: closed on top, front, back and one side; the open side is the doorway
         const glassMat = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.17, depthWrite: false, side: THREE.DoubleSide });
         const frameMat = new THREE.LineBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.85 });
