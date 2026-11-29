@@ -115,6 +115,10 @@ export function raceTrack(map) {
                 obs.spike.push({ dir: -1, x0, x1, a: nx.y - 400, b: y0 + 80 }, { dir: -1, x0, x1, a: y0 - 320, b: hi });
                 obs.wind.push({ x0: x0 - 700, x1: lx1 + 700, y0: y0 - 2600, y1: y0 - 750, ax: -0.94, ay: 0.34 });      // a strong headwind up there (3x a gale, a wide zone) so nobody flies over the descent
             }
+            {   // the OTHER side of every elevator gets a pair of hills as well, with a doorway at platform height where you step in (up lifts) or out (down lifts)
+                const gx0 = up ? pv.x + pv.w + 56 : lx1 + 10, gx1 = up ? p.x - 4 : nx.x - 10, door = up ? y0 : nx.y;
+                if (gx1 - gx0 >= 40) obs.spike.push({ dir: -1, x0: gx0, x1: gx1, a: door - 320, b: hi }, { dir: 1, x0: gx0, x1: gx1, a: door + 100, b: lo });
+            }
         }
     }
     for (const p of platforms) if (p.box) { p.fixed = true; obs.box.push({ x: p.x + p.w - BOXW, w: BOXW, top: p.y - BOXW, y: p.y, open: -1 }); }      // open side faces the start line
@@ -144,5 +148,5 @@ export function galeOf(slot, t) {
 }
 
 /** race debris: a volley every 5 s, announced 1.5 s ahead. Everything is a pure function of the race clock so guests show the warning too */
-export const DEBRIS = { first: 360, period: 300, warn: 90, count: 24 };
-export const debrisWarn = (t) => t >= DEBRIS.first - DEBRIS.warn && (t < DEBRIS.first || (t - DEBRIS.first) % DEBRIS.period >= DEBRIS.period - DEBRIS.warn);
+export const DEBRIS = { first: 180, period: 480, warn: 90, count: 24 };      // first volley 3 s into the race; period = pause (8 s) after the last projectile is gone
+export const debrisWarn = (t, next) => next != null && next >= 0 && next - t <= DEBRIS.warn && next - t > -1;

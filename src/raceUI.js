@@ -126,7 +126,7 @@ function debrisHud(on) {
         dEdge = document.createElement('div'); dEdge.style.cssText = 'position:fixed;right:0;top:0;bottom:0;width:46px;z-index:44;pointer-events:none;background:linear-gradient(270deg,rgba(239,68,68,.55),rgba(239,68,68,0));display:none';
         document.body.append(dWarn, dEdge);
     }
-    const t = S.race ? S.race.t : 0, marks = on ? (S.debrisMarks || []) : [], warn = on && debrisWarn(t);
+    const t = S.race ? S.race.t : 0, marks = on ? (S.debrisMarks || []) : [], warn = on && debrisWarn(t, S.race && S.race.nextV);
     const show = warn || marks.length > 0;
     dWarn.style.display = show ? 'block' : 'none'; dEdge.style.display = show ? 'block' : 'none';
     if (show) { const k = 0.65 + 0.35 * Math.sin(t * 0.35); dWarn.style.opacity = k.toFixed(2); dEdge.style.opacity = (warn ? k : 0.7).toFixed(2); }

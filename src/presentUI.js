@@ -145,4 +145,4 @@ export function preMatch(list, done) {
     });
     draw(); timer = setInterval(() => { left--; if (left <= 0) end(); else draw(); }, 1000);
 }
-export function initPresent() { setPresentHook((list, done) => { if (S.gameMode === 'training' || S.gameMode === 'tutorial' || S.tutorial) return present(list, done); preMatch(list, () => present(list, done)); }); }
+export function initPresent() { setPresentHook((list, done) => { if (S.gameMode === 'training' || S.gameMode === 'tutorial' || S.tutorial) return done(); preMatch(list, done); }); }      // no more zoom-in on each player's stats: after READY the countdown (with the portal entrance) starts straight away

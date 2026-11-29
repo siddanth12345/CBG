@@ -204,7 +204,7 @@ export function setRaceArena(m) {
     const base = String(m).replace(/H$/, ''), t = raceTrack(base);
     setArena('lobby', base === 'sunny' ? 'sunny' : base === 'horizon' || base === 'bighorizon' ? 'horizon' : base === 'lava' || base === 'biglava' ? 'lava' : 'frontier');
     Object.assign(STAGE, t.stage); STAGE.platforms = t.platforms;
-    WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - 1800);      // a longer world for the long track
+    WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - (t.obs.wall && t.obs.wall.length ? 3600 : 1800)); BLAST_ZONES.bottom = Math.max(BLAST_ZONES.bottom, t.killY + 900);      // a longer world for the long track
     S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
     resetHazards();
 }
@@ -4856,7 +4856,7 @@ function resetHazards() {
     HAZ.t = 0; HAZ.gale = null; HAZ.list.length = 0; HAZ.met.length = 0; HAZ.cr.length = 0; SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
 }
 function hazardHit(f, h) {
-    if (S.race && S.match && S.match.race) { obsHit(f, -1, -0.8, h.kind === 'meteor' ? 12 : 13, h.dmg || 10, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 30); f._oc = Math.max(f._oc, f.hitstun + 30); return; }
+    if (S.race && S.match && S.match.race) { obsHit(f, -1, -0.8, h.kind === 'meteor' ? 12 : 13, h.dmg || 10, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); f._oc = Math.max(f._oc, f.hitstun + 120); return; }
     f.interrupt && f.interrupt();
     if (h.kind === 'meteor') {
         if (!S.sdNoDmg) f.damage += h.dmg; f.grounded = false; f.vx = (f.x - h.x) * 0.1 + 4; f.vy = -11 - Math.min(8, f.damage * 0.03);
@@ -5941,7 +5941,9 @@ function updateRaceObs(R) {
     // random projectiles: normal, fast and homing ones, always launched from ahead of a racer and flying back towards the start
     const sh = R.shots || (R.shots = []);
     const live = act.filter(f => !f._finT);
-    if (live.length && t >= DEBRIS.first && (t - DEBRIS.first) % DEBRIS.period === 0) { R.vq = R.vq || []; for (let i = 0; i < DEBRIS.count; i++) R.vq.push({ at: t + i * 4, who: i }); }      // a volley every 5 s: 3x the old number of projectiles, fired one after another over ~1.5 s
+    if (R.nextV === undefined) R.nextV = DEBRIS.first;                 // debris: the first volley 3 s into the race; the next one comes 8 s after the LAST projectile of the previous one is gone
+    if (R.nextV !== null && live.length && t >= R.nextV) { R.vq = []; for (let i = 0; i < DEBRIS.count; i++) R.vq.push({ at: t + i * 4, who: i }); R.nextV = null; R.vAct = true; }
+    else if (R.vAct && !(R.vq && R.vq.length) && sh.length === 0) { R.vAct = false; R.nextV = t + DEBRIS.period; }
     if (R.vq && R.vq.length) for (let i = R.vq.length - 1; i >= 0; i--) {
         const e = R.vq[i]; if (e.at > t) continue; R.vq.splice(i, 1);
         if (!live.length || sh.length >= 140) continue;
@@ -5954,11 +5956,15 @@ function updateRaceObs(R) {
             let b = null, bd = 1e9; for (const f of live) { const d = Math.hypot(f.x - q.x, f.y - q.y); if (d < bd) { bd = d; b = f; } }
             if (b) { const a = Math.atan2(b.y - q.y, b.x - q.x), c = Math.atan2(q.vy, q.vx); let d = a - c; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; const n = c + Math.max(-0.05, Math.min(0.05, d)); q.vx = Math.cos(n) * 6.5; q.vy = Math.sin(n) * 6.5; }
         }
-        q.x += q.vx; q.y += q.vy;
+        const slq = slowAt(q.x, q.y);                                  // a clock bubble slows debris to 0.3x; it leaves 2x faster for 1.5 s
+        if (slq < 1) { q._ws = true; q._bt = 0; } else if (q._ws) { q._ws = false; q._bt = 90; }
+        const dkq = slq < 1 ? slq : q._bt > 0 ? (q._bt--, 2) : 1;
+        if (dkq !== 1) q.life += 1 - dkq;
+        q.x += q.vx * dkq; q.y += q.vy * dkq;
         let hit = false;
         if (inGlass(R, q.x, q.y)) { sh.splice(i, 1); continue; }               // glass stops projectiles
-        for (const f of live) if (f.invincibleTimer <= 0 && !(f._oc > 0) && !inGlass(R, f.x, f.y) && Math.abs(f.x - q.x) < f.width / 2 + 26 && Math.abs(f.y - q.y) < f.height / 2 + 26) { obsHit(f, -1, -0.3, q.k === 1 ? 15 : 12, q.k === 1 ? 9 : 8, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 30); f._oc = Math.max(f._oc, f.hitstun + 30); hit = true; break; }
-        if (hit || q.life <= 0 || (live.length && q.x < Math.min(...live.map(f => f.x)) - 3600)) sh.splice(i, 1);
+        for (const f of live) if (f.invincibleTimer <= 0 && !(f._oc > 0) && !inGlass(R, f.x, f.y) && Math.abs(f.x - q.x) < f.width / 2 + 26 && Math.abs(f.y - q.y) < f.height / 2 + 26) { obsHit(f, -1, -0.3, q.k === 1 ? 15 : 12, q.k === 1 ? 9 : 8, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); f._oc = Math.max(f._oc, f.hitstun + 120); hit = true; break; }
+        if (hit || q.life <= 0 || (live.length && q.x < Math.min(...live.map(f => f.x)) - 1800)) sh.splice(i, 1);
     }
     for (const f of act) {
         if (f._finT) continue;
@@ -6242,7 +6248,7 @@ export function snapshot() {
         it: !items.length ? undefined : items.map(i => ({ id: i.id, t: i.type, x: r2(i.x), y: r2(i.y), vx: r2(i.vx), vy: r2(i.vy), st: i.st, len: i.len, act: i.act ? 1 : 0, rot: r2(i.rot), sp: r2(i.spin), h: i.hold })),
         tl: S.match && S.match.mode === 'timer' ? S.timeLeft : 0,
         md: S.md ? { it: S.md.it, w: S.md.who, sc: S.md.sc } : undefined,
-        rb: S.race && S.race.obs && S.match && S.match.race ? [S.race.t, ...S.race.obs.dyn.map(d => d.p.y > 1e5 ? 99999 : Math.round(d.p.y - d.p.by)), ...fighters.map(f => f._finT || 0)] : undefined,
+        rb: S.race && S.race.obs && S.match && S.match.race ? [S.race.t, S.race.nextV == null ? -1 : S.race.nextV, ...S.race.obs.dyn.map(d => d.p.y > 1e5 ? 99999 : Math.round(d.p.y - d.p.by)), ...fighters.map(f => f._finT || 0)] : undefined,
         sp: SPL.cuts.length ? [SPL.t, ...SPL.cuts] : 0, sd: S.sudden ? 1 : 0, sdt: S.sdT || 0, cd: S.sudden ? (S.cdN == null ? -1 : S.cdN) : -1,
         ev: ev.length ? ev : undefined,
     };
@@ -6429,7 +6435,7 @@ function finishClip(c) { const L = S.clips || (S.clips = []); L.push(c); while (
 const EMPTY_REC = [];
 const REC_FRAMES = 900;                                  // the replay is the last 5 s of the match, with every effect and the kill-cam camera
 const raceRb = () => S.race && S.race.obs && S.match && S.match.race ? [S.race.t, ...S.race.obs.dyn.map(d => d.p.y > 1e5 ? 99999 : Math.round(d.p.y - d.p.by)), ...fighters.map(f => f._finT || 0), (S.race.spl || []).length, ...(S.race.spl || []).flatMap(e => [e.i, Math.round(e.cur)]), ...(S.race.shots || []).flatMap(q => [Math.round(q.x), Math.round(q.y), q.k])] : undefined;
-const applyRb = (rb) => { if (!rb || !S.race || !S.race.obs) return; const O = S.race.obs; S.race.t = rb[0]; O.dyn.forEach((d, i) => { const v = rb[1 + i]; d.p.y = v === 99999 ? 1e6 : d.p.by + v; }); fighters.forEach((f, i) => { f._finT = rb[1 + O.dyn.length + i] || 0; }); let o0 = 1 + O.dyn.length + fighters.length; const nsp = rb[o0++] || 0, pl = STAGE.platforms, old = S.race.spl || [], nw = [];
+const applyRb = (rb) => { if (!rb || !S.race || !S.race.obs) return; const O = S.race.obs; S.race.t = rb[0]; S.race.nextV = rb[1] < 0 ? null : rb[1]; O.dyn.forEach((d, i) => { const v = rb[2 + i]; d.p.y = v === 99999 ? 1e6 : d.p.by + v; }); fighters.forEach((f, i) => { f._finT = rb[2 + O.dyn.length + i] || 0; }); let o0 = 2 + O.dyn.length + fighters.length; const nsp = rb[o0++] || 0, pl = STAGE.platforms, old = S.race.spl || [], nw = [];
     for (let k = 0; k < nsp; k++) { const i = rb[o0++], c = rb[o0++], q = pl[i]; if (!q) continue; if (q.bx === undefined) q.bx = q.x; q.x = q.bx + c; nw.push({ i, cur: c, tx: 0, hold: 0 }); }
     for (const e of old) if (!nw.some(z => z.i === e.i)) { const q = pl[e.i]; if (q && q.bx !== undefined) q.x = q.bx; }
     S.race.spl = nw; for (const n of S.race.nodes) if (n.p) { n.l = n.p.x; n.r = n.p.x + n.p.w; }
@@ -6666,7 +6672,7 @@ export function step() {
         updateWhirlpools(); updateTornadoes(); updateWinds(); updateHazards(); updateRace();
         { const d0 = fighters.map(f => f.damage);                    // race: anything a projectile lands gives i-frames for the whole stun + 0.5 s
           updateOrbs(); updateDrops(); updatePillars(); updateZapTrails();
-          fighters.forEach((f, i) => { if (S.race && S.match && S.match.race && f.damage > d0[i] && f.hitstun > 0) f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 30); }); }
+          fighters.forEach((f, i) => { if (S.race && S.match && S.match.race && f.damage > d0[i] && f.hitstun > 0) f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); }); }
         updateItems();
         const live2 = fighters.filter(isAlive);
         for (const a of live2) for (const b of live2) {

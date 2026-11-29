@@ -314,7 +314,7 @@ export class View {
         let dist = Math.max(halfH / t, halfW / (t * this.camera.aspect));
         const raceCam = !!(S.race && S.match && S.match.race);      // race: a fixed close-up (2.5x tighter than before), however long the track is
         dist = Math.min(d0, Math.max(raceCam ? 469 / t : d0 / 2.7 / (big > 1 ? 1.6 : 1), dist));
-        out.set(lim((ax + bx) / 2, WORLD.width / 2), lim((ay + by) / 2, WORLD.height / 2), 0);
+        out.set(lim((ax + bx) / 2, WORLD.width / 2), raceCam ? (ay + by) / 2 : lim((ay + by) / 2, WORLD.height / 2), 0);      // races can be far taller than the arena (Sunny Hill's lifts): never clamp the camera's height there
         return dist;
     }
 
