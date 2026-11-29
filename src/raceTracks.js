@@ -148,5 +148,5 @@ export function galeOf(slot, t) {
 }
 
 /** race debris: a volley every 5 s, announced 1.5 s ahead. Everything is a pure function of the race clock so guests show the warning too */
-export const DEBRIS = { first: 180, period: 480, warn: 90, count: 24 };      // first volley 3 s into the race; period = pause (8 s) after the last projectile is gone
+export const DEBRIS = { first: 180, period: 360, warn: 90, count: 48 };      // first volley 3 s into the race; period = pause (8 s) after the last projectile is gone
 export const debrisWarn = (t, next) => next != null && next >= 0 && next - t <= DEBRIS.warn && next - t > -1;

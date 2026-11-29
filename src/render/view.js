@@ -473,7 +473,7 @@ export class View {
     updateDebris() {
         const R = S.race, out = []; S.debrisMarks = out;
         if (!R || !R.shots || !(S.match && S.match.race)) return;
-        for (const q of R.shots) { const p = this.v2.set(wx(q.x), wy(q.y), 0).project(this.camera); if (p.x > 0.97 && p.x < 12) out.push(Math.max(0.06, Math.min(0.94, -p.y * 0.5 + 0.5))); }
+        for (const q of R.shots) { const p = this.v2.set(wx(q.x), wy(q.y), 0).project(this.camera); if (p.x > 0.97 && p.x < 40) out.push(Math.max(0.06, Math.min(0.94, -p.y * 0.5 + 0.5))); }
     }
 
     /** The aim matrix is measured from the player (the camera no longer sits on the map centre). */

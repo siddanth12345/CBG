@@ -37,7 +37,7 @@ export function buildStage(scene) {
     if (S.race) {
         addRaceProps(st);
         if (st.sunny && st.sunny.group) { const sg = st.sunny.group, u1 = st.update, cx0 = STAGE.x + STAGE.width / 2; st.update = (t, dt) => {   // the scenery follows the racers (slowly, so it still feels far away)
-            u1(t, dt); const xs = fighters.filter(q => q.active && !q.out); if (xs.length) { const mx = xs.reduce((a, q) => a + q.x, 0) / xs.length, my = xs.reduce((a, q) => a + q.y, 0) / xs.length; sg.position.x = (wx(mx) - wx(cx0)) * 0.92; sg.position.y = (wy(my) - wy(STAGE.y)) * 0.85; }
+            u1(t, dt); const me = fighters[S.mySlot || 0], fo = me && me.active && !me.out ? me : fighters.find(q => q.active && !q.out); if (fo) { sg.position.x += (wx(fo.x) - wx(cx0) - sg.position.x) * 0.35; sg.position.y += (wy(fo.y) - wy(STAGE.y) - sg.position.y) * 0.35; }      // the scenery sits exactly behind the racer you follow (it used to lag behind and slide off the end of the hills)
         }; }
         if (S.race.obs) { const ro = buildRaceObs(st.root), u0 = st.update; st.update = (t, dt) => { u0(t, dt); ro.update(); }; }
     }

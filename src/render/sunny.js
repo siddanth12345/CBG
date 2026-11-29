@@ -21,9 +21,9 @@ export function buildSunnyDecor(root, bodyMat, topY, cx) {
     // rolling hills (three layers, hazier with distance)
     const layers = [[-3400, 0x7fbf6a, 520, 0.0011, 0], [-2600, 0x5aa850, 380, 0.0016, 2], [-1700, 0x3f8f3c, 250, 0.0023, 5]];
     for (const [z, col, amp, fr, ph] of layers) {
-        const sh = new THREE.Shape(); const W = 9000, x0 = -W / 2; sh.moveTo(x0, -900);
-        for (let i = 0; i <= 60; i++) { const x = x0 + i * (W / 60); sh.lineTo(x, Math.sin(x * fr + ph) * amp * 0.5 + Math.sin(x * fr * 2.3 + ph * 2) * amp * 0.22 + amp * 0.5); }
-        sh.lineTo(x0 + W, -900); sh.closePath();
+        const sh = new THREE.Shape(); const W = 30000, x0 = -W / 2; sh.moveTo(x0, -9000);
+        for (let i = 0; i <= 200; i++) { const x = x0 + i * (W / 200); sh.lineTo(x, Math.sin(x * fr + ph) * amp * 0.5 + Math.sin(x * fr * 2.3 + ph * 2) * amp * 0.22 + amp * 0.5); }
+        sh.lineTo(x0 + W, -9000); sh.closePath();
         const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshLambertMaterial({ color: col }));
         m.position.set(cx, topY - 330, z); g.add(m);
     }

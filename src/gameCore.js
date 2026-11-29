@@ -5946,9 +5946,9 @@ function updateRaceObs(R) {
     else if (R.vAct && !(R.vq && R.vq.length) && sh.length === 0) { R.vAct = false; R.nextV = t + DEBRIS.period; }
     if (R.vq && R.vq.length) for (let i = R.vq.length - 1; i >= 0; i--) {
         const e = R.vq[i]; if (e.at > t) continue; R.vq.splice(i, 1);
-        if (!live.length || sh.length >= 140) continue;
+        if (!live.length || sh.length >= 200) continue;
         const tg = live[e.who % live.length], k = Math.random() < 0.5 ? 1 : 0;
-        sh.push({ x: tg.x + 2200 + Math.random() * 1000, y: tg.y + (Math.random() - 0.5) * 260, vx: k === 1 ? -19 - Math.random() * 4 : -8 - Math.random() * 3, vy: 0, k, life: 840 });      // 2x the range: spawned twice as far ahead and flying twice as long
+        sh.push({ x: tg.x + 4400 + Math.random() * 2000, y: tg.y + (Math.random() - 0.5) * 520, vx: k === 1 ? -19 - Math.random() * 4 : -8 - Math.random() * 3, vy: 0, k, life: 1700 });      // 2x the range: spawned twice as far ahead and flying twice as long
     }
     for (let i = sh.length - 1; i >= 0; i--) {
         const q = sh[i]; q.life--;
