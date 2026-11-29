@@ -116,7 +116,7 @@ export function buildRaceObs(root) {
             // spikes standing on the hill's surface: around the round tip and down both flanks (outward = perpendicular to the surface)
             const tipY = aW - sg * r;                                   // centre of the round cap (world y)
             for (let k = 0; k <= 8; k++) { const an = Math.PI * k / 8; sp.push([cW + Math.cos(an) * r, tipY + sg * Math.sin(an) * r, Math.cos(an), sg * Math.sin(an)]); }
-            for (let d = 70, ext = Math.min(Math.abs(s.b - s.a) - 80, 900); d < ext; d += 100) for (const side of [-1, 1]) sp.push([side < 0 ? xl : xr, tipY - sg * d, side, 0]);
+            for (let d = 70, ext = Math.min(Math.abs(s.b - s.a) - 80, 9000); d < ext; d += 100) if (!(s.safe || []).some(b => d >= b[0] && d <= b[1])) for (const side of [-1, 1]) sp.push([side < 0 ? xl : xr, tipY - sg * d, side, 0]);
         }
         const cone = new THREE.ConeGeometry(17, 52, 5), cap = new THREE.ConeGeometry(7, 15, 5);
         const im = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.4, metalness: 0.4 }), sp.length);
@@ -128,6 +128,16 @@ export function buildRaceObs(root) {
             m4.compose(v.set(x + ox * 52, y + oy * 52, 0), q, one); ic.setMatrixAt(i, m4);
         });
         g.add(im, ic);
+    }
+    if ((O.pspike || []).length) {                                   // deadly floor spikes: a dark plate with rows of red-tipped cones
+        const rows = [-60, 0, 60], pts = []; for (const s of O.pspike) for (let x = s.x0 + 12; x < s.x1; x += 24) for (const z of rows) pts.push([x, s.y, z]);
+        const cone = new THREE.ConeGeometry(11, 46, 5), cap = new THREE.ConeGeometry(5, 13, 5);
+        const im = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.3, metalness: 0.6 }), pts.length);
+        const ic = new THREE.InstancedMesh(cap, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.2, 0.15), toneMapped: false }), pts.length);
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+        pts.forEach(([x, y, z], i) => { m4.compose(v.set(wx(x), wy(y) + 21, z), q, one); im.setMatrixAt(i, m4); m4.compose(v.set(wx(x), wy(y) + 46, z), q, one); ic.setMatrixAt(i, m4); });
+        g.add(im, ic);
+        for (const s of O.pspike) { const pl = new THREE.Mesh(new THREE.BoxGeometry(s.x1 - s.x0 + 16, 10, 190), new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.5, metalness: 0.5 })); pl.position.set(wx((s.x0 + s.x1) / 2), wy(s.y) + 4, 0); g.add(pl); }
     }
     if ((O.wall || []).length) {                                     // grassy walls above and below the elevators: the same smooth rounded columns as the hills, just without spikes
         const wm = new THREE.MeshStandardMaterial({ color: 0x4fae5a, roughness: 0.8, metalness: 0 });

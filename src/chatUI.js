@@ -2,7 +2,7 @@
 // the messages that came in while the chat was closed. Every message passes the word filter (own and received). Also holds the announcer toggle.
 import { S } from './gameCore.js';
 import { onChat, getChat, sendChat, chatActive, chatEnabled, setChatEnabled } from './net/chat.js';
-import { announcerOn, setAnnouncer } from './announcer.js';
+import { announcerOn, setAnnouncer, say } from './announcer.js';
 
 let root, list, input, row, btnVoice, btnIcon, badge, btnOff, open = false, unread = 0, seen = new Set(), lastShown = 0;
 const esc = (t) => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -32,7 +32,7 @@ function build() {
         else if (e.key === 'Escape') { e.preventDefault(); close(); }
     });
     btnOff.addEventListener('click', () => { setChatEnabled(!chatEnabled()); refresh(); });
-    btnVoice.addEventListener('click', () => { setAnnouncer(!announcerOn()); refresh(); });
+    btnVoice.addEventListener('click', () => { setAnnouncer(!announcerOn()); if (announcerOn()) say('Announcer online. Let the games begin', { key: 'test', gap: 0, big: true, cut: true, force: true }); refresh(); });
     onChat(() => {
         let n = 0; for (const m of getChat()) if (!seen.has(m.id)) { seen.add(m.id); if (!m.mine) n++; }
         if (!open && chatEnabled() && S.match) unread += n;

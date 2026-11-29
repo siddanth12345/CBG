@@ -205,7 +205,7 @@ export function setRaceArena(m) {
     setArena('lobby', base === 'sunny' ? 'sunny' : base === 'horizon' || base === 'bighorizon' ? 'horizon' : base === 'lava' || base === 'biglava' ? 'lava' : 'frontier');
     Object.assign(STAGE, t.stage); STAGE.platforms = t.platforms;
     WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - (t.obs.wall && t.obs.wall.length ? 3600 : 1800)); BLAST_ZONES.bottom = Math.max(BLAST_ZONES.bottom, t.killY + 900);      // a longer world for the long track
-    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
+    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
     resetHazards();
 }
 /** where the two duel fighters start on the current arena (the big arenas are far from the small one's coordinates) */
@@ -3018,7 +3018,7 @@ class AIBot extends Fighter {
           if (R0.obs.dyn.some(d => (d.kind === 'liftU' || d.kind === 'liftD') && this.x > d.p.x - 40 && this.x < d.p.x + d.p.w + 40 && Math.abs(this.y - d.p.y) < 700)) this._rbT = tt;
           if (tt - this._rbT > 480 && this.x < R0.finishX) {
               let k = -1; for (let i = 0; i < R0.nodes.length; i++) { const n = R0.nodes[i]; if (!n.dyn && n.l <= this._rbX + 40) k = i; }
-              if (k >= 0) { const n = R0.nodes[k]; this.x = (n.l + n.r) / 2; this.y = n.y - this.height / 2 - 2; this.px = this.x; this.py = this.y; this.vx = this.vy = 0; this.hitstun = 0; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 60); this._rbX = this.x; this._rbT = tt; this._rescues = (this._rescues || 0) + 1; (this._rescLog || (this._rescLog = [])).push(Math.round(this._rbX)); fx('hit', this.x, this.y, 10, 0); }
+              if (k >= 0) { const n = R0.nodes[k]; this.x = n.sx !== undefined ? n.sx : (n.l + n.r) / 2; this.y = n.y - this.height / 2 - 2; this.px = this.x; this.py = this.y; this.vx = this.vy = 0; this.hitstun = 0; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 60); this._rbX = this.x; this._rbT = tt; this._rescues = (this._rescues || 0) + 1; (this._rescLog || (this._rescLog = [])).push(Math.round(this._rbX)); fx('hit', this.x, this.y, 10, 0); }
           } }
         if (this.hitstun > 0 || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.freezeTimer > 0) return;
         const q = RACE_Q[this.diff || this.level] ?? 0.55, T = RACE_TUNE[this.char] || RACE_TUNE._;
@@ -3062,6 +3062,9 @@ class AIBot extends Fighter {
                 const tti = dx / rel;
                 if (tti < 10 + 8 * q && tti > 3 && Math.random() < react) { this.jump(); this.actionTimer = 0; break; }
             }
+        }
+        if (this.grounded && this.actionTimer > 4 && R.obs.pspike) for (const sp of R.obs.pspike) {                // a deadly spike strip just ahead: hop over it (better bots hop later and cleaner)
+            const d = sp.x0 - this.x; if (d > -10 && d < 60 + 50 * q && Math.abs(feet - sp.y) < 20) { this.jump(); this.actionTimer = 0; this.vx = Math.max(this.vx, cap); break; }
         }
         if (onCur) {
             const n = N[cur], edge = n.r - this.x, trap = n.dyn && n.dyn !== 2, gap = Math.max(0, nn.l - n.r);
@@ -5978,10 +5981,19 @@ function updateRaceObs(R) {
             }
         }
         f._bxp = f.x;
-        for (const w of O.wall || []) {                              // grassy walls above and below the elevators: solid from the sides
-            const hw = f.width / 2 + 4; if (f.x < w.x0 - hw || f.x > w.x1 + hw || f.y + f.height / 2 < w.a || f.y - f.height / 2 > w.b) continue;
-            const left = f.x < (w.x0 + w.x1) / 2; f.x = left ? w.x0 - hw : w.x1 + hw; if (left ? f.vx > 0 : f.vx < 0) f.vx = 0;
-        }
+        const solid = (x0, x1, y0, y1) => {                          // a solid block: push the body out the way it came in (from where it was last frame)
+            const hw = f.width / 2, hh = f.height / 2;
+            if (f.x + hw <= x0 || f.x - hw >= x1 || f.y + hh <= y0 || f.y - hh >= y1) return;
+            const px = f._spx === undefined ? f.x : f._spx, py = f._spy === undefined ? f.y : f._spy;
+            if (px + hw <= x0 + 2) { f.x = x0 - hw; if (f.vx > 0) f.vx = 0; }
+            else if (px - hw >= x1 - 2) { f.x = x1 + hw; if (f.vx < 0) f.vx = 0; }
+            else if (py + hh <= y0 + 2) { f.y = y0 - hh; if (f.vy > 0) f.vy = 0; }
+            else if (py - hh >= y1 - 2) { f.y = y1 + hh; if (f.vy < 0) f.vy = 0; }
+            else { const dl = f.x + hw - x0, dr = x1 - (f.x - hw), du = f.y + hh - y0, dd = y1 - (f.y - hh), m = Math.min(dl, dr, du, dd); if (m === dl) { f.x = x0 - hw; f.vx = Math.min(f.vx, 0); } else if (m === dr) { f.x = x1 + hw; f.vx = Math.max(f.vx, 0); } else if (m === du) { f.y = y0 - hh; f.vy = Math.min(f.vy, 0); } else { f.y = y1 + hh; f.vy = Math.max(f.vy, 0); } }
+        };
+        for (const w of O.wall || []) solid(w.x0, w.x1, w.a, w.b);       // grassy walls above and below the elevators: solid
+        for (const s of O.spike || []) solid(s.x0, s.x1, Math.min(s.a, s.b), Math.max(s.a, s.b));       // so are the spiked hills
+        f._spx = f.x; f._spy = f.y;
         for (const w of O.wind || []) if (f.x > w.x0 && f.x < w.x1 && f.y > w.y0 && f.y < w.y1 && f.hitstun <= 0 && !inGlass(R, f.x, f.y)) {      // the headwind over a descent: 3x a gale's push, always on
             f.vx = Math.max(-26, Math.min(26, f.vx + w.ax * GALE.accel * 3)); f.vy = Math.max(-17, Math.min(20, f.vy + w.ay * GALE.accel * 3 * 0.9));
         }
@@ -6003,13 +6015,21 @@ function updateRaceObs(R) {
         for (const z of O.cloud) if (f.x > z.x0 && f.x < z.x1 && f.y > z.y0 && f.y < z.y1) {       // clouds: no jumping, and you sink slowly
             if (f.vy > 2.4) f.vy = 2.4; f.jumpsLeft = 0; f._cloudT = 6;
         }
-        if (O.spike && (f._spikeT || 0) <= 0) for (const s of O.spike) {                 // spiked hills: big damage and a shove away, never a death
-            if (f.x < s.x0 - 16 || f.x > s.x1 + 16) continue;
-            const hit = s.dir === 1 ? (f.y + f.height / 2 > s.a - 46 && f.y - f.height / 2 < s.b) : (f.y - f.height / 2 < s.a + 46 && f.y + f.height / 2 > s.b);
+        if (O.spike && (f._spikeT || 0) <= 0) for (const s of O.spike) {                 // spiked hills: big damage and a shove away, never a death (bare grass bands are safe)
+            const hw = f.width / 2, hh = f.height / 2;
+            if (f.x + hw < s.x0 - 46 || f.x - hw > s.x1 + 46) continue;
+            const hit = s.dir === 1 ? (f.y + hh > s.a - 46 && f.y - hh < s.b) : (f.y - hh < s.a + 46 && f.y + hh > s.b);
             if (!hit) continue;
+            const dA = s.dir === 1 ? f.y - hh - s.a : s.a - (f.y + hh), dB = s.dir === 1 ? f.y + hh - s.a : s.a - (f.y - hh);       // stretch of the hill the body touches, as distance from the tip
+            const lo = Math.min(dA, dB), hi = Math.max(dA, dB);
+            if (s.safe && s.safe.some(b => lo >= b[0] - 30 && hi <= b[1] + 30)) continue;
             const side = f.x < (s.x0 + s.x1) / 2 ? -1 : 1;
             f.damage = (f.damage || 0) + 14; f.vx = side * 13; f.vy = s.dir === 1 ? -17 : 12; f.hitstun = Math.max(f.hitstun || 0, 22); f.grounded = false; f._spikeT = 50;
             fx('hit', f.x, f.y, 0, 0, '#ef4444'); break;
+        }
+        if (O.pspike && O.pspike.length && !f._finT && f.invincibleTimer <= 0 && f.hitstun <= 0) for (const s of O.pspike) {      // deadly floor spikes: one touch and you are sent back
+            const hw = f.width / 2 * 0.7, feet = f.y + f.height / 2;
+            if (f.x + hw > s.x0 && f.x - hw < s.x1 && feet > s.y - 30 && feet < s.y + 40) { raceRespawn(f); fx('hit', f.x, f.y, 0, 0, '#ef4444'); break; }
         }
         if (f._spikeT > 0) f._spikeT--;
     }

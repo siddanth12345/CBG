@@ -85,7 +85,7 @@ export function raceTrack(map) {
     add(sc(2200), 0, sc(700), { plus: 1 });
     add(sc(230), 0, sc(1500), { rest: 1, fin: 1 });
     let x = START.x + START.w, y = START.y;
-    const platforms = [], obs = { spin: [], plus: [], shot: [], cloud: [], spike: [], box: [], wind: [], wall: [] }, BOXW = BOX_W, boxEl = (h) => !(h.dyn || h.plus || h.rest || h.cloud || h.fin); let boxN = 0, nodes = [{ l: START.x, r: START.x + START.w, y: START.y }];
+    const platforms = [], obs = { spin: [], plus: [], shot: [], cloud: [], spike: [], box: [], wind: [], wall: [], pspike: [] }, BOXW = BOX_W, boxEl = (h) => !(h.dyn || h.plus || h.rest || h.cloud || h.fin); let boxN = 0, nodes = [{ l: START.x, r: START.x + START.w, y: START.y }];
     let prev = { l: START.x, r: START.x + START.w, y: START.y }, nrm = 0;
     hops.forEach((h, i) => {
         if (h.plus) {                                              // a big plus sign in the middle of the gap: its horizontal arm is a platform for part of every quarter turn
@@ -96,7 +96,7 @@ export function raceTrack(map) {
         const isCp = elig && (nrm + 1) % 10 === 0;
         if (isCp) { if (h.w < BOXW) h.w = BOXW; h.box = 1; }      // ONLY checkpoint platforms carry a solid glass cube (besides the elevators); on a wide platform it stands at the far end
         x += h.gap; y += h.rise;
-        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
+        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.cloud || h.fin || h.rest || h.plus) p.nospk = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
         const n = { l: x, r: x + h.w, y, dyn: h.dyn || 0 };
         platforms.push(p); nodes.push(n); n.p = p; if (elig) { nrm++; if (h.box) n.cp = 1; }  // a checkpoint on every 10th ordinary platform (trap / plus platforms are skipped, the next normal one takes it)
         if (h.cloud) obs.cloud.push({ x0: prev.r - 10, x1: x + 10, y0: Math.min(prev.y, y) - 340, y1: y + 30 });
@@ -105,7 +105,7 @@ export function raceTrack(map) {
     if (map === 'sunny') {                                     // BIG spiked hills in the gap before every lift: green rounded columns with spikes standing on their surface; a doorway at platform height lets you cross to the lift, but you can't climb the gap
         for (let i = 1; i < platforms.length - 1; i++) {
             const p = platforms[i], pv = platforms[i - 1], nx = platforms[i + 1]; if ((p.dyn !== 'liftU' && p.dyn !== 'liftD') || pv.dyn || nx.dyn) continue;
-            { const TRv = p.tr || LIFT_TRAVEL, upL = p.dyn === 'liftU', topY = p.by - (upL ? TRv : 0) - BOX_W - 120, botY = p.by + (upL ? 0 : TRv) + 260;       // plain grassy walls above and below every elevator, up to the boundaries, so nobody can fly past it
+            { const TRv = p.tr || LIFT_TRAVEL, upL = p.dyn === 'liftU', topY = p.by - (upL ? TRv : 0) - BOX_W + 6, botY = p.by + (upL ? 0 : TRv) + 70;       // plain grassy walls above and below every elevator, up to the boundaries, so nobody can fly past it
               obs.wall.push({ x0: p.x - 6, x1: p.x + p.w + 6, a: Math.min(...nodes.map(n => n.y)) - 3000, b: topY, side: 'up' }, { x0: p.x - 6, x1: p.x + p.w + 6, a: botY, b: Math.max(...nodes.map(n => n.y)) + 1500, side: 'lo' }); }
             const y0 = p.by, up = p.dyn === 'liftU', lo = Math.max(...nodes.map(n => n.y)) + 1500, hi = Math.min(...nodes.map(n => n.y)) - 3000, lx1 = p.x + p.w;
             if (up) {                                                // AFTER an up lift: a spiked hill in the gap between the lift and the platform ahead, standing from the boundary up to just below the platform
@@ -120,6 +120,19 @@ export function raceTrack(map) {
                 if (gx1 - gx0 >= 40) obs.spike.push({ dir: -1, x0: gx0, x1: gx1, a: door - 640, b: hi }, { dir: 1, x0: gx0, x1: gx1, a: door + 100, b: lo });
             }
         }
+    }
+    for (const s of obs.spike) {                                  // each hill: always spiky around the tip, then bands of bare grass (distance from the tip) between the spiky stretches
+        let d = 460, k = Math.abs(Math.round(s.x0 * 0.37 + s.a * 0.11)); s.safe = [];
+        while (d < 9000) { k = (k * 73 + 41) % 997; const sl = 280 + k % 260, sp = 420 + (k * 7) % 420; s.safe.push([d, d + sl]); d += sl + sp; }
+    }
+    {   // deadly strips: some wide platforms on EVERY map carry a short row of spikes that kill on touch; there is always bare floor on both sides of it
+        let cnt = 0;
+        platforms.forEach((p, i) => {
+            if (i < 3 || i >= platforms.length - 2 || p.dyn || p.box || p.nospk || p.w < 150) return;
+            if (map === 'sunny' && ((platforms[i - 1] && platforms[i - 1].dyn) || (platforms[i + 1] && platforms[i + 1].dyn))) return;
+            if (++cnt % 2 !== 1) return;
+            const x0 = Math.round(p.x + p.w * 0.36), sw = Math.round(Math.min(60, p.w * 0.28)), nd = nodes.find(q => q.p === p); obs.pspike.push({ x0, x1: x0 + sw, y: p.y }); if (nd) nd.sx = p.x + p.w * 0.12;
+        });
     }
     for (const p of platforms) if (p.box) { p.fixed = true; obs.box.push({ x: p.x + p.w - BOXW, w: BOXW, top: p.y - BOXW, y: p.y, open: -1 }); }      // open side faces the start line
     if (map === 'sunny') for (const p of platforms) if (p.dyn === 'liftU' || p.dyn === 'liftD') obs.box.push({ p, w: p.w, open: 1 });      // the lift is a glass box: closed on the gap side, top, front and back; the doorway faces the platform ahead
