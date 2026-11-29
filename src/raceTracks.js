@@ -106,18 +106,18 @@ export function raceTrack(map) {
         for (let i = 1; i < platforms.length - 1; i++) {
             const p = platforms[i], pv = platforms[i - 1], nx = platforms[i + 1]; if ((p.dyn !== 'liftU' && p.dyn !== 'liftD') || pv.dyn || nx.dyn) continue;
             { const TRv = p.tr || LIFT_TRAVEL, upL = p.dyn === 'liftU', topY = p.by - (upL ? TRv : 0) - BOX_W - 120, botY = p.by + (upL ? 0 : TRv) + 260;       // plain grassy walls above and below every elevator, up to the boundaries, so nobody can fly past it
-              obs.wall.push({ x0: p.x - 6, x1: p.x + p.w + 6, a: Math.min(...nodes.map(n => n.y)) - 3000, b: topY }, { x0: p.x - 6, x1: p.x + p.w + 6, a: botY, b: Math.max(...nodes.map(n => n.y)) + 1500 }); }
+              obs.wall.push({ x0: p.x - 6, x1: p.x + p.w + 6, a: Math.min(...nodes.map(n => n.y)) - 3000, b: topY, side: 'up' }, { x0: p.x - 6, x1: p.x + p.w + 6, a: botY, b: Math.max(...nodes.map(n => n.y)) + 1500, side: 'lo' }); }
             const y0 = p.by, up = p.dyn === 'liftU', lo = Math.max(...nodes.map(n => n.y)) + 1500, hi = Math.min(...nodes.map(n => n.y)) - 3000, lx1 = p.x + p.w;
             if (up) {                                                // AFTER an up lift: a spiked hill in the gap between the lift and the platform ahead, standing from the boundary up to just below the platform
                 const ax0 = lx1 + 10, ax1 = nx.x - 10; if (ax1 - ax0 >= 40) obs.spike.push({ dir: 1, x0: ax0, x1: ax1, a: nx.y + 100, b: lo });
             } else {                                                 // BEFORE a down lift: an upside-down hill hanging from the top boundary down to the doorway, and a big one below the doorway
                 const x0 = pv.x + pv.w + 56, x1 = p.x - 4; if (x1 - x0 < 40) continue;
-                obs.spike.push({ dir: -1, x0, x1, a: nx.y - 400, b: y0 + 80 }, { dir: -1, x0, x1, a: y0 - 320, b: hi });
+                obs.spike.push({ dir: -1, x0, x1, a: nx.y - 400, b: y0 + 80 }, { dir: -1, x0, x1, a: y0 - 640, b: hi });
                 obs.wind.push({ x0: x0 - 700, x1: lx1 + 700, y0: y0 - 2600, y1: y0 - 750, ax: -0.94, ay: 0.34 });      // a strong headwind up there (3x a gale, a wide zone) so nobody flies over the descent
             }
             {   // the OTHER side of every elevator gets a pair of hills as well, with a doorway at platform height where you step in (up lifts) or out (down lifts)
                 const gx0 = up ? pv.x + pv.w + 56 : lx1 + 10, gx1 = up ? p.x - 4 : nx.x - 10, door = up ? y0 : nx.y;
-                if (gx1 - gx0 >= 40) obs.spike.push({ dir: -1, x0: gx0, x1: gx1, a: door - 320, b: hi }, { dir: 1, x0: gx0, x1: gx1, a: door + 100, b: lo });
+                if (gx1 - gx0 >= 40) obs.spike.push({ dir: -1, x0: gx0, x1: gx1, a: door - 640, b: hi }, { dir: 1, x0: gx0, x1: gx1, a: door + 100, b: lo });
             }
         }
     }

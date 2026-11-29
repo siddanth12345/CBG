@@ -28,10 +28,11 @@ export function buildRaceObs(root) {
     // ---- projectile lanes
     const shotGeo = new THREE.SphereGeometry(24, 12, 10), shotCol = theme === 'lava' ? '#ff5a1a' : theme === 'horizon' ? '#7dd3fc' : '#f472b6';
     const shots = [], tailGeo = new THREE.ConeGeometry(18, 80, 8);
+    const shotMats = [glow(shotCol, 2.6), glow('#fde047', 2.6), glow('#7c3aed', 2.6)], tailMats = [glow(shotCol, 1.4), glow('#fde047', 1.4), glow('#7c3aed', 1.4)];      // shared materials: 48 shots at once cost no extra draw state
     ups.push(() => {
         const L = (S.race && S.race.shots) || [];
-        while (shots.length < L.length) { const m = new THREE.Mesh(shotGeo, glow(shotCol, 2.6)); const tl = new THREE.Mesh(tailGeo, glow(shotCol, 1.4)); tl.rotation.z = -Math.PI / 2; tl.position.x = 52; m.add(tl); g.add(m); shots.push(m); }
-        shots.forEach((m, i) => { const q = L[i]; m.visible = !!q; if (q) { m.position.set(wx(q.x), wy(q.y), 0); const sc = q.k === 1 ? 1.25 : q.k === 2 ? 0.9 : 1; m.scale.set(sc, sc, sc); m.material.color.set(q.k === 2 ? '#7c3aed' : q.k === 1 ? '#fde047' : shotCol).multiplyScalar(2.6); } });
+        while (shots.length < L.length) { const m = new THREE.Mesh(shotGeo, shotMats[0]); const tl = new THREE.Mesh(tailGeo, tailMats[0]); tl.rotation.z = -Math.PI / 2; tl.position.x = 52; m.add(tl); m.userData.tl = tl; g.add(m); shots.push(m); }
+        shots.forEach((m, i) => { const q = L[i]; m.visible = !!q; if (q) { m.position.set(wx(q.x), wy(q.y), 0); const sc = q.k === 1 ? 1.25 : q.k === 2 ? 0.9 : 1, ki = q.k === 2 ? 2 : q.k === 1 ? 1 : 0; m.scale.set(sc, sc, sc); if (m.material !== shotMats[ki]) { m.material = shotMats[ki]; m.userData.tl.material = tailMats[ki]; } } });
     });
     // ---- checkpoint flags (every 10th platform; they ride their platform when it slides)
     const flags = (S.race.nodes || []).filter(n => n.cp).map(n => {
@@ -110,12 +111,12 @@ export function buildRaceObs(root) {
             const sh = new THREE.Shape();                              // outline in world units: tip end rounded
             if (sg === 1) { sh.moveTo(xl, bW); sh.lineTo(xl, aW - r); sh.absarc(cW, aW - r, r, Math.PI, 0, true); sh.lineTo(xr, bW); sh.closePath(); }
             else { sh.moveTo(xl, bW); sh.lineTo(xr, bW); sh.lineTo(xr, aW + r); sh.absarc(cW, aW + r, r, 0, Math.PI, true); sh.lineTo(xl, bW); }
-            const geo = new THREE.ExtrudeGeometry(sh, { depth: 300, bevelEnabled: false, curveSegments: 14 }); geo.translate(0, 0, -150);
+            const geo = new THREE.ExtrudeGeometry(sh, { depth: 300, bevelEnabled: false, curveSegments: 28 }); geo.translate(0, 0, -150);
             const hm = new THREE.Mesh(geo, hillMat); g.add(hm); addCull(hm, s.x0, s.x1);
             // spikes standing on the hill's surface: around the round tip and down both flanks (outward = perpendicular to the surface)
             const tipY = aW - sg * r;                                   // centre of the round cap (world y)
             for (let k = 0; k <= 8; k++) { const an = Math.PI * k / 8; sp.push([cW + Math.cos(an) * r, tipY + sg * Math.sin(an) * r, Math.cos(an), sg * Math.sin(an)]); }
-            for (let d = 70, ext = Math.min(Math.abs(s.b - s.a) - 80, 2600); d < Math.max(1100, ext); d += 100) for (const side of [-1, 1]) sp.push([side < 0 ? xl : xr, tipY - sg * d, side, 0]);
+            for (let d = 70, ext = Math.min(Math.abs(s.b - s.a) - 80, 900); d < ext; d += 100) for (const side of [-1, 1]) sp.push([side < 0 ? xl : xr, tipY - sg * d, side, 0]);
         }
         const cone = new THREE.ConeGeometry(17, 52, 5), cap = new THREE.ConeGeometry(7, 15, 5);
         const im = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.4, metalness: 0.4 }), sp.length);
@@ -128,11 +129,15 @@ export function buildRaceObs(root) {
         });
         g.add(im, ic);
     }
-    if ((O.wall || []).length) {                                     // plain grassy walls above and below the elevators (no spikes)
-        const wm = new THREE.MeshStandardMaterial({ color: 0x4fae5a, roughness: 0.85, metalness: 0 });
+    if ((O.wall || []).length) {                                     // grassy walls above and below the elevators: the same smooth rounded columns as the hills, just without spikes
+        const wm = new THREE.MeshStandardMaterial({ color: 0x4fae5a, roughness: 0.8, metalness: 0 });
         for (const w of O.wall) {
-            const W = wx(w.x1) - wx(w.x0), H = Math.abs(wy(w.b) - wy(w.a)), cx = (wx(w.x0) + wx(w.x1)) / 2, cy = (wy(w.a) + wy(w.b)) / 2;
-            const m = new THREE.Mesh(new THREE.BoxGeometry(W, H, 300), wm); m.position.set(cx, cy, 0); g.add(m); addCull(m, w.x0, w.x1);
+            const r = (w.x1 - w.x0) / 2, cW = wx((w.x0 + w.x1) / 2), xl = wx(w.x0), xr = wx(w.x1), aW = wy(w.a), bW = wy(w.b);
+            const sh = new THREE.Shape();
+            if (w.side === 'up') { sh.moveTo(xl, aW); sh.lineTo(xr, aW); sh.lineTo(xr, bW + r); sh.absarc(cW, bW + r, r, 0, Math.PI, true); sh.lineTo(xl, aW); }          // upper wall: round end at the bottom
+            else { sh.moveTo(xl, bW); sh.lineTo(xr, bW); sh.lineTo(xr, aW - r); sh.absarc(cW, aW - r, r, 0, Math.PI, false); sh.lineTo(xl, bW); }                                    // lower wall: round end at the top
+            const geo = new THREE.ExtrudeGeometry(sh, { depth: 300, bevelEnabled: false, curveSegments: 24 }); geo.translate(0, 0, -150);
+            const m = new THREE.Mesh(geo, wm); g.add(m); addCull(m, w.x0, w.x1);
         }
     }
     if ((O.box || []).length) {                                      // glass cubes: closed on top, front, back and one side; the open side is the doorway

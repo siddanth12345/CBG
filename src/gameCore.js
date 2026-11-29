@@ -3018,7 +3018,7 @@ class AIBot extends Fighter {
           if (R0.obs.dyn.some(d => (d.kind === 'liftU' || d.kind === 'liftD') && this.x > d.p.x - 40 && this.x < d.p.x + d.p.w + 40 && Math.abs(this.y - d.p.y) < 700)) this._rbT = tt;
           if (tt - this._rbT > 480 && this.x < R0.finishX) {
               let k = -1; for (let i = 0; i < R0.nodes.length; i++) { const n = R0.nodes[i]; if (!n.dyn && n.l <= this._rbX + 40) k = i; }
-              if (k >= 0) { const n = R0.nodes[k]; this.x = (n.l + n.r) / 2; this.y = n.y - this.height / 2 - 2; this.px = this.x; this.py = this.y; this.vx = this.vy = 0; this.hitstun = 0; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 60); this._rbX = this.x; this._rbT = tt; fx('hit', this.x, this.y, 10, 0); }
+              if (k >= 0) { const n = R0.nodes[k]; this.x = (n.l + n.r) / 2; this.y = n.y - this.height / 2 - 2; this.px = this.x; this.py = this.y; this.vx = this.vy = 0; this.hitstun = 0; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 60); this._rbX = this.x; this._rbT = tt; this._rescues = (this._rescues || 0) + 1; (this._rescLog || (this._rescLog = [])).push(Math.round(this._rbX)); fx('hit', this.x, this.y, 10, 0); }
           } }
         if (this.hitstun > 0 || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.freezeTimer > 0) return;
         const q = RACE_Q[this.diff || this.level] ?? 0.55, T = RACE_TUNE[this.char] || RACE_TUNE._;

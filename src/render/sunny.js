@@ -29,9 +29,9 @@ export function buildSunnyDecor(root, bodyMat, topY, cx) {
     }
     // clouds
     const clouds = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 6; i++) {
         const c = new THREE.Group();
-        for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(110 + R() * 90, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: false })); b.position.set(k * 120 - 180, R() * 40, R() * 60); b.scale.y = 0.55; c.add(b); }
+        for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(110 + R() * 90, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: false })); b.position.set(k * 120 - 180, R() * 40, R() * 60); b.scale.y = 0.55; c.add(b); }
         c.position.set(cx + (R() - 0.5) * 7000, topY + 700 + R() * 900, -2400 - R() * 800); c.userData.sp = 8 + R() * 14; g.add(c); clouds.push(c);
     }
     // flowers + trees on the stage lip

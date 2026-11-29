@@ -322,12 +322,12 @@ function buildStageBase(scene) {
         decor.visible = false; stars.visible = false; for (const r of rocks) r.visible = false;
         bodyMat.color.set(0x7a5230); bodyMat.metalness = 0.05; bodyMat.roughness = 0.95;
         const top = new THREE.Mesh(new THREE.BoxGeometry(W + 4, 14, D + 2), grassMat()); top.position.y = topY - 7; top.receiveShadow = true; stage.add(top);
-        for (const p of STAGE.platforms || []) { if (p.dyn || p.plus) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(p.w + 4, 10, D * 0.55 + 2), grassMat()); m.position.set(wx(p.x + p.w / 2), wy(p.y) + 1, 0); root.add(m); }
+        for (const p of STAGE.platforms || []) { if (p.dyn || p.plus) continue; const m = new THREE.Mesh(new THREE.BoxGeometry(p.w + 4, 10, D * 0.55 + 2), grassMat()); m.position.set(wx(p.x + p.w / 2), wy(p.y) + 1, 0); root.add(m); if (S.race) cull.push({ g: m, x: p.x + p.w / 2 }); }
         sun = buildSunnyDecor(root, bodyMat, topY, cx);
     }
     return {
         root, stage, topY, W, D, decor, stars, rocks, details, ...(sun ? { theme: 'sunny', sky: sun.sky, sc: 1, sunny: sun } : {}),
-        update(t, dt) { for (const f of anim) f(t, dt); if (cull.length) { const xs = fighters.filter(q => q.active && !q.out).map(q => q.x); if (xs.length) for (const c of cull) c.g.visible = xs.some(x => Math.abs(x - c.x) < 6500); } if (sun) sun.update(t, dt || 0.016); },
+        update(t, dt) { for (const f of anim) f(t, dt); if (cull.length) { const xs = fighters.filter(q => q.active && !q.out).map(q => q.x); if (xs.length) for (const c of cull) c.g.visible = xs.some(x => Math.abs(x - c.x) < 3400); } if (sun) sun.update(t, dt || 0.016); },
         /** world-space (render) y of the ledge for the lights / effects */
         ledgeY: topY,
     };
