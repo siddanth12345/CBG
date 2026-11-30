@@ -55,9 +55,9 @@ function drawResults() {
     const R = raceResults();
     const rows = R.map((r) => `<tr class="${r.place === 1 ? 'w' : ''}"><td class="pl">${r.place}</td><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(r.color)};margin-right:6px"></i>${esc(r.name)}${r.team ? ` <small>(${esc(r.team)})</small>` : ''}</td>
 <td>${r.time ? `<b class="ok">${fmt(r.time)}</b>` : `<span class="fl">DNF · ${Math.round(r.p * 100)}%</span>`}</td>
-<td>${r.falls.length ? `<b>${r.falls.length}</b> <span class="fl">${r.falls.map((d) => `${fmt(d.t)} (${d.p}%)`).join(' · ')}</span>` : '<span class="ok">clean run</span>'}</td></tr>`).join('');
+<td>${r.falls.length ? `<b>${r.falls.length}</b> <span class="fl">${r.falls.map((d) => `${fmt(d.t)} (${d.p}%)`).join(' · ')}</span>` : '<span class="ok">clean run</span>'}</td><td>${r.spikes || '–'}</td><td>${r.debris || '–'}</td></tr>`).join('');
     panel.innerHTML = `<div class="rc-box"><h2>🏁 RACE RESULTS</h2><small>${esc(S.race ? S.race.name : '')}</small>
-<table><tr><th>#</th><th>Racer</th><th>Finish time</th><th>Falls (time · how far)</th></tr>${rows}</table>
+<table><tr><th>#</th><th>Racer</th><th>Finish time</th><th>Falls (time · how far)</th><th>Spikes</th><th>Debris</th></tr>${rows}</table>
 <div class="rc-btns"><button class="pri" data-rc="replay">▶ Watch replay</button><button data-rc="done">Continue</button></div></div>`;
 }
 function ensureBars() {

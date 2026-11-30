@@ -204,6 +204,10 @@ export class SoundEngine {
         src.start(t0); src.stop(t0 + dur);
     }
 
+    playCount(go = false) {                          // 3 · 2 · 1 beeps, and a longer rising tone for GO
+        if (go) { this._tone({ type: 'triangle', f0: 523, f1: 1046, dur: 0.5, vol: 0.26, filter: 4200 }); this._tone({ type: 'sine', f0: 262, f1: 523, dur: 0.5, vol: 0.18, filter: 3000 }); }
+        else this._tone({ type: 'sine', f0: 440, f1: 440, dur: 0.14, vol: 0.24, filter: 3500 });
+    }
     playJump() {
         if (this._sample('jump', 0.85)) return;
         this._tone({ type: 'square', f0: 280, f1: 520, dur: 0.09, vol: 0.16, filter: 3200 });

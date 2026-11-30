@@ -3998,7 +3998,7 @@ let cdTimer = null;
 function runCountdown() {
     if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
     S.gameState = 'countdown';
-    S.cdN = 3;
+    S.cdN = 3; try { audio.playCount(false); } catch (e) { /* ignore */ }
     const screen = document.getElementById('countdownScreen');
     const text = document.getElementById('countdownText');
     if (screen) screen.classList.remove('hidden');
@@ -4006,8 +4006,8 @@ function runCountdown() {
     let count = 3;
     cdTimer = setInterval(() => {
         count--;
-        if (count > 0) { S.cdN = count; if (text) text.textContent = String(count); }
-        else if (count === 0) { S.cdN = 0; if (text) text.textContent = 'GO!'; }
+        if (count > 0) { S.cdN = count; if (text) text.textContent = String(count); try { audio.playCount(false); } catch (e) { /* ignore */ } }
+        else if (count === 0) { S.cdN = 0; if (text) text.textContent = 'GO!'; try { audio.playCount(true); } catch (e) { /* ignore */ } }
         else {
             clearInterval(cdTimer); cdTimer = null;
             S.cdN = -1;
@@ -4859,7 +4859,7 @@ function resetHazards() {
     HAZ.t = 0; HAZ.gale = null; HAZ.list.length = 0; HAZ.met.length = 0; HAZ.cr.length = 0; SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
 }
 function hazardHit(f, h) {
-    if (S.race && S.match && S.match.race) { obsHit(f, -1, -0.8, h.kind === 'meteor' ? 12 : 13, h.dmg || 10, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); f._oc = Math.max(f._oc, f.hitstun + 120); return; }
+    if (S.race && S.match && S.match.race) { f._debN = (f._debN || 0) + 1; obsHit(f, -1, -0.8, h.kind === 'meteor' ? 12 : 13, h.dmg || 10, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); f._oc = Math.max(f._oc, f.hitstun + 120); return; }
     f.interrupt && f.interrupt();
     if (h.kind === 'meteor') {
         if (!S.sdNoDmg) f.damage += h.dmg; f.grounded = false; f.vx = (f.x - h.x) * 0.1 + 4; f.vy = -11 - Math.min(8, f.damage * 0.03);
@@ -5966,7 +5966,7 @@ function updateRaceObs(R) {
         q.x += q.vx * dkq; q.y += q.vy * dkq;
         let hit = false;
         if (inGlass(R, q.x, q.y)) { sh.splice(i, 1); continue; }               // glass stops projectiles
-        for (const f of live) if (f.invincibleTimer <= 0 && !(f._oc > 0) && !inGlass(R, f.x, f.y) && Math.abs(f.x - q.x) < f.width / 2 + 26 && Math.abs(f.y - q.y) < f.height / 2 + 26) { obsHit(f, -1, -0.3, q.k === 1 ? 15 : 12, q.k === 1 ? 9 : 8, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); f._oc = Math.max(f._oc, f.hitstun + 120); hit = true; break; }
+        for (const f of live) if (f.invincibleTimer <= 0 && !(f._oc > 0) && !inGlass(R, f.x, f.y) && Math.abs(f.x - q.x) < f.width / 2 + 26 && Math.abs(f.y - q.y) < f.height / 2 + 26) { f._debN = (f._debN || 0) + 1; obsHit(f, -1, -0.3, q.k === 1 ? 15 : 12, q.k === 1 ? 9 : 8, 60); f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); f._oc = Math.max(f._oc, f.hitstun + 120); hit = true; break; }
         if (hit || q.life <= 0 || (live.length && q.x < Math.min(...live.map(f => f.x)) - 1800)) sh.splice(i, 1);
     }
     for (const f of act) {
@@ -6024,15 +6024,15 @@ function updateRaceObs(R) {
             const lo = Math.min(dA, dB), hi = Math.max(dA, dB);
             if (s.safe && s.safe.some(b => lo >= b[0] - 30 && hi <= b[1] + 30)) continue;
             const side = f.x < (s.x0 + s.x1) / 2 ? -1 : 1;
-            f.damage = (f.damage || 0) + 50; f.vx = side * 22; f.vy = s.dir === 1 ? -25 : 18; f.hitstun = Math.max(f.hitstun || 0, 30); f.grounded = false; f._spikeT = 50;
-            fx('hit', f.x, f.y, 0, 0, '#ef4444'); break;
+            f.damage = (f.damage || 0) + 50; f.vx = side * 22; f.vy = s.dir === 1 ? -25 : 18; f.hitstun = Math.max(f.hitstun || 0, 30); f.grounded = false; f._spikeT = 50; f._spikeN = (f._spikeN || 0) + 1;
+            fx('hit', f.x, f.y, 0, 0, '#ef4444'); try { audio.playHit(true); } catch (e) { /* ignore */ } break;
         }
         if (O.pspike && O.pspike.length && !f._finT && (f._spikeT || 0) <= 0) for (const s of O.pspike) {      // floor spike strips: 50 damage and a big shove up and away (not a kill)
             const hw = f.width / 2 * 0.7, feet = f.y + f.height / 2;
             if (f.x + hw > s.x0 && f.x - hw < s.x1 && feet > s.y - 30 && feet < s.y + 40) {
                 const side = f.x < (s.x0 + s.x1) / 2 ? -1 : 1;
-                f.damage = (f.damage || 0) + 50; f.vx = side * 22; f.vy = -25; f.hitstun = Math.max(f.hitstun || 0, 30); f.grounded = false; f._spikeT = 50;
-                fx('hit', f.x, f.y, 0, 0, '#ef4444'); break;
+                f.damage = (f.damage || 0) + 50; f.vx = side * 22; f.vy = -25; f.hitstun = Math.max(f.hitstun || 0, 30); f.grounded = false; f._spikeT = 50; f._spikeN = (f._spikeN || 0) + 1;
+                fx('hit', f.x, f.y, 0, 0, '#ef4444'); try { audio.playHit(true); } catch (e) { /* ignore */ } break;
             }
         }
         if (f._spikeT > 0) f._spikeT--;
@@ -6114,7 +6114,7 @@ export function raceResults() {
     const x0 = STAGE.x, x1 = R.finishX;
     const rows = fighters.filter(f => f.active).map(f => ({
         slot: f.slot, name: f.name, color: f.color, char: f.char, team: f.team, time: f._finT || 0, p: f._finT ? 1 : Math.max(0, Math.min(1, (f.x - x0) / (x1 - x0))),
-        falls: (S.raceDeaths || []).filter(d => d.slot === f.slot),
+        falls: (S.raceDeaths || []).filter(d => d.slot === f.slot), spikes: f._spikeN || 0, debris: f._debN || 0, top: f._topV || 0,
     }));
     rows.sort((a, b) => (a.time && b.time) ? a.time - b.time : a.time ? -1 : b.time ? 1 : b.p - a.p);
     rows.forEach((r, i) => { r.place = i + 1; });
