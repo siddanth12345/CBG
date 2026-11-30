@@ -6024,12 +6024,16 @@ function updateRaceObs(R) {
             const lo = Math.min(dA, dB), hi = Math.max(dA, dB);
             if (s.safe && s.safe.some(b => lo >= b[0] - 30 && hi <= b[1] + 30)) continue;
             const side = f.x < (s.x0 + s.x1) / 2 ? -1 : 1;
-            f.damage = (f.damage || 0) + 14; f.vx = side * 13; f.vy = s.dir === 1 ? -17 : 12; f.hitstun = Math.max(f.hitstun || 0, 22); f.grounded = false; f._spikeT = 50;
+            f.damage = (f.damage || 0) + 50; f.vx = side * 22; f.vy = s.dir === 1 ? -25 : 18; f.hitstun = Math.max(f.hitstun || 0, 30); f.grounded = false; f._spikeT = 50;
             fx('hit', f.x, f.y, 0, 0, '#ef4444'); break;
         }
-        if (O.pspike && O.pspike.length && !f._finT && f.invincibleTimer <= 0 && f.hitstun <= 0) for (const s of O.pspike) {      // deadly floor spikes: one touch and you are sent back
+        if (O.pspike && O.pspike.length && !f._finT && (f._spikeT || 0) <= 0) for (const s of O.pspike) {      // floor spike strips: 50 damage and a big shove up and away (not a kill)
             const hw = f.width / 2 * 0.7, feet = f.y + f.height / 2;
-            if (f.x + hw > s.x0 && f.x - hw < s.x1 && feet > s.y - 30 && feet < s.y + 40) { raceRespawn(f); fx('hit', f.x, f.y, 0, 0, '#ef4444'); break; }
+            if (f.x + hw > s.x0 && f.x - hw < s.x1 && feet > s.y - 30 && feet < s.y + 40) {
+                const side = f.x < (s.x0 + s.x1) / 2 ? -1 : 1;
+                f.damage = (f.damage || 0) + 50; f.vx = side * 22; f.vy = -25; f.hitstun = Math.max(f.hitstun || 0, 30); f.grounded = false; f._spikeT = 50;
+                fx('hit', f.x, f.y, 0, 0, '#ef4444'); break;
+            }
         }
         if (f._spikeT > 0) f._spikeT--;
     }

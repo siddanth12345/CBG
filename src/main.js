@@ -1,6 +1,7 @@
 // BUILD_STAMP 20261103ad
 // Entry point: input, UI wiring and the fixed-timestep loop. Behaviour of every control is
 // carried over 1:1 from the original single-file game.
+import { perf, perfFrame, initPerf } from './perfHud.js';
 import { CHAR_IDS } from './characters.js';
 import { initPresent, showRoulette } from './presentUI.js';
 import { initProgress } from './progress.js';
@@ -342,7 +343,7 @@ function onlineGameOver() {
 $('requeueBtn').addEventListener('click', () => { $('gameOverModal').classList.add('hidden'); leaveRoom(); backToMenu(); lobby.open(); joinQueue(true, Online.queueKind || '1v1'); });
 
 function frame(now) {
-    tickKills();
+    const T0 = performance.now(); tickKills();
     S.rankedQ = !!(Online.viaQueue && Online.rankedQ && S.online); S.viaQueue = !!(Online.viaQueue && S.online); S.oppRating = S.online ? Online.oppRating : 0;
     const dt = Math.min(0.1, (now - last) / 1000), rawDt = Math.min(0.5, (now - last) / 1000);
     last = now;
@@ -352,22 +353,24 @@ function frame(now) {
             acc += dt;
             if (S.kcT > 0 && !S.replay) S.kcT = Math.max(0, S.kcT - dt);
             let n = 0;
-            while (acc >= STEP && n < 2) { step(); acc -= STEP; n++; }
+            const ts = performance.now(); while (acc >= STEP && n < 2) { step(); acc -= STEP; n++; } perf.sim = performance.now() - ts;
             if (n === 2) acc = 0;   // was 3: catching up 3 physics ticks/frame caused mobile lag spikes
         }
         ui.guide.tick();
         touch.tick();
         onlineGameOver();
-        renderHUD(); tickRace(); tickChaos(); tickAnnouncer();
-        view.update(dt, window.__luminaryPaused ? 0 : acc / STEP);
+        const th = performance.now(); renderHUD(); tickRace(); tickChaos(); tickAnnouncer(); perf.hud = performance.now() - th;
+        const tv = performance.now(); view.update(dt, window.__luminaryPaused ? 0 : acc / STEP); perf.view = performance.now() - tv;
     } catch (err) {
         console.error('frame', err);
     }
+    perfFrame(rawDt * 1000, view);
     requestAnimationFrame(frame);
 }
 
 Online.onLeft = (msg) => { backToMenu(); lobby.open(msg); };
 updateAimMatrix();
+initPerf();
 view.showcase.start();
 requestAnimationFrame(frame);
 
