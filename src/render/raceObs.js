@@ -116,7 +116,7 @@ export function buildRaceObs(root) {
             // spikes standing on the hill's surface: around the round tip and down both flanks (outward = perpendicular to the surface)
             const tipY = aW - sg * r;                                   // centre of the round cap (world y)
             for (let k = 0; k <= 8; k++) { const an = Math.PI * k / 8; sp.push([cW + Math.cos(an) * r, tipY + sg * Math.sin(an) * r, Math.cos(an), sg * Math.sin(an)]); }
-            for (let d = 70, ext = Math.min(Math.abs(s.b - s.a) - 80, 9000); d < ext; d += 100) if (!(s.safe || []).some(b => d >= b[0] && d <= b[1])) for (const side of [-1, 1]) sp.push([side < 0 ? xl : xr, tipY - sg * d, side, 0]);
+            for (let d = 70, ext = Math.min(Math.abs(s.b - s.a) - 80, 3000); d < ext; d += 100) if (!(s.safe || []).some(b => d >= b[0] && d <= b[1])) for (const side of [-1, 1]) sp.push([side < 0 ? xl : xr, tipY - sg * d, side, 0]);
         }
         const cone = new THREE.ConeGeometry(17, 52, 5), cap = new THREE.ConeGeometry(7, 15, 5);
         const im = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.4, metalness: 0.4 }), sp.length);
