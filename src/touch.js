@@ -203,10 +203,15 @@ export class TouchControls {
         main.addEventListener('pointerdown', (e) => {
             e.preventDefault(); e.stopPropagation(); main.setPointerCapture(e.pointerId);
             // clear any stuck prior gesture (spam / lost pointer softlock)
-            if (g) { try { clearTimeout(g.timer); } catch (err) {} this.api.cancelF(); mouse.touchAim = null; g = null; }
+            if (g) { try { clearTimeout(g.timer); clearTimeout(g.commit); } catch (err) {} this.api.cancelF(); mouse.touchAim = null; g = null; }
             g = { id: e.pointerId, sx: e.clientX, sy: e.clientY, sel: null, charging: false, rolling: false, spent: false, timer: 0, aim: null, down: true };
             main.classList.add('down');
             try { main.setPointerCapture(e.pointerId); } catch (err) {}
+            if (!neutralForced()) g.commit = setTimeout(() => {          // a tap used to fire only when the finger LIFTED (100+ ms late): now the jab goes off 60 ms after touching unless the finger starts dragging to a move
+                if (!g || !g.down || g.sel || g.spent || g.charging) return;
+                const len = g.lastLen || 0; if (len > this.geo.d * 0.3) return;
+                g.tapped = true; this.act('attack', 'NEUTRAL', null); this.api.cancelF();
+            }, 60);
             g.timer = setTimeout(() => {
                 if (!g || !g.down || g.sel || g.spent) return;
                 g.charging = true; main.classList.add('charging');
@@ -216,7 +221,7 @@ export class TouchControls {
         });
         main.addEventListener('pointermove', (e) => {
             if (!g || e.pointerId !== g.id) return;
-            const dx = e.clientX - g.sx, dy = e.clientY - g.sy, len = Math.hypot(dx, dy);
+            const dx = e.clientX - g.sx, dy = e.clientY - g.sy, len = Math.hypot(dx, dy); g.lastLen = len;
             const lim = this.geo.lim;                                 // the button can't leave the grid
             const k = len > lim ? lim / len : 1;
             main.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
@@ -256,7 +261,7 @@ export class TouchControls {
         const mainEnd = (e) => {
             if (!g) return;
             if (e && e.pointerId != null && e.pointerId !== g.id) return;
-            clearTimeout(g.timer);
+            clearTimeout(g.timer); clearTimeout(g.commit);
             const s = g; s.down = false; g = null;
             main.classList.remove('down', 'charging'); main.style.transform = ''; clearSel(); showAim(null);
             try { if (e && e.pointerId != null) main.releasePointerCapture(e.pointerId); } catch (err) {}
@@ -284,7 +289,7 @@ export class TouchControls {
                     this.setAim('NEUTRAL', s.aim || null);
                     this.api.releaseAction('special');
                     this.pressedAim = false;
-                } else {
+                } else if (!s.tapped) {
                     this.act('attack', 'NEUTRAL', neutralForced() ? s.aim : null);       // neutral force: the drag direction aims the throw (Ember's bubbles, Terra's rock)
                     this.api.cancelF();   // ensure F never stays latched after a tap/spam
                 }
