@@ -1,49 +1,22 @@
-// Announcer: a voice (the browser's speech synthesis) plus a big caption for the moments of a match: countdown, KOs, last stocks, the clock, tag / hill changes, chaos twists, the winner.
+// Announcer: a big caption (text only, no voice) for the moments of a match: countdown, KOs, last stocks, the clock, tag / hill changes, chaos twists, the winner.
 import { S, fighters, audio, CHAOS_EVENTS } from './gameCore.js';
 import { debrisWarn } from './raceTracks.js';
 
 const KEY = 'luminary.announcer';
 export const announcerOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } };
-export const setAnnouncer = (on) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ } if (!on) { try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } } };
+export const setAnnouncer = (on) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ }  };
 
-let cap = null, capT = 0, voice = null, lastSay = {}, st = {};
+let cap = null, capT = 0, lastSay = {};
 function caption(text, big) {
-    if (!cap) { cap = document.createElement('div'); cap.style.cssText = 'position:fixed;left:50%;top:21%;transform:translateX(-50%);z-index:44;pointer-events:none;font:900 clamp(22px,4.2vw,46px) system-ui,sans-serif;letter-spacing:.1em;color:#fff;text-shadow:0 0 22px #38bdf8,0 4px 12px #000;white-space:nowrap;opacity:0;transition:opacity .25s'; document.body.appendChild(cap); }
-    cap.textContent = text; cap.style.fontSize = big ? 'clamp(30px,6vw,64px)' : ''; cap.style.opacity = 1; clearTimeout(capT); capT = setTimeout(() => { cap.style.opacity = 0; }, big ? 1500 : 1100);
+    if (!cap) { cap = document.createElement('div'); cap.style.cssText = 'position:fixed;left:50%;top:21%;transform:translateX(-50%);z-index:44;pointer-events:none;font:900 clamp(22px,4.2vw,46px) system-ui,sans-serif;letter-spacing:.1em;color:#fff;text-shadow:0 0 22px #38bdf8,0 4px 12px #000;width:max-content;max-width:90vw;box-sizing:border-box;text-align:center;overflow-wrap:anywhere;white-space:normal;line-height:1.15;opacity:0;transition:opacity .25s'; document.body.appendChild(cap); }
+    cap.textContent = text; cap.style.fontSize = big ? 'clamp(24px,5.4vw,60px)' : 'clamp(18px,3.8vw,42px)'; cap.style.opacity = 1; clearTimeout(capT); capT = setTimeout(() => { cap.style.opacity = 0; }, big ? 1500 : 1100);
 }
-const DEEP = /daniel|google uk english male|microsoft (guy|mark|david|ryan|george)|\balex\b|\bfred\b|aaron|arthur|oliver|rishi|gordon|lee\b|james|male/i;
-function pickVoice() {
-    try {
-        const all = speechSynthesis.getVoices(), vs = all.filter(v => /^en/i.test(v.lang));
-        voice = vs.find(v => DEEP.test(v.name) && !/female|samantha|karen|moira|tessa|victoria|zira|susan|hazel/i.test(v.name)) || vs.find(v => /^en[-_](gb|au|us)/i.test(v.lang)) || vs[0] || null;
-    } catch (e) { voice = null; }
-}
-let unlocked = false, keep = [], noVoiceWarned = false;
-function unlock() {                                                  // phones only let speech start after a tap: speak one near-silent word on the first touch / key / click
-    if (unlocked) return; unlocked = true;
-    try { speechSynthesis.resume(); const u = new SpeechSynthesisUtterance('.'); u.volume = 0.01; keep.push(u); u.onend = u.onerror = () => { keep = keep.filter(x => x !== u); }; speechSynthesis.speak(u); } catch (e) { /* ignore */ }
-}
-try { for (const ev of ['pointerdown', 'keydown', 'touchend', 'click']) window.addEventListener(ev, unlock, { once: true, passive: true }); if ('speechSynthesis' in window) { speechSynthesis.onvoiceschanged = pickVoice; pickVoice(); } } catch (e) { /* ignore */ }
-/** make a line sound like a fight announcer: pauses after the first word of big lines */
-const dramatic = (t, big) => { let x = String(t).toLowerCase().replace(/!/g, '.'); if (big && /\s/.test(x)) x = x.replace(/\s+/, '... '); return x; };
-function speakNow(text, o) {
-    const u = new SpeechSynthesisUtterance(dramatic(text, o.big)); u.lang = (voice && voice.lang) || 'en-US'; u.rate = o.rate || (o.big ? 0.72 : 0.86); u.pitch = o.pitch || (o.big ? 0.35 : 0.5); u.volume = 1; if (voice) u.voice = voice;
-    keep.push(u); const drop = () => { keep = keep.filter(x => x !== u); }; u.onend = drop; u.onerror = drop;      // Chrome drops an utterance that is garbage-collected mid-speech: hold a reference until it ends
-    if (keep.length > 6) keep = keep.slice(-6);
-    speechSynthesis.resume(); speechSynthesis.speak(u);
-}
-/** say(text, { key, gap, big, cut }) — key + gap (ms) stop the same line repeating too fast */
+/** say(text, { key, gap, big }) — the announcer is text only now: a big caption for the moments of a match (no voice). key + gap (ms) stop the same line repeating too fast */
 export function say(text, o = {}) {
     if (!announcerOn() || ((audio.muted || S.demo) && !o.force)) return;
     const now = performance.now(), k = o.key || text;
     if (lastSay[k] && now - lastSay[k] < (o.gap || 1500)) return; lastSay[k] = now;
     caption(text, o.big);
-    try {
-        if (!('speechSynthesis' in window)) { if (!noVoiceWarned) { noVoiceWarned = true; caption('(this browser has no announcer voice)'); } return; }
-        if (!voice) pickVoice();
-        if (o.cut || speechSynthesis.pending) { speechSynthesis.cancel(); setTimeout(() => { try { speakNow(text, o); } catch (e) { /* ignore */ } }, 80); }      // Chrome swallows a speak() that comes right after cancel(): wait a beat
-        else speakNow(text, o);
-    } catch (e) { /* no voice on this device: the caption still shows */ }
 }
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const nm = (f) => String(f.name || f.tagName || 'Player').slice(0, 14);

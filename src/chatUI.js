@@ -2,7 +2,7 @@
 // the messages that came in while the chat was closed. Every message passes the word filter (own and received). Also holds the announcer toggle.
 import { S } from './gameCore.js';
 import { onChat, getChat, sendChat, chatActive, chatEnabled, setChatEnabled } from './net/chat.js';
-import { announcerOn, setAnnouncer, say } from './announcer.js';
+import { announcerOn, setAnnouncer } from './announcer.js';
 
 let root, list, input, row, btnVoice, btnIcon, badge, btnOff, open = false, unread = 0, seen = new Set(), lastShown = 0;
 const esc = (t) => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -32,7 +32,7 @@ function build() {
         else if (e.key === 'Escape') { e.preventDefault(); close(); }
     });
     btnOff.addEventListener('click', () => { setChatEnabled(!chatEnabled()); refresh(); });
-    btnVoice.addEventListener('click', () => { setAnnouncer(!announcerOn()); if (announcerOn()) say('Announcer online. Let the games begin', { key: 'test', gap: 0, big: true, cut: true, force: true }); refresh(); });
+    btnVoice.addEventListener('click', () => { setAnnouncer(!announcerOn()); refresh(); });
     onChat(() => {
         let n = 0; for (const m of getChat()) if (!seen.has(m.id)) { seen.add(m.id); if (!m.mine) n++; }
         if (!open && chatEnabled() && S.match) unread += n;
@@ -51,7 +51,7 @@ function refresh() {
     if (!root) return;
     const active = chatActive(), on = active && chatEnabled(), inLobby = S.gameState === 'start' || !S.match;
     btnOff.style.display = active ? '' : 'none'; btnOff.style.opacity = chatEnabled() ? 1 : 0.55; btnOff.textContent = chatEnabled() ? 'Chat on' : 'Chat off';
-    btnVoice.style.opacity = announcerOn() ? 1 : 0.5; btnVoice.textContent = announcerOn() ? '🎙 Announcer' : '🎙 Announcer off';
+    btnVoice.style.opacity = announcerOn() ? 1 : 0.5; btnVoice.textContent = announcerOn() ? '💬 Captions' : '💬 Captions off';
     const msgs = on ? getChat().slice(-7) : [];
     const html = msgs.map(m => `<div style="background:rgba(8,12,24,.4);backdrop-filter:blur(2px);border-radius:8px;padding:4px 8px;word-break:break-word;text-shadow:0 1px 2px #000"><b style="color:#7dd3fc">${esc(m.name)}</b> ${esc(m.text)}</div>`).join('');
     if (list.innerHTML !== html) list.innerHTML = html;
