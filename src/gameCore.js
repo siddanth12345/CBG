@@ -165,10 +165,15 @@ const ARENAS = {
 /** solid walls round every map (the side kill zones are replaced by walls: you are knocked INTO them, you can cling to them and wall-jump; KOs are top and bottom).
  *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
 export const SIDEW = { gl: 0, gr: 0 };
+/** the solid wall pieces: [{x0,x1,y0,y1}] or null. Fights: two small slabs HOVERING over the stage (about two fighters tall, with room to run underneath), halfway between the middle and each edge;
+ *  on the big map they sit on the two side platforms instead. Races: tall walls behind the start line and beyond the finish. */
 export function sideWalls() {
-    if (S.race) return { l: STAGE.x - 420, r: S.race.finishX + 1500, top: BLAST_ZONES.top, bottom: BLAST_ZONES.bottom };
+    if (S.race) { const l = STAGE.x - 420, r = S.race.finishX + 1500, t = BLAST_ZONES.top, b = BLAST_ZONES.bottom; return [{ x0: l - 70, x1: l, y0: t, y1: b }, { x0: r, x1: r + 70, y0: t, y1: b }]; }
     if (!SIDEW.gl) return null;
-    return { l: BLAST_ZONES.left + SIDEW.gl, r: BLAST_ZONES.right - SIDEW.gr, top: STAGE.y - 620, bottom: STAGE.y + 380, small: true };          // short walls, nearer the middle: they never fill the screen
+    const pl = STAGE.platforms || [], out = [];
+    const sides = S.arenaKind === 'lobby' && pl.length >= 2 ? [pl[0], pl[1]].map(q => ({ x: q.x + q.w / 2, y: q.y })) : [{ x: STAGE.x + STAGE.width * 0.25, y: STAGE.y }, { x: STAGE.x + STAGE.width * 0.75, y: STAGE.y }];
+    for (const c of sides) out.push({ x0: c.x - 26, x1: c.x + 26, y0: c.y - 230, y1: c.y - 84 });
+    return out;
 }
 export function setArena(kind, theme = 'frontier') {
     SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
@@ -181,7 +186,7 @@ export function setArena(kind, theme = 'frontier') {
         const cx = STAGE.x + STAGE.width / 2, y0 = STAGE.y, k = 0.7, b = BLAST_ZONES;
         b.left = cx - (cx - b.left) * k; b.right = cx + (b.right - cx) * k; b.top = y0 - (y0 - b.top) * k; b.bottom = y0 + (b.bottom - y0) * k;
     }
-    SIDEW.gl = Math.max(200, (STAGE.x - BLAST_ZONES.left) * 0.62); SIDEW.gr = Math.max(200, (BLAST_ZONES.right - (STAGE.x + STAGE.width)) * 0.62);
+    SIDEW.gl = 1;
     S.arena = kind === 'lobby' ? 'lobby' : 'normal'; S.arenaKind = kind; S.race = null;
     S.theme = theme === 'horizon' ? 'horizon' : theme === 'lava' ? 'lava' : theme === 'sunny' ? 'sunny' : 'frontier';          // look only: Horizon has the exact same collision as Frontier
     S.arenaVersion = (S.arenaVersion || 0) + 1;
@@ -2494,9 +2499,15 @@ class Fighter {
     /** the side walls: solid (knockback bounces off them), cling to one in the air by pushing into it, climb up (up) / down (down), jump off it for a boost */
     wallTech() {
         const W = sideWalls(); if (!W) return;
-        const hw = (this.width || 40) / 2, inp = this._in || {};
+        const hw = (this.width || 40) / 2, hh = (this.height || 68) / 2, inp = this._in || {};
         let touch = 0;
-        if (!W.small || (this.y > W.top && this.y < W.bottom)) { if (this.x - hw <= W.l) { this.x = W.l + hw; touch = -1; } else if (this.x + hw >= W.r) { this.x = W.r - hw; touch = 1; } }
+        for (const r of W) if (this.x + hw > r.x0 && this.x - hw < r.x1 && this.y + hh > r.y0 && this.y - hh < r.y1) {
+            if (r.y1 - r.y0 < 400) {                                                  // a small floating slab: land on top of it, bump your head under it
+                if (this.y < r.y0 && this.vy >= 0) { this.y = r.y0 - hh; this.vy = 0; this.grounded = true; this.jumpsLeft = this.maxJumps; continue; }
+                if (this.y > r.y1 && this.vy < 0) { this.y = r.y1 + hh; this.vy = 0; continue; }
+            }
+            if (this.x > (r.x0 + r.x1) / 2) { this.x = r.x1 + hw; touch = -1; } else { this.x = r.x0 - hw; touch = 1; }
+        }
         if (touch && this.vx * touch > 0) { if (this.hitstun > 0 && Math.abs(this.vx) > 7) this.vx = -this.vx * 0.55; else this.vx = 0; }      // knocked into a wall: bounce back
         if (this.grounded) { this._wst = 200; this._bx = 0; this._wallT = 0; this._wjT = 0; }
         else if (this._wjT > 0) this._wjT--;
