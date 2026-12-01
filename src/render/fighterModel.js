@@ -60,7 +60,7 @@ export class FighterModel {
         this.tumble = 0;
         this.lastJumps = fighter.jumpsLeft;
         this.wasAir = false;
-        this.flipT = 99; this.hopT = 99;
+        this.flipT = 99; this.hopT = 99; this.bfT = 99; this.bfS = -1; this.lastBf = 0;
         this.lastAtkU = 0;
         this.lastSerial = fighter.attackSerial;
         this.lastThrow = 0;
@@ -694,6 +694,10 @@ export class FighterModel {
                 const u = this.tugT / 0.5, w = Math.sin(u * Math.PI);
                 p.rSx = 172; p.lSx = 172; p.rSz = 8; p.lSz = 8; p.rE = 6 + 10 * w; p.lE = 6 + 10 * w; p.rHx = 14; p.lHx = -10; p.rK = 30 + 20 * w; p.lK = 18 + 20 * w;
                 p.lean = 4 * w; p.headX = -6; p.dy = -2 + 3 * w;
+            } else if (this.bfT < 0.55) {                             // wall-jump / sideways-boost backflip: tuck, lean back, full backward somersault
+                const u = this.bfT / 0.55, tuck = Math.sin(Math.min(1, u * 1.15) * Math.PI);
+                p.spin = this.bfS * 360 * smooth(u); p.dy = -5 * tuck;
+                p.rK = 60 + 55 * tuck; p.lK = 60 + 55 * tuck; p.rHx = 30 + 60 * tuck; p.lHx = 30 + 60 * tuck; p.rSx = 70 + 40 * tuck; p.lSx = 70 + 40 * tuck; p.rE = 60 + 60 * tuck; p.lE = 60 + 60 * tuck; p.aura = 0.5 * (1 - u);
             } else if (this.flipT < 0.5) {
                 const u = this.flipT / 0.5;
                 p.spin = 360 * smooth(u);
@@ -1110,6 +1114,9 @@ export class FighterModel {
         const airNow = !f.grounded && !f.isHanging;
         this.tugT += dt;
         this.hopT += dt;
+        this.bfT += dt;
+        if (f._bflip && f._bflip !== this.lastBf) { this.bfT = 0; this.flipT = 99; this.bfS = (f._bflipD === f.facing) ? -1 : 1; }
+        this.lastBf = f._bflip || 0;
         if (f.jumpsLeft < this.lastJumps && f.attackTimer > 0) this.hopT = 0;       // jumping in the middle of a move: no somersault, the knees just tuck for the hop
         else if (airNow && this.wasAir && f.jumpsLeft < this.lastJumps) {   // mid-air jump -> somersault (balloon jumps tug the string instead)
             if (f.balloon && f.maxJumps - f.jumpsLeft > charOf(f.char).jumps) this.tugT = 0; else this.flipT = 0;

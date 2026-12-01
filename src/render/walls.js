@@ -10,7 +10,7 @@ export function buildWalls(root) {
     const tex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#0b1220'; x.fillRect(0, 0, 64, 256); x.strokeStyle = tint; x.globalAlpha = 0.55; x.lineWidth = 3;
         for (let y = 0; y < 256; y += 32) { x.beginPath(); x.moveTo(0, y); x.lineTo(64, y); x.stroke(); } x.globalAlpha = 0.9; x.lineWidth = 5; x.beginPath(); x.moveTo(6, 0); x.lineTo(6, 256); x.moveTo(58, 0); x.lineTo(58, 256); x.stroke();
         const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
-    const H = Math.max(2000, W.bottom - W.top), mk = () => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1, H / 256); return new THREE.Mesh(new THREE.BoxGeometry(70, H, 420), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); };
+    const H = W.small ? W.bottom - W.top : Math.max(2000, W.bottom - W.top), mk = () => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(1, H / 256); return new THREE.Mesh(new THREE.BoxGeometry(70, H, 420), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); };
     const L = mk(), Rr = mk(); g.add(L, Rr);
     const edge = (m, dir) => { const e = new THREE.Mesh(new THREE.BoxGeometry(5, H, 424), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(2.2), toneMapped: false })); e.position.x = -dir * 35; m.add(e); };
     edge(L, -1); edge(Rr, 1);

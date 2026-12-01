@@ -168,7 +168,7 @@ export const SIDEW = { gl: 0, gr: 0 };
 export function sideWalls() {
     if (S.race) return { l: STAGE.x - 420, r: S.race.finishX + 1500, top: BLAST_ZONES.top, bottom: BLAST_ZONES.bottom };
     if (!SIDEW.gl) return null;
-    return { l: BLAST_ZONES.left + SIDEW.gl, r: BLAST_ZONES.right - SIDEW.gr, top: BLAST_ZONES.top, bottom: BLAST_ZONES.bottom };
+    return { l: BLAST_ZONES.left + SIDEW.gl, r: BLAST_ZONES.right - SIDEW.gr, top: STAGE.y - 620, bottom: STAGE.y + 380, small: true };          // short walls, nearer the middle: they never fill the screen
 }
 export function setArena(kind, theme = 'frontier') {
     SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
@@ -181,7 +181,7 @@ export function setArena(kind, theme = 'frontier') {
         const cx = STAGE.x + STAGE.width / 2, y0 = STAGE.y, k = 0.7, b = BLAST_ZONES;
         b.left = cx - (cx - b.left) * k; b.right = cx + (b.right - cx) * k; b.top = y0 - (y0 - b.top) * k; b.bottom = y0 + (b.bottom - y0) * k;
     }
-    SIDEW.gl = Math.max(200, (STAGE.x - BLAST_ZONES.left) * 0.5); SIDEW.gr = Math.max(200, (BLAST_ZONES.right - (STAGE.x + STAGE.width)) * 0.5);
+    SIDEW.gl = Math.max(200, (STAGE.x - BLAST_ZONES.left) * 0.62); SIDEW.gr = Math.max(200, (BLAST_ZONES.right - (STAGE.x + STAGE.width)) * 0.62);
     S.arena = kind === 'lobby' ? 'lobby' : 'normal'; S.arenaKind = kind; S.race = null;
     S.theme = theme === 'horizon' ? 'horizon' : theme === 'lava' ? 'lava' : theme === 'sunny' ? 'sunny' : 'frontier';          // look only: Horizon has the exact same collision as Frontier
     S.arenaVersion = (S.arenaVersion || 0) + 1;
@@ -2496,7 +2496,7 @@ class Fighter {
         const W = sideWalls(); if (!W) return;
         const hw = (this.width || 40) / 2, inp = this._in || {};
         let touch = 0;
-        if (this.x - hw <= W.l) { this.x = W.l + hw; touch = -1; } else if (this.x + hw >= W.r) { this.x = W.r - hw; touch = 1; }
+        if (!W.small || (this.y > W.top && this.y < W.bottom)) { if (this.x - hw <= W.l) { this.x = W.l + hw; touch = -1; } else if (this.x + hw >= W.r) { this.x = W.r - hw; touch = 1; } }
         if (touch && this.vx * touch > 0) { if (this.hitstun > 0 && Math.abs(this.vx) > 7) this.vx = -this.vx * 0.55; else this.vx = 0; }      // knocked into a wall: bounce back
         if (this.grounded) { this._wst = 200; this._bx = 0; this._wallT = 0; this._wjT = 0; }
         else if (this._wjT > 0) this._wjT--;
@@ -2556,7 +2556,7 @@ class Fighter {
 
         if (this._zip) { this._zip = null; this._zipCd = 30; this.vy = -13; this.vx = 13; audio.playJump(); return true; }       // let go of a zip line
         if (!this.grounded && this._wallT > 0 && this._wallSide) {                         // WALL JUMP: kick off the wall; a double jump soon after boosts you sideways
-            const away = -this._wallSide; this.vy = -15.2; this.vx = away * 11; this.facing = away; this._wjT = 55; this._wjDir = away; this._wallT = 0; this._wallSide = 0; this._clingOn = false; this._bx = away * 9;
+            const away = -this._wallSide; this.vy = -17; this.vx = away * 16; this.facing = away; this._wjT = 55; this._bflip = (this._bflip | 0) + 1; this._bflipD = away; this._wjDir = away; this._wallT = 0; this._wallSide = 0; this._clingOn = false; this._bx = away * 14;
             audio.playJump(); createParticles(this.x - away * (this.width || 40) / 2, this.y, '#7dd3fc', 12);
             return true;
         }
@@ -2569,7 +2569,7 @@ class Fighter {
         } else if (this.jumpsLeft > 0) {
             this.vy = -13.5;
             this.jumpsLeft--;
-            if (this._wjT > 0) { const h = this._in || {}, d = h.left ? -1 : h.right ? 1 : (this._wjDir || 1); this._bx = d * 15; this.vx = d * 15; this._wjT = 0; createParticles(this.x, this.y + this.height / 2, '#fde047', 16); }       // the sideways boost after a wall jump
+            if (this._wjT > 0) { const h = this._in || {}, d = h.left ? -1 : h.right ? 1 : (this._wjDir || 1); this._bx = d * 21; this.vx = d * 21; this.vy = Math.min(this.vy, -11); this._wjT = 0; this._bflip = (this._bflip | 0) + 1; this._bflipD = d; createParticles(this.x, this.y + this.height / 2, '#fde047', 16); }       // the sideways boost after a wall jump
             audio.playJump();
             createParticles(this.x, this.y + this.height/2, '#06b6d4', 10);
         }
@@ -3240,6 +3240,12 @@ class AIBot extends Fighter {
             else if (!mine.length && this.bombShots <= 0 && this.grounded && this.cd.SUPLEX <= 0 && dT > 250 && Math.random() < 0.2 && this.useSpecial('SUPLEX', target.x, target.y)) return;
         }
 
+        if (!S.demo && this.level !== 'static' && !this.grounded && !this.isHanging && this.hitstun <= 0 && sideWalls()) {      // bots use the walls: cling when knocked into one, wall-jump away from it, then boost
+            this._botWT = (this._botWT | 0);
+            if (this._wallT > 0) { this._botWT++; if (this._botWT > 8 && this.jump()) this._botWT = 0; this._botBoost = 14; return; }
+            else if (this._wjT > 0 && this._botBoost > 0 && --this._botBoost === 0 && this.vy > -9 && this.jump()) return;
+            else this._botWT = 0;
+        }
         if (this.isHanging) {
             // climb toward stage centre — jump only after 0.6 s (same rule as players)
             const onto = this.x < stageCenterX ? 10 : -10;
