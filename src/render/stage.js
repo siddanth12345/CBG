@@ -8,6 +8,7 @@ import { buildLava } from './lava.js';
 import { wx, wy } from './space.js';
 import { buildRaceObs } from './raceObs.js';
 import { buildWalls } from './walls.js';
+import { buildGrapples } from './grapples.js';
 import { buildSunnyDecor, grassMat } from './sunny.js';
 
 export const STAGE_DEPTH = 560;
@@ -43,6 +44,7 @@ export function buildStage(scene) {
         if (S.race.obs) { const ro = buildRaceObs(st.root), u0 = st.update; st.update = (t, dt) => { u0(t, dt); ro.update(); }; }
     }
     { const w = buildWalls(st.root), u2 = st.update; st.update = (t, dt) => { if (u2) u2(t, dt); w.update(); }; w.update(); }       // solid walls round every map
+    { const gp = buildGrapples(st.root), u3 = st.update; st.update = (t, dt) => { if (u3) u3(t, dt); gp.update(); }; }       // grapple balls
     return st;
 }
 

@@ -164,6 +164,59 @@ const ARENAS = {
 };
 /** solid walls round every map (the side kill zones are replaced by walls: you are knocked INTO them, you can cling to them and wall-jump; KOs are top and bottom).
  *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
+/** grapple balls: white balls with a dotted range circle. Hold Jump inside the circle for 0.6 s to latch on, swing, and let go of Jump to fly off.
+ *  Fights: one off each side of the stage, up in the air. Races: over some of the big gaps. */
+export const GRAPPLE = { hold: 36, maxT: 260 };
+export function grappleBalls() {
+    if (S.race) return S.race.grap || [];
+    const k = Math.min(2, Math.max(1, STAGE.width / 1520)), y = STAGE.y - 430 * k, dx = 330 * k, R = 300 * k;
+    return [{ x: STAGE.x - dx, y, R }, { x: STAGE.x + STAGE.width + dx, y, R }];
+}
+function raceGrapples(plats) {
+    const ps = plats.filter(p => !p.dyn && !p.fin && !p.zipA && !p.zipB).slice().sort((a, b) => a.x - b.x), out = [];
+    let n = 0;
+    for (let i = 0; i + 1 < ps.length; i++) {
+        const a = ps[i], b = ps[i + 1], gap = b.x - (a.x + a.w);
+        if (gap < 330) continue;
+        out.push({ x: Math.round(a.x + a.w + gap / 2), y: Math.round(Math.min(a.y, b.y) - 300), R: 330 });
+    }
+    return out;
+}
+function grappleCan(f) {
+    return f.stocks > 0 && !f.out && f.hitstun <= 0 && f.dizzyTimer <= 0 && f.clashStunTimer <= 0 && f.freezeTimer <= 0 && !f.grabbedBy && !f.grabHolding && !f.isRolling && !f.sx && !(f.attackTimer > 0) &&
+        !f.activeMove && f.actionLock <= 0 && !f.diving && !(f.spiralT > 0) && !f.isHanging && !(f.buryT > 0) && !f.isShielding && !f._zip && !f.glide && !(f.suplexT > 0) && !(f.ghostT > 0) && !(f.tumbleT > 0);
+}
+/** per frame, before the fighter moves */
+function grappleTick(f, h) {
+    const B = grappleBalls(); if (!f._gpHold) f._gpHold = 0;
+    if (f._gp) {
+        const g = f._gp;
+        if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
+            f.vx *= 1.1; f.vy = f.vy * 1.1 - 2; f._gp = null; f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
+        }
+        const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
+        if (d > g.L) {                                                             // the rope: pull back onto the circle and drop the outward speed
+            const nx = dx / d, ny = dy / d; f.x = b.x + nx * g.L; f.y = b.y + ny * g.L; const vr = f.vx * nx + f.vy * ny; if (vr > 0) { f.vx -= nx * vr; f.vy -= ny * vr; } dx = f.x - b.x; dy = f.y - b.y; d = g.L;
+        }
+        const dir = h.left ? -1 : h.right ? 1 : 0; if (dir) f.vx += dir * 0.4;      // pump the swing
+        if (f.grounded) f.grounded = false;
+        return;
+    }
+    if (!h.jump) { f._gpHold = 0; return; }
+    if (f._gpHold < 0) return;                                                    // still holding the same press after a release: let go first
+    if (!B.length || !grappleCan(f)) { f._gpHold = 0; return; }
+    let best = null, bd = 1e9;
+    for (const b of B) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < b.R && d < bd) { best = b; bd = d; } }
+    if (!best) { f._gpHold = 0; return; }
+    f._gpNear = best;
+    if (++f._gpHold < GRAPPLE.hold) return;
+    // latch on: the rope is as long as the distance you latched at, and your direction turns to swing around the ball
+    const rx = f.x - best.x, ry = f.y - best.y, d = Math.max(60, bd), tx = -ry / d, ty = rx / d;
+    let sg = (f.vx * tx + f.vy * ty) >= 0 ? 1 : -1; if (Math.abs(f.vx) + Math.abs(f.vy) < 1) sg = f.facing >= 0 ? 1 : -1;
+    const sp = Math.max(14, Math.hypot(f.vx, f.vy) * 1.05);
+    f.vx = tx * sg * sp; f.vy = ty * sg * sp; f._gp = { b: best, L: d, t: 0 }; f._gpHold = 0; f.grounded = false;
+    createParticles(f.x, f.y, '#ffffff', 14); audio.playDash && audio.playDash();
+}
 export const SIDEW = { gl: 0, gr: 0 };
 /** the solid wall pieces: [{x0,x1,y0,y1}] or null. Fights: two small slabs HOVERING over the stage (about two fighters tall, with room to run underneath), halfway between the middle and each edge;
  *  on the big map they sit on the two side platforms instead. Races: tall walls behind the start line and beyond the finish. */
@@ -219,7 +272,7 @@ export function setRaceArena(m) {
     setArena('lobby', base === 'sunny' ? 'sunny' : base === 'horizon' || base === 'bighorizon' ? 'horizon' : base === 'lava' || base === 'biglava' ? 'lava' : 'frontier');
     Object.assign(STAGE, t.stage); STAGE.platforms = t.platforms;
     WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - (t.obs.wall && t.obs.wall.length ? 3600 : 1800)); BLAST_ZONES.bottom = Math.max(BLAST_ZONES.bottom, t.killY + 900);      // a longer world for the long track
-    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], boost: t.obs.boost || [], shroom: t.obs.shroom || [], zip: t.obs.zip || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
+    S.race = { map: base, grap: raceGrapples(t.platforms), nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], boost: t.obs.boost || [], shroom: t.obs.shroom || [], zip: t.obs.zip || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
     resetHazards();
 }
 /** where the two duel fighters start on the current arena (the big arenas are far from the small one's coordinates) */
@@ -861,9 +914,9 @@ class Fighter {
         if (this.activeHitbox && this.activeHitbox.ttl !== undefined && --this.activeHitbox.ttl <= 0) this.activeHitbox = null;
         if (this.specialDur > 0 && ++this.specialT >= this.specialDur) { this.specialKind = null; this.specialDur = 0; }
 
-        if (this.bombN > 0) {                                  // Ember's cluster bomb burn: 5 ticks of 2 over 3 s; each tick freezes the victim 0.2 s but their velocity carries on afterwards
+        if (this.bombN > 0) {                                  // Ember's cluster bomb burn: 5 ticks of 2 over 6 s (10 damage in all); each tick freezes the victim 0.2 s but their velocity carries on afterwards
             if (this.stocks <= 0 || this.out) this.bombN = 0;
-            else if (++this.bombT % 36 === 0) {
+            else if (++this.bombT % 72 === 0) {
                 if (!S.sdNoDmg) this.damage += 2; if (this.bombBy) { this.lastHitBy = this.bombBy; this.lastHitT = 0; }
                 this.bombN--; this.tickFreezeT = 12; fx('burn', this.x, this.y - 30); createParticles(this.x, this.y, '#fb923c', 6); audio.playHit(false);
             }
@@ -2513,7 +2566,7 @@ class Fighter {
         else if (this._wjT > 0) this._wjT--;
         if (this._wallT > 0) this._wallT--;
         const free = touch && !this.grounded && this.hitstun <= 0 && !this.sx && !this.isHanging && !this.diving && !(this.spiralT > 0) && !(this.attackTimer > 0) && !(this.freezeTimer > 0) && !this.glide && !this.grabbedBy && !this.grabHolding && !this.isRolling && !(this.buryT > 0);
-        if (!free) { this._clingOn = false; return; }
+        if (!free || this._wjLock > 0) { this._clingOn = false; return; }                // a wall jump locks you away from the wall for 1/3 s: you cannot re-stick at once
         this._wallSide = touch; this._wallT = 7;                       // touching a wall in the air: a jump is a wall jump for the next few frames
         if (this._wst === undefined) this._wst = 200;
         const toward = touch < 0 ? inp.left : inp.right, up = inp.up, down = inp.drop;
@@ -2567,7 +2620,7 @@ class Fighter {
 
         if (this._zip) { this._zip = null; this._zipCd = 30; this.vy = -13; this.vx = 13; audio.playJump(); return true; }       // let go of a zip line
         if (!this.grounded && this._wallT > 0 && this._wallSide) {                         // WALL JUMP: kick off the wall; a double jump soon after boosts you sideways
-            const away = -this._wallSide; this.vy = -17; this.vx = away * 16; this.facing = away; this._wjT = 55; this._bflip = (this._bflip | 0) + 1; this._bflipD = away; this._wjDir = away; this._wallT = 0; this._wallSide = 0; this._clingOn = false; this._bx = away * 14;
+            const away = -this._wallSide; this.vy = -17; this.vx = away * 16; this.facing = away; this._wjT = 55; this._bflip = (this._bflip | 0) + 1; this._bflipD = away; this._wjDir = away; this._wjLock = 20; this._wallT = 0; this._wallSide = 0; this._clingOn = false; this._bx = away * 14;
             audio.playJump(); createParticles(this.x - away * (this.width || 40) / 2, this.y, '#7dd3fc', 12);
             return true;
         }
@@ -4761,8 +4814,8 @@ function bombBurst(o) {
         const cx = Math.max(t.x - t.width / 2, Math.min(o.x, t.x + t.width / 2)), cy = Math.max(t.y - t.height / 2, Math.min(o.y, t.y + t.height / 2));
         if (Math.hypot(o.x - cx, o.y - cy) > o.R) continue;
         if (t.isShielding) { audio.playShield(); t.shieldHealth = Math.max(0, t.shieldHealth - 10); fx('block', t.x, t.y); continue; }
-        launch(o.owner, t, { damage: o.d, bkb: o.bkb, kbg: o.kbg, angle: Math.atan2(t.y - o.y - 25, (t.x - o.x) || 1), x: o.x, y: o.y });          t.hitstun = Math.max(t.hitstun, 30);   // 2 damage, 0.3x rocket knockback, 0.5 s stun, then the burn
-        t.bombN = 5; t.bombT = 0; t.bombBy = o.owner;            // 5 ticks of 2 over 3 s (re-getting hit restarts it, it does not stack)
+        if (t.bombN > 0) launch(o.owner, t, { damage: 0, bkb: 13 * 1.3, kbg: 1.2 * 1.3, angle: Math.atan2(t.y - o.y - 25, (t.x - o.x) || 1) });      // already ticking: a second bubble knocks you back as hard as Zephyr's running thrust (the tick carries on, it does not restart or stack)
+        else { t.bombN = 5; t.bombT = 0; t.bombBy = o.owner; fx('burn', t.x, t.y - 30); }       // the first bubble only pops and sets the tick: no knockback, no stun
     }
 }
 function dropOrb(o) { const k = orbs.indexOf(o); if (k >= 0) orbs.splice(k, 1); }
@@ -6246,7 +6299,8 @@ function aiWalk(f) {
 
 /** walking / shielding for one fighter from a held-input state ({left,right,shield,drop}) */
 function drive(f, h) {
-    f._in = h;
+    if (f._wjLock > 0) { f._wjLock--; h = { ...h }; if (f._wjDir > 0) h.left = false; else h.right = false; }       // wall-jump lock: steering back into the wall is ignored
+    f._in = h; grappleTick(f, h);
     if (f._hp) { f.isShielding = false; return; }           // combo / hit-pause: cannot move or shield
     const free = f.hitstun === 0 && f.dizzyTimer === 0 && f.clashStunTimer === 0 && !f.grabHolding &&
         !f.isRolling && f.freezeTimer === 0;
@@ -6255,7 +6309,7 @@ function drive(f, h) {
         const meleeCharging = f.attackHeld && f.attackTimer > 0;     // charging a melee: movement input is ignored (momentum carries on)
         const swinging = f.attackTimer > 0 && f.swing;                // the side you swing toward stays the side you swing toward
         if (f.sx && f.sx.k === 'roll' && f.sx.ph === 'roll') { if (h.left) f.sx.d = -1; else if (h.right) f.sx.d = 1; }      // the roll is steered with left / right
-        if (!f.diving && !meleeCharging && !f.sx) {
+        if (!f.diving && !meleeCharging && !f.sx && !f._gp) {
             const spd = (f.fActive ? 6.75 : (f.spiralT > 0 ? 4.5 : 8.5)) * charOf(f.char).walk * (f === p1 ? trainWalk() : 1) * (f.bleedT > 0 ? 0.3 : 1) * (f._shadowT > 0 ? 1.7 : 1) * (f.soakT > 0 ? 0.75 : 1) * (f.slowT > 0 ? 0.5 : 1) * (S.chaosSpeed || 1) * (1 + perkOf(f, 'walk'));   // training walk mult for p1; bleeding slows movement by 70%
             if (f.glide && !f.grounded) {                       // Tide's glide: same way keeps the speed, the opposite way slows it, up / down nudge it a little (gravity still applies)
                 const dr = h.left ? -1 : h.right ? 1 : 0;
@@ -6287,7 +6341,7 @@ function drive(f, h) {
 //  simulation: it sends inputs and mirrors the host's snapshots, with itself as p1.
 // ============================================================================
 let netTick = 0;
-const NOHELD = { left: false, right: false, shield: false, drop: false, up: false };
+const NOHELD = { left: false, right: false, shield: false, drop: false, up: false, jump: false };
 export const remote = { helds: {} };              // slot -> held inputs of each guest
 
 /** an input event from the guest, applied to their fighter (host only) */
@@ -6302,7 +6356,7 @@ export function applyRemote(ev, slot = 1) {
     if (S.online !== 'host') return;
     const f = fighters[slot];
     if (!f || !f.active) return;
-    if (ev.t === 'held') { remote.helds[slot] = { left: !!ev.left, right: !!ev.right, shield: !!ev.shield, drop: !!ev.drop, up: !!ev.up }; }
+    if (ev.t === 'held') { remote.helds[slot] = { left: !!ev.left, right: !!ev.right, shield: !!ev.shield, drop: !!ev.drop, up: !!ev.up, jump: !!ev.jump }; }
     if (ev.wx !== undefined) f.remoteAim = { x: ev.wx, y: ev.wy };
     if (ev.t !== 'act' || S.gameState !== 'playing' || f.out) return;
     if (!(remote.helds[slot] && remote.helds[slot].shield)) f.isShielding = false;   // shield was released before this action
@@ -6781,7 +6835,7 @@ export function step() {
         for (const f of live) {
             if (!f._upd || frz(f)) continue;
             if (f.isAI) { const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; f.updateAI(seen || null); aiWalk(f); f.update(); continue; }
-            drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up') } : (remote.helds[f.slot] || NOHELD));
+            drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') } : (remote.helds[f.slot] || NOHELD));
             f.update();
         }
         updateWhirlpools(); updateTornadoes(); updateWinds(); updateHazards(); updateRace();
@@ -6798,7 +6852,7 @@ export function step() {
         if (!S.sudden && S.match.mode === 'timer' && S.online !== 'guest' && S.gameState === 'playing' && --S.timeLeft <= 0) finishTimer();
     } else if (S.gameState === 'playing') {
         flushBuffered();
-        drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up') });
+        drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') });
         if (p1._upd && !frz(p1)) p1.update();
         if (S.online === 'host') drive(p2, remote.helds[1] || NOHELD);   // the guest's fighter, steered by their inputs
         else {

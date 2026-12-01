@@ -115,7 +115,7 @@ export class TouchControls {
 
     releaseAll() {
         this.joy = null; this.joyVec = null; mouse.joy = null; this.base.style.display = 'none';
-        virtual.left = virtual.right = virtual.shield = virtual.drop = virtual.up = false;
+        virtual.left = virtual.right = virtual.shield = virtual.drop = virtual.up = virtual.jump = false;
         this.api.heldChanged();
     }
 
@@ -309,8 +309,8 @@ export class TouchControls {
         window.addEventListener('pointercancel', safetyUp, true);
 
         // ---------------------------------------------------------- jump
-        this.refs.jump.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.refs.jump.classList.add('down'); this.act('jump'); });
-        const unj = () => this.refs.jump.classList.remove('down');
+        this.refs.jump.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.refs.jump.classList.add('down'); virtual.jump = true; this.api.heldChanged && this.api.heldChanged(); this.act('jump'); });
+        const unj = () => { this.refs.jump.classList.remove('down'); virtual.jump = false; this.api.heldChanged && this.api.heldChanged(); };
         this.refs.jump.addEventListener('pointerup', unj); this.refs.jump.addEventListener('pointercancel', unj);
 
         // ---------------------------------------------------------- grab: drag to AIM, release to throw the grab (or use / throw an item). It springs back when let go.

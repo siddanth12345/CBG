@@ -101,7 +101,7 @@ export const BRIEF = {
         N: ['Flamethrower', 'Hold F and aim a stream of fire. A longer hold means a longer flame and a stronger end burst.'],
         S: ['Fireball Roll', 'Tap side F to roll in a fireball. It carries people. Charge it: red carries, white then knocks back, blue is a faster white. Its damage burns over time once they are off the fireball. It beats Core charges.'],
         U: ['Phoenix Dash', 'Tap up F, charge in place, then fly where you aim. Grab, melee, side, up, down, and Cores beat the dash itself. The homing rockets are separate.'],
-        DG: ['Cluster Bomb', 'On the ground, down F primes you. Then a neutral melee throws sticky fire bubbles.'],
+        DG: ['Cluster Bomb', 'On the ground, down F primes you. Then a neutral melee throws sticky fire bubbles. A bubble that touches a foe just pops and starts a 6 s burn tick (10 damage in all), with no knockback or stun. A foe who is already ticking and gets popped by another bubble is knocked back as hard as Zephyr\'s running thrust.'],
         DA: ['Meteor Fist', 'In the air, down F is a straight punch. The floor hit stuns and does not knock back.'],
         M: ['Fire Melees', 'Every melee hit sets the foe burning (damage over time). Side: a fiery-fist swipe (0.5 s, no stun). Backward: a sideways tornado spin kick in a red twister, launching at 45 degrees. Up on the ground: a small flamethrower of three licks and a push. Up in the air: an around-the-world fire kick with cluster sparks. Down on the ground: cluster sparks spread along the floor both ways and throw foes up. Down in the air: a fiery rock-kick spike. Any non-neutral melee sets off your cluster bubbles first.'],
     },

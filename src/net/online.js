@@ -311,7 +311,7 @@ export async function joinRoom(code) {
 export function sendAct(a, extra = {}) { if (Online.role === 'guest' && Online.t) Online.t.send({ t: 'act', id: Online.myId, a, ...extra }); }
 export function sendHeld(aim) {
     if (Online.role !== 'guest' || !Online.t) return;
-    const h = { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up') };
+    const h = { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') };
     const key = JSON.stringify(h);
     if (key === lastHeld && !aim) return;
     lastHeld = key;
