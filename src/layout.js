@@ -4,6 +4,7 @@
 const KEY = 'luminary.layout.v1';
 export const DEFAULT_LAYOUT = {
     mode: 'auto',                                   // 'auto' | 'pc' | 'mobile'
+    lefty: false,                                   // left-handed: the whole touch layout is mirrored about the centre (stick on the right, buttons on the left)
     mobile: {
         matrix: { x: 0.86, y: 0.50 },          // s (px) is optional: unset = automatic size
         jump:   { x: 0.64, y: 0.80, s: 86 },
@@ -20,6 +21,7 @@ function sanitize(raw) {
     const out = clone(DEFAULT_LAYOUT);
     if (!raw || typeof raw !== 'object') return out;
     if (['auto', 'pc', 'mobile'].includes(raw.mode)) out.mode = raw.mode;
+    out.lefty = !!raw.lefty;
     const m = raw.mobile || {};
     for (const k of Object.keys(out.mobile)) {
         const v = m[k]; if (!v) continue;
@@ -39,6 +41,7 @@ export function saveLayout(next) {
     for (const f of subs) f();
 }
 export function setMode(mode) { saveLayout({ ...layout, mode }); }
+export function setLefty(v) { saveLayout({ ...layout, lefty: !!v }); }
 export const onLayout = (f) => { subs.add(f); return () => subs.delete(f); };
 
 const coarse = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };

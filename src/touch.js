@@ -41,12 +41,12 @@ export function buildControls(host) {
 }
 
 /** place the controls according to a layout (fractions of the host size) */
-export function positionControls(refs, cfg, w = window.innerWidth, h = window.innerHeight) {
+export function positionControls(refs, cfg, w = window.innerWidth, h = window.innerHeight, mirror = false) {
     const K = Math.min(1, Math.max(0.55, Math.min(w / 560, h / 520)));      // small / narrow phones: shrink the controls so they don't pile on top of each other
     const M = matrixSize(cfg) * K;
     const place = (el, c, size) => {
         el.style.width = el.style.height = size + 'px';
-        const x = Math.min(w - size / 2, Math.max(size / 2, c.x * w)), y = Math.min(h - size / 2, Math.max(size / 2, c.y * h));
+        const x = Math.min(w - size / 2, Math.max(size / 2, (mirror ? 1 - c.x : c.x) * w)), y = Math.min(h - size / 2, Math.max(size / 2, c.y * h));
         el.style.left = (x - size / 2) + 'px'; el.style.top = (y - size / 2) + 'px';
     };
     const portrait = w < h && w < 600, PF = { matrix: { x: 0.3, y: 0.74 }, jump: { x: 0.68, y: 0.7 }, grab: { x: 0.86, y: 0.8 }, shield: { x: 0.68, y: 0.89 } };      // portrait phones get their own tidy layout
@@ -92,7 +92,8 @@ export class TouchControls {
             document.body.classList.toggle('touch-ui', active);
             if (!active) this.releaseAll();
         }
-        this.geo = positionControls(this.refs, getLayout().mobile);
+        const lefty = !!getLayout().lefty; this.hud.classList.toggle('lefty', lefty);
+        this.geo = positionControls(this.refs, getLayout().mobile, window.innerWidth, window.innerHeight, lefty);
     }
 
     /** called every frame: show only during a match, keep a sensible default aim */
@@ -114,7 +115,7 @@ export class TouchControls {
 
     releaseAll() {
         this.joy = null; this.joyVec = null; mouse.joy = null; this.base.style.display = 'none';
-        virtual.left = virtual.right = virtual.shield = virtual.drop = false;
+        virtual.left = virtual.right = virtual.shield = virtual.drop = virtual.up = false;
         this.api.heldChanged();
     }
 
@@ -141,7 +142,7 @@ export class TouchControls {
         // ---------------------------------------------------------- dynamic joystick (left half)
         const z = this.zone;
         z.addEventListener('pointerdown', (e) => {
-            if (this.joy) { this.joy = null; this.joyVec = null; mouse.joy = null; virtual.left = virtual.right = virtual.drop = false; }   // a stale touch must never lock the stick
+            if (this.joy) { this.joy = null; this.joyVec = null; mouse.joy = null; virtual.left = virtual.right = virtual.drop = virtual.up = false; }   // a stale touch must never lock the stick
             e.preventDefault(); z.setPointerCapture(e.pointerId);
             this.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY };
             this.base.style.display = 'block';
@@ -163,13 +164,13 @@ export class TouchControls {
                 virtual.left = virtual.right = false;
             } else { virtual.left = dirX < 0; virtual.right = dirX > 0; }
             this.dirX = dirX;
-            virtual.drop = dy > 46;
+            virtual.drop = dy > 46; virtual.up = dy < -46;
             this.api.heldChanged();
         });
         const joyEnd = (e) => {
             if (!this.joy || e.pointerId !== this.joy.id) return;
             this.joy = null; this.joyVec = null; mouse.joy = null; this.dirX = 0; this.base.style.display = 'none';
-            virtual.left = virtual.right = virtual.drop = false; this.api.heldChanged();
+            virtual.left = virtual.right = virtual.drop = virtual.up = false; this.api.heldChanged();
         };
         z.addEventListener('pointerup', joyEnd); z.addEventListener('pointercancel', joyEnd); z.addEventListener('lostpointercapture', joyEnd);
 

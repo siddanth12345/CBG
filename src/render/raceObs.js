@@ -182,5 +182,28 @@ export function buildRaceObs(root) {
         if (lo > hi) return; lo -= 2600; hi += 2600;
         for (const c of cull) c.obj.visible = c.x1 > lo && c.x0 < hi;
     });
+    if ((O.boost || []).length) {                                    // boost pads: a glowing plate with forward chevrons
+        const tex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(250,204,21,0.25)'; x.fillRect(0, 0, 256, 128); x.strokeStyle = '#fde047'; x.lineWidth = 16; x.lineCap = 'round'; x.lineJoin = 'round';
+            for (let i = 0; i < 3; i++) { x.beginPath(); x.moveTo(30 + i * 70, 24); x.lineTo(70 + i * 70, 64); x.lineTo(30 + i * 70, 104); x.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false, side: THREE.DoubleSide });
+        for (const b of O.boost) { const m = new THREE.Mesh(new THREE.PlaneGeometry(b.x1 - b.x0, 150), mat); m.rotation.x = -Math.PI / 2; m.position.set(wx((b.x0 + b.x1) / 2), wy(b.y) + 7, 0); g.add(m); }
+        ups.push((t) => { mat.opacity = 0.75 + 0.25 * Math.sin(t * 0.2); });
+    }
+    if ((O.shroom || []).length) {                                   // bounce mushrooms: a pink cap on a pale stem
+        const stem = new THREE.CylinderGeometry(11, 14, 22, 10), cap = new THREE.SphereGeometry(34, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+        const ms = new THREE.MeshStandardMaterial({ color: 0xf5e6d3, roughness: 0.7 }), mc = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.5, emissive: 0x9d174d, emissiveIntensity: 0.6 }), dot = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        for (const m of O.shroom) {
+            const cx = wx((m.x0 + m.x1) / 2), by = wy(m.y), st = new THREE.Mesh(stem, ms), cp = new THREE.Mesh(cap, mc); st.position.set(cx, by + 11, 0); cp.position.set(cx, by + 22, 0); cp.scale.set(1, 0.55, 1); g.add(st, cp);
+            for (const [dx, dz] of [[-14, 8], [10, -12], [16, 14]]) { const d = new THREE.Mesh(new THREE.SphereGeometry(5, 8, 6), dot); d.position.set(cx + dx, by + 22 + 16, dz); g.add(d); }
+        }
+    }
+    if ((O.zip || []).length) {                                      // zip lines: a taut cable between two posts
+        const cm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.8, 2.0), toneMapped: false }), pm = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+        for (const z of O.zip) {
+            const ax = wx(z.x0), ay = wy(z.y0), bx = wx(z.x1), by = wy(z.y1), len = Math.hypot(bx - ax, by - ay);
+            const cab = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, len, 6), cm); cab.position.set((ax + bx) / 2, (ay + by) / 2, 0); cab.rotation.z = Math.atan2(by - ay, bx - ax) - Math.PI / 2; g.add(cab);
+            for (const [px, py, bot] of [[ax, ay, z.y0 + 250], [bx, by, z.y1 + 250]]) { const h = 250, post = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), pm); post.position.set(px, wy(bot) + h / 2, 0); g.add(post); const k = new THREE.Mesh(new THREE.SphereGeometry(10, 8, 6), cm); k.position.set(px, py, 0); g.add(k); }
+        }
+    }
     return { update: () => { const t = S.race ? S.race.t : 0; for (const f of ups) f(t); }, root: g };
 }

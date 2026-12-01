@@ -162,6 +162,14 @@ const ARENAS = {
         },
     },
 };
+/** solid walls round every map (the side kill zones are replaced by walls: you are knocked INTO them, you can cling to them and wall-jump; KOs are top and bottom).
+ *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
+export const SIDEW = { gl: 0, gr: 0 };
+export function sideWalls() {
+    if (S.race) return { l: STAGE.x - 420, r: S.race.finishX + 1500, top: BLAST_ZONES.top, bottom: BLAST_ZONES.bottom };
+    if (!SIDEW.gl) return null;
+    return { l: BLAST_ZONES.left + SIDEW.gl, r: BLAST_ZONES.right - SIDEW.gr, top: BLAST_ZONES.top, bottom: BLAST_ZONES.bottom };
+}
 export function setArena(kind, theme = 'frontier') {
     SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
     const a = ARENAS[kind] || ARENAS.normal;
@@ -173,6 +181,7 @@ export function setArena(kind, theme = 'frontier') {
         const cx = STAGE.x + STAGE.width / 2, y0 = STAGE.y, k = 0.7, b = BLAST_ZONES;
         b.left = cx - (cx - b.left) * k; b.right = cx + (b.right - cx) * k; b.top = y0 - (y0 - b.top) * k; b.bottom = y0 + (b.bottom - y0) * k;
     }
+    SIDEW.gl = Math.max(200, (STAGE.x - BLAST_ZONES.left) * 0.5); SIDEW.gr = Math.max(200, (BLAST_ZONES.right - (STAGE.x + STAGE.width)) * 0.5);
     S.arena = kind === 'lobby' ? 'lobby' : 'normal'; S.arenaKind = kind; S.race = null;
     S.theme = theme === 'horizon' ? 'horizon' : theme === 'lava' ? 'lava' : theme === 'sunny' ? 'sunny' : 'frontier';          // look only: Horizon has the exact same collision as Frontier
     S.arenaVersion = (S.arenaVersion || 0) + 1;
@@ -205,7 +214,7 @@ export function setRaceArena(m) {
     setArena('lobby', base === 'sunny' ? 'sunny' : base === 'horizon' || base === 'bighorizon' ? 'horizon' : base === 'lava' || base === 'biglava' ? 'lava' : 'frontier');
     Object.assign(STAGE, t.stage); STAGE.platforms = t.platforms;
     WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - (t.obs.wall && t.obs.wall.length ? 3600 : 1800)); BLAST_ZONES.bottom = Math.max(BLAST_ZONES.bottom, t.killY + 900);      // a longer world for the long track
-    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
+    S.race = { map: base, nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], boost: t.obs.boost || [], shroom: t.obs.shroom || [], zip: t.obs.zip || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
     resetHazards();
 }
 /** where the two duel fighters start on the current arena (the big arenas are far from the small one's coordinates) */
@@ -1051,6 +1060,7 @@ class Fighter {
             this.x += this.vx;
             this.y += this.vy;
             this.checkStageCollision(true);                  // ragdolled: bounce off the stage instead of sliding along it
+            this.wallTech();                                 // ...and off the side walls
             return;
         }
 
@@ -1130,6 +1140,7 @@ class Fighter {
 
         // the kill barrier reacts as soon as the body touches it (not only the centre). A protected fighter (spawn / kill-cam i-frames) cannot be KO'd, so the barrier hits them instead:
         // +250% damage and a hard shove back to the middle of the arena (also the safety net for any glitch that leaves someone outside)
+        this.wallTech();
         const hw = (this.width || 40) / 2, hh = (this.height || 70) / 2, B = BLAST_ZONES;
         if (this.x - hw < B.left || this.x + hw > B.right || this.y - hh < B.top || this.y + hh > B.bottom) {
             if (this.invincibleTimer > 0 || this.spawnT > 0) {
@@ -2480,6 +2491,29 @@ class Fighter {
         return true;
     }
 
+    /** the side walls: solid (knockback bounces off them), cling to one in the air by pushing into it, climb up (up) / down (down), jump off it for a boost */
+    wallTech() {
+        const W = sideWalls(); if (!W) return;
+        const hw = (this.width || 40) / 2, inp = this._in || {};
+        let touch = 0;
+        if (this.x - hw <= W.l) { this.x = W.l + hw; touch = -1; } else if (this.x + hw >= W.r) { this.x = W.r - hw; touch = 1; }
+        if (touch && this.vx * touch > 0) { if (this.hitstun > 0 && Math.abs(this.vx) > 7) this.vx = -this.vx * 0.55; else this.vx = 0; }      // knocked into a wall: bounce back
+        if (this.grounded) { this._wst = 200; this._bx = 0; this._wallT = 0; this._wjT = 0; }
+        else if (this._wjT > 0) this._wjT--;
+        if (this._wallT > 0) this._wallT--;
+        const free = touch && !this.grounded && this.hitstun <= 0 && !this.sx && !this.isHanging && !this.diving && !(this.spiralT > 0) && !(this.attackTimer > 0) && !(this.freezeTimer > 0) && !this.glide && !this.grabbedBy && !this.grabHolding && !this.isRolling && !(this.buryT > 0);
+        if (!free) { this._clingOn = false; return; }
+        this._wallSide = touch; this._wallT = 7;                       // touching a wall in the air: a jump is a wall jump for the next few frames
+        if (this._wst === undefined) this._wst = 200;
+        const toward = touch < 0 ? inp.left : inp.right, up = inp.up, down = inp.drop;
+        if (this._wst > 0 && (toward || up || down)) {                 // holding on
+            this._clingOn = true; this.jumpsLeft = Math.max(this.jumpsLeft, 1);
+            if (up) { this.vy = -4.6; this._wst -= 2; }
+            else if (down) { this.vy = 6.5; this._wst -= 0.5; }
+            else { this.vy = 0.4; this._wst -= 1; }
+            this.vx = 0; this.facing = -touch;
+        } else { this._clingOn = false; if (this.vy > 3) this.vy = 3; }       // not holding: a gentle slide
+    }
     jump() {
         if (this.buryT > 0) { this._wantOut = true; return false; }          // jumping while buried in a whirlpool = getting out of it
         if (this.hitstun > 0 || this.isShielding || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.grabHolding || this.isRolling) return false;
@@ -2520,6 +2554,12 @@ class Fighter {
             return true;
         }
 
+        if (this._zip) { this._zip = null; this._zipCd = 30; this.vy = -13; this.vx = 13; audio.playJump(); return true; }       // let go of a zip line
+        if (!this.grounded && this._wallT > 0 && this._wallSide) {                         // WALL JUMP: kick off the wall; a double jump soon after boosts you sideways
+            const away = -this._wallSide; this.vy = -15.2; this.vx = away * 11; this.facing = away; this._wjT = 55; this._wjDir = away; this._wallT = 0; this._wallSide = 0; this._clingOn = false; this._bx = away * 9;
+            audio.playJump(); createParticles(this.x - away * (this.width || 40) / 2, this.y, '#7dd3fc', 12);
+            return true;
+        }
         if (this.grounded) {
             this.vy = -15.2;
             this.grounded = false;
@@ -2529,6 +2569,7 @@ class Fighter {
         } else if (this.jumpsLeft > 0) {
             this.vy = -13.5;
             this.jumpsLeft--;
+            if (this._wjT > 0) { const h = this._in || {}, d = h.left ? -1 : h.right ? 1 : (this._wjDir || 1); this._bx = d * 15; this.vx = d * 15; this._wjT = 0; createParticles(this.x, this.y + this.height / 2, '#fde047', 16); }       // the sideways boost after a wall jump
             audio.playJump();
             createParticles(this.x, this.y + this.height/2, '#06b6d4', 10);
         }
@@ -3050,6 +3091,15 @@ class AIBot extends Fighter {
             this.facing = 1; this.vx = Math.max(-2, Math.min(cap * 0.5, (b0x(bxIn) - this.x) * 0.1));
             if (this.actionTimer > 8 && (this.grounded || (this.jumpsLeft > 0 && this.vy > -2))) { this.jump(); this.actionTimer = 0; }
             if (!this.grounded && this.jumpsLeft <= 0 && this.cd.SPIRAL <= 0 && this.vy > 0 && !this.actionBlocked() && this.actionLock <= 0 && (RACE_TUNE[this.char] || RACE_TUNE._).spiral) this.useSpecial('SPIRAL', this.x, bxIn.top - 200);
+            return;
+        }
+        if (this._zip) return;                                               // riding a zip line
+        const zp = R.obs.zip && R.obs.zip.find(z => this.x > z.x0 - 280 && this.x < z.x0 + (z.x1 - z.x0) * 0.4);
+        if (zp) {                                                             // a gap only a zip line crosses: run up, jump, jump again to reach the cable (touching it grabs it)
+            this.facing = 1; this.vx = Math.min(cap, Math.max(this.vx, 3) + 1.2);
+            const k = Math.max(0, (this.x - zp.x0) / (zp.x1 - zp.x0)), yy = zp.y0 + (zp.y1 - zp.y0) * k;
+            if (this.grounded && this.x > zp.x0 - 150 && this.actionTimer > 6) { this.jump(); this.actionTimer = 0; }
+            else if (!this.grounded && this.jumpsLeft > 0 && this.vy > -2 && feet - this.height * 0.3 > yy + 30 && this.actionTimer > 8) { this.jump(); this.actionTimer = 0; }
             return;
         }
         const onCur = cur >= 0 && this.grounded, slackK = 0.55 + 0.45 * q, react = 0.2 + 0.8 * q;
@@ -5941,6 +5991,28 @@ function updateRaceObs(R) {
             if (p.y > p.by + 1500) { p.y = 1e6; d.st = 2; d.tm = 0; }
         } else if (d.st === 2) { if (++d.tm > 300) { p.y = p.by; d.st = 0; d.tm = 0; d.vy = 0; } }
     }
+    for (const b of O.boost || []) for (const f of act) {            // boost pads: run over one and you are flung forward for a moment
+        if (f.grounded && !(f._padT > 0) && f.x > b.x0 && f.x < b.x1 && Math.abs(f.y + f.height / 2 - b.y) < 10) { f._padT = 24; f._padD = 1; createParticles(f.x, f.y + f.height / 2, '#facc15', 14); audio.playJump(); }
+    }
+    for (const m of O.shroom || []) for (const f of act) {           // bounce mushrooms: land on the cap and you spring up high
+        if (f._shT > 0) { f._shT--; continue; }
+        const feet = f.y + f.height / 2;
+        if (f.x > m.x0 - 10 && f.x < m.x1 + 10 && feet > m.y - 16 && feet < m.y + 36 && f.vy >= -1 && f.hitstun <= 0) { f.vy = -23; f.grounded = false; f._shT = 20; f._padT = 0; createParticles(f.x, feet, '#f472b6', 14); audio.playJump(); }
+    }
+    for (const z of O.zip || []) for (const f of act) {              // zip lines: touch the cable in the air and ride it down the line; jump to let go
+        if (f._zipCd > 0) f._zipCd--;
+        if (f._zip === z) {
+            if (f.hitstun > 0 || f._finT) { f._zip = null; f._zipCd = 40; continue; }
+            const k = Math.min(1, (f.x - z.x0) / (z.x1 - z.x0) + 15 / (z.x1 - z.x0)), yy = z.y0 + (z.y1 - z.y0) * k;
+            f.x += 15; f.y = yy + 46; f.vx = 15; f.vy = 0; f.grounded = false; f.jumpsLeft = Math.max(f.jumpsLeft, 1);
+            if (f.x >= z.x1) { f._zip = null; f._zipCd = 40; f.vx = 13; f.vy = -9; }
+            continue;
+        }
+        if (f._zip || f._zipCd > 0 || f.grounded || f.hitstun > 0 || f.out || f._finT) continue;
+        const k = (f.x - z.x0) / (z.x1 - z.x0); if (k < 0 || k > 0.95) continue;
+        const yy = z.y0 + (z.y1 - z.y0) * k;
+        if (Math.abs((f.y - f.height * 0.3) - yy) < 60) { f._zip = z; createParticles(f.x, f.y - 30, '#e2e8f0', 10); audio.playGrab(); }
+    }
     // random projectiles: normal, fast and homing ones, always launched from ahead of a racer and flying back towards the start
     const sh = R.shots || (R.shots = []);
     const live = act.filter(f => !f._finT);
@@ -6183,8 +6255,10 @@ function drive(f, h) {
             }
             }
         }
+        if (f._padT > 0) { f._padT--; if (!f.sx && f.hitstun === 0) f.vx = (f._padD || 1) * Math.max(16, Math.abs(f.vx)); }        // boost pad: a short burst of speed
+        if (f._bx) { f._bx *= 0.95; const sg = Math.sign(f._bx); if (Math.abs(f._bx) < 1 || f.grounded || f.hitstun > 0 || f.vx * sg < 0) f._bx = 0; else if (f.vx * sg < Math.abs(f._bx)) f.vx = f._bx; }        // wall-jump boost: a sideways speed floor that fades (steering back cancels it)
         f.isShielding = !!h.shield && f.canShield();
-        if (h.drop) f.dropT = 12;
+        if (h.drop && !(f._clingOn)) f.dropT = 12;
     } else {
         f.isShielding = false;
     }
@@ -6196,7 +6270,7 @@ function drive(f, h) {
 //  simulation: it sends inputs and mirrors the host's snapshots, with itself as p1.
 // ============================================================================
 let netTick = 0;
-const NOHELD = { left: false, right: false, shield: false, drop: false };
+const NOHELD = { left: false, right: false, shield: false, drop: false, up: false };
 export const remote = { helds: {} };              // slot -> held inputs of each guest
 
 /** an input event from the guest, applied to their fighter (host only) */
@@ -6211,7 +6285,7 @@ export function applyRemote(ev, slot = 1) {
     if (S.online !== 'host') return;
     const f = fighters[slot];
     if (!f || !f.active) return;
-    if (ev.t === 'held') { remote.helds[slot] = { left: !!ev.left, right: !!ev.right, shield: !!ev.shield, drop: !!ev.drop }; }
+    if (ev.t === 'held') { remote.helds[slot] = { left: !!ev.left, right: !!ev.right, shield: !!ev.shield, drop: !!ev.drop, up: !!ev.up }; }
     if (ev.wx !== undefined) f.remoteAim = { x: ev.wx, y: ev.wy };
     if (ev.t !== 'act' || S.gameState !== 'playing' || f.out) return;
     if (!(remote.helds[slot] && remote.helds[slot].shield)) f.isShielding = false;   // shield was released before this action
@@ -6690,7 +6764,7 @@ export function step() {
         for (const f of live) {
             if (!f._upd || frz(f)) continue;
             if (f.isAI) { const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; f.updateAI(seen || null); aiWalk(f); f.update(); continue; }
-            drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop') } : (remote.helds[f.slot] || NOHELD));
+            drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up') } : (remote.helds[f.slot] || NOHELD));
             f.update();
         }
         updateWhirlpools(); updateTornadoes(); updateWinds(); updateHazards(); updateRace();
@@ -6707,7 +6781,7 @@ export function step() {
         if (!S.sudden && S.match.mode === 'timer' && S.online !== 'guest' && S.gameState === 'playing' && --S.timeLeft <= 0) finishTimer();
     } else if (S.gameState === 'playing') {
         flushBuffered();
-        drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop') });
+        drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up') });
         if (p1._upd && !frz(p1)) p1.update();
         if (S.online === 'host') drive(p2, remote.helds[1] || NOHELD);   // the guest's fighter, steered by their inputs
         else {

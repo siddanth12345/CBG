@@ -1,6 +1,7 @@
 // Chat: a see-through chat panel, a chat bar that opens with "/" (or Enter) on a keyboard, and a 💬 icon next to the Menu button (phones too) with a red badge counting
 // the messages that came in while the chat was closed. Every message passes the word filter (own and received). Also holds the announcer toggle.
 import { S } from './gameCore.js';
+import { getLayout, touchMode } from './layout.js';
 import { onChat, getChat, sendChat, chatActive, chatEnabled, setChatEnabled } from './net/chat.js';
 import { announcerOn, setAnnouncer } from './announcer.js';
 
@@ -58,6 +59,7 @@ function refresh() {
     list.style.opacity = open || inLobby || performance.now() - lastShown < 9000 ? 1 : 0;
     if (inLobby && on) row.style.display = 'block'; else if (!open) row.style.display = 'none';
     root.style.display = (S.gameState === 'start' && !active) ? 'none' : 'flex';
+    { const r = !!getLayout().lefty && touchMode(); root.style.left = r ? 'auto' : '14px'; root.style.right = r ? '14px' : 'auto'; }       // left-handed: the touch buttons are on the left, so the chat moves to the right
     // the icon: shown in a match whenever a room is connected; the badge counts what arrived while the chat was closed
     btnIcon.style.display = active && S.match && !S.demo && S.gameState !== 'start' ? 'flex' : 'none';
     btnIcon.style.opacity = chatEnabled() ? 1 : 0.5;

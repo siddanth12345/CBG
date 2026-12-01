@@ -2,7 +2,7 @@
 import { charOf, getMyChar, brief } from './characters.js';
 import { S } from './gameCore.js';
 import { Guide } from './guide.js';
-import { getLayout, setMode } from './layout.js';
+import { getLayout, setMode, setLefty } from './layout.js';
 import { getGfx, setGfx, getHitboxes, setHitboxes, getZoom, setZoom, getReduceFlash, setReduceFlash } from './gfx.js';
 import { getNfToggle, setNfToggle, getNfBtn, setNfBtn } from './controls.js';
 import { touchMode } from './layout.js';
@@ -267,6 +267,8 @@ export class UI {
             <h4 class="lm-group">Layout &amp; video</h4>
             <div class="lm-row lm-row-wrap"><span>Control layout<small class="lm-sub">Auto uses touch controls on phones and tablets</small></span>
               <span class="lm-seg">${[['auto', 'Auto'], ['pc', 'PC'], ['mobile', 'Mobile']].map(([m, t]) => `<button class="lm-segb${L.mode === m ? ' on' : ''}" data-mode="${m}">${t}</button>`).join('')}</span></div>
+            <div class="lm-row lm-row-wrap"><span>Left-handed layout<small class="lm-sub">Mirrors the touch controls: stick on the right, buttons on the left</small></span>
+              <span class="lm-seg">${[[0, 'Right-handed'], [1, 'Left-handed']].map(([m, t]) => `<button class="lm-segb${(L.lefty ? 1 : 0) === m ? ' on' : ''}" data-lefty="${m}">${t}</button>`).join('')}</span></div>
             <div class="lm-row lm-row-wrap"><span>Mobile button layout<small class="lm-sub">Move the grid, jump and shield buttons and resize them</small></span><button class="lm-key" data-edit-layout>Edit layout…</button></div>
             <div class="lm-row lm-row-wrap"><span>Graphics quality<small class="lm-sub">Auto adapts to your device. High is sharpest (phones look pixelated on Low)</small></span>
               <span class="lm-seg">${[['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']].map(([m, t]) => `<button class="lm-segb${gfx === m ? ' on' : ''}" data-gfx="${m}">${t}</button>`).join('')}</span></div>
@@ -309,6 +311,7 @@ export class UI {
             inp.addEventListener('input', apply);
             inp.addEventListener('change', apply);
         });
+        rows.querySelectorAll('[data-lefty]').forEach(b => b.addEventListener('click', () => { setLefty(b.dataset.lefty === '1'); this.renderSettings(); }));
         rows.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { setMode(b.dataset.mode); this.renderSettings(); }));
         rows.querySelectorAll('[data-fsset]').forEach(b => b.addEventListener('click', () => { document.dispatchEvent(new CustomEvent('cbg-fs-set', { detail: b.dataset.fsset === '1' })); setTimeout(() => this.renderSettings(), 350); }));
         const ed = rows.querySelector('[data-edit-layout]');

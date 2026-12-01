@@ -15,7 +15,8 @@ export const ACTIONS = [
     { id: 'settings',  label: 'Open settings',           def: 'KeyG',      group: 'Menus' },
     { id: 'tutorial', label: 'Return to tutorial',       def: 'KeyH',      group: 'Menus' },
     { id: 'fullscreen', label: 'Toggle fullscreen',       def: 'Semicolon', group: 'Menus' },
-    { id: 'drop',       label: 'Drop through platforms',   def: 'KeyS',      group: 'Movement' },
+    { id: 'up',         label: 'Climb up a wall (hold into the wall)',   def: 'KeyW',      group: 'Movement' },
+    { id: 'drop',       label: 'Drop through platforms / climb down a wall',   def: 'KeyS',      group: 'Movement' },
 ];
 
 const STORE_KEY = 'luminary.controls.v1';
@@ -47,7 +48,7 @@ export function importBindings(obj) {
 /** every code that is currently held down (keyboard + mouse) */
 export const held = new Set();
 /** on-screen (touch) controls set these; they count as held inputs just like keys */
-export const virtual = { left: false, right: false, shield: false, drop: false, neutral: false };
+export const virtual = { left: false, right: false, shield: false, drop: false, up: false, neutral: false };
 export const isDown = (action) => !!virtual[action] || (!!bindings[action] && held.has(bindings[action]));
 export const actionsFor = (code) => ACTIONS.filter(a => bindings[a.id] === code).map(a => a.id);
 
