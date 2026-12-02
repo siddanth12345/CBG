@@ -226,7 +226,7 @@ export function sideWalls() {
     if (!SIDEW.gl) return null;
     const pl = STAGE.platforms || [], out = [];
     const sides = S.arenaKind === 'lobby' && pl.length >= 2 ? [pl[0], pl[1]].map(q => ({ x: q.x + q.w / 2, y: q.y })) : [{ x: STAGE.x + STAGE.width * 0.25, y: STAGE.y }, { x: STAGE.x + STAGE.width * 0.75, y: STAGE.y }];
-    for (const c of sides) out.push({ x0: c.x - 26, x1: c.x + 26, y0: c.y - 230, y1: c.y - 84 });
+    for (const c of sides) out.push({ x0: c.x - 52, x1: c.x + 52, y0: c.y - 434, y1: c.y - 84 });       // 3 fighter-heights taller than before (top at 434), twice as long (104 wide)
     return out;
 }
 export function setArena(kind, theme = 'frontier') {
