@@ -166,7 +166,7 @@ const ARENAS = {
  *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
 /** grapple balls: white balls with a dotted range circle. Hold Jump inside the circle for 0.6 s to latch on, swing, and let go of Jump to fly off.
  *  Fights: one off each side of the stage, up in the air. Races: over some of the big gaps. */
-export const GRAPPLE = { hold: 36, maxT: 260 };
+export const GRAPPLE = { hold: 12, maxT: 260 };
 export function grappleBalls() {
     if (S.race) return S.race.grap || [];
     const k = Math.min(2, Math.max(1, STAGE.width / 1520)), y = STAGE.y - 430 * k, dx = 330 * k, R = 300 * k;
@@ -192,7 +192,8 @@ function grappleTick(f, h) {
     if (f._gp) {
         const g = f._gp;
         if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
-            f.vx *= 1.1; f.vy = f.vy * 1.1 - 2; f._gp = null; f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
+            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(32, Math.max(20, sp * 1.4 + 4)); f.vx *= to / sp; f.vy *= to / sp; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
+            f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
         }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
         if (d > g.L) {                                                             // the rope: pull back onto the circle and drop the outward speed
