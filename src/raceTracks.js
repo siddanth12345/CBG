@@ -78,27 +78,31 @@ export function raceTrack(map) {
     const dropShaft = () => { add(sc(200), sc(300), sc(220)); add(sc(210), sc(300), sc(200)); add(sc(210), sc(300), sc(220)); add(sc(220), -sc(300), sc(200)); add(sc(220), -sc(300), sc(200)); add(sc(220), -sc(300), sc(260)); };
     const skyline = () => { add(sc(210), -sc(130), sc(200)); add(sc(220), -sc(130), sc(180)); add(sc(220), -sc(130), sc(180)); add(sc(230), sc(130), sc(200)); add(sc(230), sc(130), sc(200)); add(sc(230), sc(130), sc(240)); };
     const zipGap = () => { add(sc(200), 0, sc(480), { rest: 1, zipA: 1 }); add(sc(2500), Math.round((R() - 0.5) * 60), sc(950), { rest: 1, zipB: 1 }); };      // a gap far too wide to jump: ride the zip line across it
+    const shaftPc = () => { add(sc(220), 0, sc(930), { rest: 1, shA: 1 }); add(0, -760, sc(900), { rest: 1, shB: 1 }); };      // a wall-hop tunnel: run in under the left wall, climb the shaft, step out onto the high ledge
+    const pillarPc = () => { add(sc(220), 0, sc(500), { rest: 1, pA: 1 }); add(1540, 0, sc(800), { rest: 1, pB: 1 }); };       // a pit too wide to jump, with four spike-topped pillars in it: wall-jump between them
     const PIECES = [zipGap, plusGap, bigGap, bridge, th === 'frontier' || th === 'lava' ? dropShaft : skyline, th === 'sunny' ? skyline : bigGap];
     const nFig = 3, order = []; for (let i = 0; i < nFig; i++) order.push(names.splice(Math.floor(R() * names.length), 1)[0]);
     const pieces = PIECES.slice(); for (let i = pieces.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pieces[i], pieces[j]] = [pieces[j], pieces[i]]; }
     if (!pieces.slice(0, nFig).includes(plusGap)) pieces[0] = plusGap;
     if (!pieces.slice(0, nFig).includes(zipGap)) { const k = pieces.slice(0, nFig).findIndex(f => f !== plusGap); pieces[k] = zipGap; }       // every course has a zip line gap
     order.forEach((n, i) => { fig(n); pieces[i](); });
+    if (hash(map + 'wall') % 2) pillarPc(); else shaftPc();      // every race has one of the two wall pieces (the tunnel or the pillar pit), by map
+    if (map.startsWith('big')) { if (hash(map + 'wall') % 2) shaftPc(); else pillarPc(); }       // the big maps have both
     add(sc(2200), 0, sc(700), { plus: 1 });
     add(sc(230), 0, sc(1500), { rest: 1, fin: 1 });
     let x = START.x + START.w, y = START.y;
-    const platforms = [], obs = { spin: [], plus: [], shot: [], cloud: [], spike: [], box: [], wind: [], wall: [], pspike: [], boost: [], shroom: [], zip: [] }, BOXW = BOX_W, boxEl = (h) => !(h.dyn || h.plus || h.rest || h.cloud || h.fin); let boxN = 0, nodes = [{ l: START.x, r: START.x + START.w, y: START.y }];
+    const platforms = [], obs = { spin: [], plus: [], shot: [], cloud: [], spike: [], box: [], wind: [], wall: [], pspike: [], boost: [], shroom: [], zip: [], wl: [], shaft: [], pil: [] }, BOXW = BOX_W, boxEl = (h) => !(h.dyn || h.plus || h.rest || h.cloud || h.fin); let boxN = 0, nodes = [{ l: START.x, r: START.x + START.w, y: START.y }];
     let prev = { l: START.x, r: START.x + START.w, y: START.y }, nrm = 0;
     hops.forEach((h, i) => {
         if (h.plus) {                                              // a big plus sign in the middle of the gap: its horizontal arm is a platform for part of every quarter turn
             const r = Math.round(900 * 0.6), cx = prev.r + h.gap / 2, o = { by: prev.y, r, sp: (R() < 0.5 ? -1 : 1) * 0.0085, ph: R() * 1.5 };
             const pp = { x: cx - r, y: prev.y, w: r * 2, plus: o }; o.p = pp; nodes.push({ l: pp.x, r: pp.x + pp.w, y: prev.y, dyn: 2 }); obs.plus.push(o);
         }
-        const elig = !(h.dyn || h.plus || h.cloud || h.fin || h.zipA || h.zipB);             // platforms that can be a checkpoint
+        const elig = !(h.dyn || h.plus || h.cloud || h.fin || h.zipA || h.zipB || h.shA || h.shB || h.pA || h.pB);             // platforms that can be a checkpoint
         const isCp = elig && (nrm + 1) % 10 === 0;
         if (isCp) { if (h.w < BOXW) h.w = BOXW; h.box = 1; }      // ONLY checkpoint platforms carry a solid glass cube (besides the elevators); on a wide platform it stands at the far end
         x += h.gap; y += h.rise;
-        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.cloud || h.fin || h.rest || h.plus) p.nospk = 1; if (h.rest) p.rest = 1; if (h.zipA) p.zipA = 1; if (h.zipB) p.zipB = 1; if (h.fin) p.fin = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
+        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.cloud || h.fin || h.rest || h.plus) p.nospk = 1; if (h.rest) p.rest = 1; if (h.zipA) p.zipA = 1; if (h.zipB) p.zipB = 1; if (h.shA) p.shA = 1; if (h.shB) p.shB = 1; if (h.pA) p.pA = 1; if (h.pB) p.pB = 1; if (h.fin) p.fin = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
         const n = { l: x, r: x + h.w, y, dyn: h.dyn || 0 };
         platforms.push(p); nodes.push(n); n.p = p; if (elig) { nrm++; if (h.box) n.cp = 1; }  // a checkpoint on every 10th ordinary platform (trap / plus platforms are skipped, the next normal one takes it)
         if (h.cloud) obs.cloud.push({ x0: prev.r - 10, x1: x + 10, y0: Math.min(prev.y, y) - 340, y1: y + 30 });
@@ -140,13 +144,26 @@ export function raceTrack(map) {
         const sunnyGate = (i) => map === 'sunny' && ((platforms[i - 1] && platforms[i - 1].dyn) || (platforms[i + 1] && platforms[i + 1].dyn));
         let bn = 0, mn = 0;
         platforms.forEach((p, i) => {
-            if (i < 3 || i >= platforms.length - 1 || p.dyn || p.box || !p.rest || p.fin || p.zipA || p.zipB || p.w < 500 || sunnyGate(i)) return;
+            if (i < 3 || i >= platforms.length - 1 || p.dyn || p.box || !p.rest || p.fin || p.zipA || p.zipB || p.shA || p.shB || p.pA || p.pB || p.w < 500 || sunnyGate(i)) return;
             if (obs.pspike.some(q => q.x0 >= p.x && q.x1 <= p.x + p.w)) return;
             if (++bn % 2 === 1) obs.boost.push({ x0: Math.round(p.x + p.w * 0.22), x1: Math.round(p.x + p.w * 0.22) + 110, y: p.y });
             else if (++mn % 2 === 1) obs.shroom.push({ x0: Math.round(p.x + p.w - 150), x1: Math.round(p.x + p.w - 150) + 64, y: p.y });
         });
         platforms.forEach((p, i) => { if (p.zipA && platforms[i + 1] && platforms[i + 1].zipB) { const a = p, b = platforms[i + 1]; obs.zip.push({ x0: a.x + a.w - 30, y0: a.y - 250, x1: b.x + 50, y1: b.y - 250 }); } });
     }
+    platforms.forEach((a, i) => {                                 // the wall pieces
+        const b = platforms[i + 1]; if (!b) return; const ar = a.x + a.w;
+        if (a.shA && b.shB) {
+            const ya = a.y, yb = b.y, lx1 = a.x + 300, rx0 = ar - 60;
+            obs.wl.push({ x0: a.x + 240, x1: lx1, y0: yb + 30, y1: ya - 84 }, { x0: rx0, x1: ar, y0: yb - 60, y1: ya });
+            obs.shaft.push({ x0: a.x, x1: ar, ay: ya, by: yb, lx1, rx0, rx1: ar, topR: yb - 60 });
+        }
+        if (a.pA && b.pB) {
+            const xs = [0, 1, 2, 3].map(k => ar + 220 + k * 340);
+            for (const x0 of xs) obs.wl.push({ x0, x1: x0 + 80, y0: a.y - 200, y1: a.y + 1600, spike: 1 });
+            obs.pil.push({ x0: a.x, ax1: ar, bx0: b.x, ay: a.y, xs, top: a.y - 200 });
+        }
+    });
     for (const p of platforms) if (p.box) { p.fixed = true; obs.box.push({ x: p.x + p.w - BOXW, w: BOXW, top: p.y - BOXW, y: p.y, open: -1 }); }      // open side faces the start line
     if (map === 'sunny') for (const p of platforms) if (p.dyn === 'liftU' || p.dyn === 'liftD') obs.box.push({ p, w: p.w, open: 1 });      // the lift is a glass box: closed on the gap side, top, front and back; the doorway faces the platform ahead
     const last = platforms[platforms.length - 1];

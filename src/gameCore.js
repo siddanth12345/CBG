@@ -221,14 +221,19 @@ function grappleTick(f, h) {
 export const SIDEW = { gl: 0, gr: 0 };
 /** the solid wall pieces: [{x0,x1,y0,y1}] or null. Fights: two small slabs HOVERING over the stage (about two fighters tall, with room to run underneath), halfway between the middle and each edge;
  *  on the big map they sit on the two side platforms instead. Races: tall walls behind the start line and beyond the finish. */
-export function sideWalls() {
-    if (S.race) { const l = STAGE.x - 420, r = S.race.finishX + 1500, t = BLAST_ZONES.top, b = BLAST_ZONES.bottom; return [{ x0: l - 70, x1: l, y0: t, y1: b }, { x0: r, x1: r + 70, y0: t, y1: b }]; }
+/** every wall piece, solid or not: races have tall end walls plus the wall-piece rects of the track; fights have two floating slabs over the stage (or on the two side platforms of the big arena) */
+export function allWalls() {
+    if (S.race) { const l = STAGE.x - 420, r = S.race.finishX + 1500, t = BLAST_ZONES.top, b = BLAST_ZONES.bottom; return [{ x0: l - 70, x1: l, y0: t, y1: b }, { x0: r, x1: r + 70, y0: t, y1: b }, ...(S.race.obs.wl || [])]; }
     if (!SIDEW.gl) return null;
     const pl = STAGE.platforms || [], out = [];
     const sides = S.arenaKind === 'lobby' && pl.length >= 2 ? [pl[0], pl[1]].map(q => ({ x: q.x + q.w / 2, y: q.y })) : [{ x: STAGE.x + STAGE.width * 0.25, y: STAGE.y }, { x: STAGE.x + STAGE.width * 0.75, y: STAGE.y }];
-    for (const c of sides) out.push({ x0: c.x - 52, x1: c.x + 52, y0: c.y - 434, y1: c.y - 84 });       // 3 fighter-heights taller than before (top at 434), twice as long (104 wide)
+    for (const c of sides) out.push({ x0: c.x - 52, x1: c.x + 52, y0: c.y - 434, y1: c.y - 84, fight: 1 });
     return out;
 }
+export const WALL_PERIOD = 600;                                  // fights: the floating walls switch every 10 s, starting as ghosts
+export const wallsOn = () => !!S.race || (((S.wallClock | 0) / WALL_PERIOD) | 0) % 2 === 1;
+/** the walls you can touch right now */
+export function sideWalls() { return wallsOn() ? allWalls() : null; }
 export function setArena(kind, theme = 'frontier') {
     SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
     const a = ARENAS[kind] || ARENAS.normal;
@@ -273,7 +278,7 @@ export function setRaceArena(m) {
     setArena('lobby', base === 'sunny' ? 'sunny' : base === 'horizon' || base === 'bighorizon' ? 'horizon' : base === 'lava' || base === 'biglava' ? 'lava' : 'frontier');
     Object.assign(STAGE, t.stage); STAGE.platforms = t.platforms;
     WORLD.width = Math.ceil(t.finishX + 2200); BLAST_ZONES.left = -600; BLAST_ZONES.right = WORLD.width + 600; BLAST_ZONES.top = Math.min(BLAST_ZONES.top, Math.min(...t.platforms.map(q => q.y)) - (t.obs.wall && t.obs.wall.length ? 3600 : 1800)); BLAST_ZONES.bottom = Math.max(BLAST_ZONES.bottom, t.killY + 900);      // a longer world for the long track
-    S.race = { map: base, grap: raceGrapples(t.platforms), nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], boost: t.obs.boost || [], shroom: t.obs.shroom || [], zip: t.obs.zip || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
+    S.race = { map: base, grap: raceGrapples(t.platforms), nodes: t.nodes, finishX: t.finishX, finishY: t.finishY, killY: t.killY, name: t.name, t: 0, theme: t.theme, obs: { plus: t.obs.plus, spin: t.obs.spin, shot: t.obs.shot, cloud: t.obs.cloud, spike: t.obs.spike || [], box: t.obs.box || [], wind: t.obs.wind || [], wall: t.obs.wall || [], pspike: t.obs.pspike || [], wl: t.obs.wl || [], shaft: t.obs.shaft || [], pil: t.obs.pil || [], boost: t.obs.boost || [], shroom: t.obs.shroom || [], zip: t.obs.zip || [], dyn: t.platforms.filter(q => q.dyn).map(q => ({ p: q, kind: q.dyn, st: 0, tm: 0, vy: 0, node: t.nodes.find(n => n.p === q) })) } };
     resetHazards();
 }
 /** where the two duel fighters start on the current arena (the big arenas are far from the small one's coordinates) */
@@ -2554,7 +2559,13 @@ class Fighter {
     wallTech() {
         const W = sideWalls(); if (!W) return;
         const hw = (this.width || 40) / 2, hh = (this.height || 68) / 2, inp = this._in || {};
+        const lock = this._wjLock > 0; if (lock) this._wjLock--;
         let touch = 0;
+        if ((this._spikeT || 0) <= 0 && !this._finT) for (const r of W) if (r.spike && this.x + hw * 0.8 > r.x0 && this.x - hw * 0.8 < r.x1 && this.y + hh > r.y0 - 36 && this.y - hh < r.y0 + 18) {      // the spikes on top of a pillar: 50 damage and a shove up and away
+            const side = this.x < (r.x0 + r.x1) / 2 ? -1 : 1;
+            this.damage = (this.damage || 0) + 50; this.vx = side * 22; this.vy = -25; this.hitstun = Math.max(this.hitstun || 0, 30); this.grounded = false; this._spikeT = 50; this._spikeN = (this._spikeN || 0) + 1;
+            fx('hit', this.x, this.y, 0, 0, '#ef4444'); try { audio.playHit(true); } catch (e) { /* ignore */ } break;
+        }
         for (const r of W) if (this.x + hw > r.x0 && this.x - hw < r.x1 && this.y + hh > r.y0 && this.y - hh < r.y1) {
             if (r.y1 - r.y0 < 400) {                                                  // a small floating slab: land on top of it, bump your head under it
                 if (this.y < r.y0 && this.vy >= 0) { this.y = r.y0 - hh; this.vy = 0; this.grounded = true; this.jumpsLeft = this.maxJumps; continue; }
@@ -2567,7 +2578,7 @@ class Fighter {
         else if (this._wjT > 0) this._wjT--;
         if (this._wallT > 0) this._wallT--;
         const free = touch && !this.grounded && this.hitstun <= 0 && !this.sx && !this.isHanging && !this.diving && !(this.spiralT > 0) && !(this.attackTimer > 0) && !(this.freezeTimer > 0) && !this.glide && !this.grabbedBy && !this.grabHolding && !this.isRolling && !(this.buryT > 0);
-        if (!free || this._wjLock > 0) { this._clingOn = false; return; }                // a wall jump locks you away from the wall for 1/3 s: you cannot re-stick at once
+        if (!free || lock) { this._clingOn = false; return; }                // a wall jump locks you away from the wall for 1/3 s: you cannot re-stick at once
         this._wallSide = touch; this._wallT = 7;                       // touching a wall in the air: a jump is a wall jump for the next few frames
         if (this._wst === undefined) this._wst = 200;
         const toward = touch < 0 ? inp.left : inp.right, up = inp.up, down = inp.drop;
@@ -3118,15 +3129,18 @@ class AIBot extends Fighter {
     /** race bot: run right, jump at the end of each platform, double jump to reach the next one, dodge shots, leave trap platforms at once,
      *  and (from Medium up) use the character's own moves for movement: Side-F dash over big gaps, Up-F to climb back. Quality 0.15 (Easy) .. 1 (Apex). */
     raceDrive(target) {
+        this._in = null;
         this.isShielding = false; this.shieldHold = 0; this.actionTimer++;
         { const R0 = S.race, tt = R0.t | 0;                          // anti-stall: a racer that makes no progress for 8 s is put back on the last platform it got to (bots that get juggled by the track or keep missing a jump)
           if (this._rbX === undefined || this.x > this._rbX + 30) { this._rbX = this.x; this._rbT = tt; }
+          if (this._rbY === undefined || this.grounded) this._rbY = this.y; else if (this.y < this._rbY - 40) { this._rbY = this.y; this._rbT = tt; }       // climbing a wall counts as progress
           if (R0.obs.dyn.some(d => (d.kind === 'liftU' || d.kind === 'liftD') && this.x > d.p.x - 40 && this.x < d.p.x + d.p.w + 40 && Math.abs(this.y - d.p.y) < 700)) this._rbT = tt;
           if (tt - this._rbT > 480 && this.x < R0.finishX) {
               let k = -1; for (let i = 0; i < R0.nodes.length; i++) { const n = R0.nodes[i]; if (!n.dyn && n.l <= this._rbX + 40) k = i; }
               if (k >= 0) { const n = R0.nodes[k]; this.x = n.sx !== undefined ? n.sx : (n.l + n.r) / 2; this.y = n.y - this.height / 2 - 2; this.px = this.x; this.py = this.y; this.vx = this.vy = 0; this.hitstun = 0; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 60); this._rbX = this.x; this._rbT = tt; this._rescues = (this._rescues || 0) + 1; (this._rescLog || (this._rescLog = [])).push(Math.round(this._rbX)); fx('hit', this.x, this.y, 10, 0); }
           } }
         if (this.hitstun > 0 || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.freezeTimer > 0) return;
+        if (this._gp) return;                                                // swinging on a grapple ball
         const q = RACE_Q[this.diff || this.level] ?? 0.55, T = RACE_TUNE[this.char] || RACE_TUNE._;
         const R = S.race, N = R.nodes, hh = this.height / 2, feet = this.y + hh, cap = 8.2 * Math.max(0.93, charOf(this.char).walk) * (0.78 + 0.16 * q);
         if (this.x >= R.finishX) return;
@@ -3166,6 +3180,31 @@ class AIBot extends Fighter {
             if (this.grounded && this.x > zp.x0 - 150 && this.actionTimer > 6) { this.jump(); this.actionTimer = 0; }
             else if (!this.grounded && this.jumpsLeft > 0 && this.vy > -2 && feet - this.height * 0.3 > yy + 30 && this.actionTimer > 8) { this.jump(); this.actionTimer = 0; }
             return;
+        }
+        {   // wall pieces: the wall-hop tunnel and the pillar pit
+            const sh = R.obs.shaft && R.obs.shaft.find(q => this.x > q.x0 - 320 && this.x < q.rx1 + 6 && feet < q.ay + 60 && feet > q.by - 330);
+            if (sh) {
+                this.facing = 1;
+                if (feet < sh.topR - 55) { this._in = { right: true }; this.vx = cap; return; }                                 // above the wall's top: step across onto the high ledge
+                if (this.x < sh.lx1 + 24 && this.grounded) { this.vx = Math.min(cap, this.vx + 1.2); return; }                    // run in under the left wall
+                if (this._clingOn) { const tw = this._wallSide < 0 ? { left: true, up: true } : { right: true, up: true }; this._in = tw; this.vx = this._wallSide < 0 ? -3 : 3; if (this._wst < 70 && this.actionTimer > 4) { this.jump(); this.actionTimer = 0; } return; }   // climb; when the grip runs low, wall-jump across
+                if (this.grounded) { this._in = { right: true, up: true }; this.vx = 6; if (sh.rx0 - this.x < 80 && this.actionTimer > 6) { this.jump(); this.actionTimer = 0; } return; }
+                this._in = this._wallSide > 0 ? { left: true, up: true } : { right: true, up: true };                              // in the air: head for the OTHER wall
+                this.vx = this._wallSide > 0 ? Math.min(this.vx, -4) : Math.max(this.vx, 4);
+                return;
+            }
+            const pl = R.obs.pil && R.obs.pil.find(q => this.x > q.ax1 - 380 && this.x < q.bx0 + 20 && feet > q.top - 900 && feet < q.ay + 1200);
+            if (pl) {
+                this.facing = 1; this._in = { right: true };
+                if (this.grounded) { this.vx = Math.min(cap, this.vx + 1.2); return; }                                           // run off the edge: you fall onto the first pillar's face and grab it
+                if (this._clingOn || this._wallT > 0) { this.vx = 3; if (++this._botWT > 5 && this.jump()) { this._botWT = 0; this._botBoost = 13; this.actionTimer = 0; } return; }      // on a pillar's face: wall-jump off ...
+                this._botWT = 0;
+                if (this._botBoost > 0) { if (--this._botBoost === 0 && this.jump()) this.actionTimer = 0; return; }              // ... then the sideways boost jump toward the next pillar
+                this.vx = Math.max(this.vx, 6);
+                { const nr = pl.xs.find(x0 => this.x > x0 - 80 && this.x < x0 + 100); if (nr !== undefined && feet < pl.top + 90 && feet > pl.top - 80 && this.jumpsLeft > 0 && this.actionTimer > 5) { this.jump(); this.actionTimer = 0; return; } }      // about to land on the spikes: jump clear
+                if (feet > pl.top + 150 && this.jumpsLeft > 0 && this.vy > 1 && this.actionTimer > 8) { this.jump(); this.actionTimer = 0; }
+                return;
+            }
         }
         const onCur = cur >= 0 && this.grounded, slackK = 0.55 + 0.45 * q, react = 0.2 + 0.8 * q;
         this.facing = 1;
@@ -4976,6 +5015,7 @@ function updatePillars() {
 const HAZ = { t: 0, list: [], met: [], cr: [] }; S._haz = HAZ;
 let metId = 0;
 function resetHazards() {
+    S.wallClock = 0;
     if (SPL.base) { if (!SPL.base.race) { STAGE.x = SPL.base.x; STAGE.width = SPL.base.w; } for (const q of STAGE.platforms) if (q.bx !== undefined) { q.x = q.bx; delete q.bx; } }
     HAZ.t = 0; HAZ.gale = null; HAZ.list.length = 0; HAZ.met.length = 0; HAZ.cr.length = 0; SPL.base = null; SPL.cuts = []; SPL.t = 0; SPL.off = []; STAGE.segs = null;
 }
@@ -6293,6 +6333,32 @@ function checkMatchEnd() {
 }
 
 /** bots accelerate by themselves; give them their character's walk speed too */
+/** bots and the grapple: swing over gaps in a race; in a fight use it to get back to the stage, to keep their distance from a foe when they are high on percent and cornered, or to fly in at a foe who just used a move that leaves them open */
+function botTech(f, foe) {
+    if (f.level === 'static' || S.demo || !f.isAI) return;
+    const q = RACE_Q[f.diff || f.level] ?? 0.55; if (q < 0.3) return;
+    const B = grappleBalls(); if (!B.length) { return; }
+    const racing = !!S.race, offStage = !racing && (f.x < STAGE.x - 10 || f.x > STAGE.x + STAGE.width + 10 || f.y > STAGE.y + 20);
+    let best = null, bd = 1e9; for (const b of B) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < bd) { best = b; bd = d; } }
+    const opening = !racing && foe && !foe.out && (foe.actionLock > 18 || foe.dizzyTimer > 0 || foe.clashStunTimer > 0 || foe.freezeTimer > 0) && Math.abs(foe.x - f.x) < 900;
+    const hi = (f.damage || 0) >= 90, tight = !racing && foe && !foe.out && hi && Math.hypot(foe.x - f.x, foe.y - f.y) < 190;
+    let want = false, hl = false, hr = false;
+    if (f._gp) {
+        const b = f._gp.b; want = true;
+        if (racing) { hr = true; if ((f.x > b.x + 40 && f.vy < 0) || f._gp.t > 70) want = false; }
+        else {
+            const home = STAGE.x + STAGE.width / 2, tx = opening && foe ? foe.x : home, dir = Math.sign(tx - f.x) || 1; hl = dir < 0; hr = dir > 0;
+            if ((Math.sign(f.vx) === dir && Math.abs(f.vx) > 10 && (offStage ? f.y < STAGE.y - 40 : Math.abs(tx - f.x) < 520)) || f._gp.t > 80) want = false;
+        }
+    } else if (best && bd < best.R && grappleCan(f)) {
+        if (racing) want = !f.grounded && f.vy > 1 && f.x < best.x + 60;
+        else want = (offStage && (f.jumpsLeft <= 2 || f.y > STAGE.y + 80)) || tight || !!opening;
+    } else if (best && tight && q >= 0.55 && bd < 640 && f.jumpsLeft >= 2 && grappleCan(f)) {          // cornered at high percent: hop out toward the ball
+        const dir = Math.sign(best.x - f.x) || 1; f.vx = dir * 7; if (f.grounded) f.jump();
+    }
+    f._aiJump = want;
+    grappleTick(f, { jump: want, left: hl, right: hr });
+}
 function aiWalk(f) {
     const w = charOf(f.char).walk;
     if (w !== 1 && f.hitstun === 0 && f.grounded && !f.isShielding) f.vx *= 1 + (w - 1) * 0.12;
@@ -6300,7 +6366,7 @@ function aiWalk(f) {
 
 /** walking / shielding for one fighter from a held-input state ({left,right,shield,drop}) */
 function drive(f, h) {
-    if (f._wjLock > 0) { f._wjLock--; h = { ...h }; if (f._wjDir > 0) h.left = false; else h.right = false; }       // wall-jump lock: steering back into the wall is ignored
+    if (f._wjLock > 0) { h = { ...h }; if (f._wjDir > 0) h.left = false; else h.right = false; }       // wall-jump lock: steering back into the wall is ignored
     f._in = h; grappleTick(f, h);
     if (f._hp) { f.isShielding = false; return; }           // combo / hit-pause: cannot move or shield
     const free = f.hitstun === 0 && f.dizzyTimer === 0 && f.clashStunTimer === 0 && !f.grabHolding &&
@@ -6805,6 +6871,7 @@ function chaosTick() {
     if (C.act.some(e => e.left <= 0)) { C.act = C.act.filter(e => e.left > 0); chaosMods(); }
 }
 export function step() {
+    if (S.gameState === "playing") S.wallClock = (S.wallClock | 0) + 1;
     if (S.replay) { tickReplay(); return; }
     chaosTick();
     if (S.chaosSlow && (S.chaosFlip = !S.chaosFlip)) return;      // slow motion: every other frame is skipped
@@ -6835,7 +6902,7 @@ export function step() {
         flushBuffered();
         for (const f of live) {
             if (!f._upd || frz(f)) continue;
-            if (f.isAI) { const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; f.updateAI(seen || null); aiWalk(f); f.update(); continue; }
+            if (f.isAI) { const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; botTech(f, foe); if (!f._gp && !(f._gpHold > 0)) { f.updateAI(seen || null); aiWalk(f); } f.update(); continue; }
             drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') } : (remote.helds[f.slot] || NOHELD));
             f.update();
         }
@@ -6858,7 +6925,7 @@ export function step() {
         if (S.online === 'host') drive(p2, remote.helds[1] || NOHELD);   // the guest's fighter, steered by their inputs
         else {
             const staticBot = S.gameMode === 'training' && (!S.train || !S.train.botType || (S.train.botType === 'static' || S.train.botType === 'frozen'));
-            if (!staticBot) { const seen = aiSeen(p2, p1); p2.updateAI(seen || null); aiWalk(p2); }
+            if (!staticBot) { const seen = aiSeen(p2, p1); botTech(p2, p1); if (!p2._gp && !(p2._gpHold > 0)) { p2.updateAI(seen || null); aiWalk(p2); } }
         }
         if (p2._upd && !frz(p2)) p2.update();
 
@@ -6923,3 +6990,4 @@ export {
     CHARGE_MAX, triggerDramaticZoom, launch,
 };
 export { applyKillCam, bulwarkRiposte, umbraEdge, pickUp, throwHeldItem, slowAt };
+export { botTech, grappleCan, grappleTick };
