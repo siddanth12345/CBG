@@ -192,7 +192,7 @@ function grappleTick(f, h) {
     if (f._gp) {
         const g = f._gp;
         if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
-            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(32, Math.max(20, sp * 1.4 + 4)); f.vx *= to / sp; f.vy *= to / sp; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
+            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(48, Math.max(24, sp * 2)); f.vx *= to / sp; f.vy *= to / sp; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
             f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
         }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;

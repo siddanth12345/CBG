@@ -18,7 +18,7 @@ export const MATRIX_MIN = 130, MATRIX_MAX = 320;
 export const matrixSize = (cfg) => { const s = cfg && cfg.matrix && cfg.matrix.s; return s ? Math.min(MATRIX_MAX, Math.max(MATRIX_MIN, s)) : matrixAuto(); };
 
 const DIRS = { UP: [0, -1], DOWN: [0, 1], SIDE_LEFT: [-1, 0], SIDE_RIGHT: [1, 0] };
-const HOLD_MS = 400;
+const HOLD_MS = 220;       // hold this long = charge the neutral F (shorter than a slow press would be a jab)
 
 /** build the control elements inside `host`; returns refs. Used by the game and by the layout editor. */
 export function buildControls(host) {
@@ -208,11 +208,7 @@ export class TouchControls {
             g = { id: e.pointerId, sx: e.clientX, sy: e.clientY, sel: null, charging: false, rolling: false, spent: false, timer: 0, aim: null, down: true };
             main.classList.add('down');
             try { main.setPointerCapture(e.pointerId); } catch (err) {}
-            if (!neutralForced()) g.commit = setTimeout(() => {          // a tap used to fire only when the finger LIFTED (100+ ms late): now the jab goes off 60 ms after touching unless the finger starts dragging to a move
-                if (!g || !g.down || g.sel || g.spent || g.charging) return;
-                const len = g.lastLen || 0; if (len > this.geo.d * 0.3) return;
-                g.tapped = true; this.act('attack', 'NEUTRAL', null); this.api.cancelF();
-            }, 60);
+            // (no early jab: a tap fires on lift and a hold becomes the charged F, so a hold or a drag can never start as a jab first)
             g.timer = setTimeout(() => {
                 if (!g || !g.down || g.sel || g.spent) return;
                 g.charging = true; main.classList.add('charging');
@@ -238,12 +234,12 @@ export class TouchControls {
                 } else {
                     g.aim = null; showAim(null); mouse.touchAim = null;
                 }
-                const near = len > this.geo.d * 0.45 ? (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT') : (dy < 0 ? 'UP' : 'DOWN')) : null;
+                const near = len > this.geo.d * 0.55 ? (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT') : (dy < 0 ? 'UP' : 'DOWN')) : null;
                 clearSel(); if (near) dirButton(near).classList.add('sel');          // the closest arrow glows while the Core charges too
                 return;
             }
             let sel = null;
-            if (len > this.geo.d * 0.45 && !neutralForced()) sel = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT') : (dy < 0 ? 'UP' : 'DOWN');   // neutral force: dragging only AIMS (the move is always neutral)
+            if (len > this.geo.d * 0.55 && !neutralForced()) sel = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT') : (dy < 0 ? 'UP' : 'DOWN');   // neutral force: dragging only AIMS (the move is always neutral)
             if (sel !== g.sel) {
                 const me = this.me();
                 if (spec(me.char, 'S').kind === 'roll') {             // Ember: dragging onto a side starts the roll charge at once; another direction = release
@@ -269,7 +265,7 @@ export class TouchControls {
             const finish = () => { mouse.touchAim = null; };
             if (!s.sel && !s.charging && !s.rolling && !s.spent && e && e.clientX != null && !neutralForced()) {          // the last move event may have been dropped by the browser: pick the side from where the finger actually ended
                 const dx = e.clientX - s.sx, dy = e.clientY - s.sy, len = Math.hypot(dx, dy);
-                if (len > this.geo.d * 0.45 && (e.clientX || e.clientY)) s.sel = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT') : (dy < 0 ? 'UP' : 'DOWN');
+                if (len > this.geo.d * 0.55 && (e.clientX || e.clientY)) s.sel = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT') : (dy < 0 ? 'UP' : 'DOWN');
             }
             if (e && e.type === 'pointercancel') {                          // some phones cancel the pointer when a second thumb lands or the finger slides far: a chosen side special still goes off
                 if (s.sel && !s.charging && !s.rolling && !s.spent) { try { if (!s.held) this.act('special', s.sel); mouse.forceDir = true; this.api.releaseAction('special'); } finally { mouse.forceDir = false; finish(); } return; }
