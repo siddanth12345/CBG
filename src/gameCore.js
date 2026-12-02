@@ -192,7 +192,7 @@ function grappleTick(f, h) {
     if (f._gp) {
         const g = f._gp;
         if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
-            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(48, Math.max(24, sp * 2)); f.vx *= to / sp; f.vy *= to / sp; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
+            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = f.isAI ? Math.min(S.race ? 40 : 30, Math.max(24, sp * (S.race ? 3 : 2))) : Math.min(60, Math.max(40, sp * 5)); f.vx *= to / sp; f.vy *= to / sp; f._swing = { v: to, t: 0, dx: f.vx / to, dy: f.vy / to }; f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
             f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
         }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
@@ -840,6 +840,11 @@ class Fighter {
         if (this.cloakT > 0) { if (--this.cloakT === 0) { this._edgeBoost = false; this.bsN = 0; } } else { this._edgeBoost = false; this.bsN = 0; }
         if (this.backT > 0) { this.backT--; this.hitstun = Math.max(this.hitstun, 2); this.invincibleTimer = Math.max(this.invincibleTimer, this.backT > 0 ? 3 : 12); if (this.grounded) { this.vx *= 0.5; this.vy = Math.min(this.vy, 0); } if (this.backT === 0) { this.hitstun = 0; this.invincibleTimer = Math.max(this.invincibleTimer, 12); } }
         if (this.isGrabDashing || this.grabHolding || this.suplexPending || this.suplexT > 0) this.invincibleTimer = Math.max(this.invincibleTimer, 30);      // grabbers can't be hit while grabbing, nor for 0.5 s after the grab is over
+        if (this._swing) {                                   // swung off a grapple: lasts until you land or your velocity changes (slowed, turned, hit, a move)
+            const w = this._swing, sp = Math.hypot(this.vx, this.vy); w.t++;
+            if (this.grounded || this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out || w.t > 600 || sp < w.v * 0.5 || (this.vx * w.dx + this.vy * w.dy) < sp * 0.8) this._swing = null;
+            else { this.ffT = Math.max(this.ffT, 2); if (w.t % 2 === 0 && !lowGfx()) createParticles(this.x - w.dx * 30, this.y - w.dy * 30, '#ffffff', 1); }
+        }
         if (this.ffT > 0) this.ffT = (this.out || this.stocks <= 0) ? Math.min(this.ffT, 1) - 1 : this.ffT - 1;
         if (this.swordGroundCd) {      // Sword Lift cancelled early: no Up-F until he is back on the ground, where he stomps and pauses
             if (this.grounded) { this.swordGroundCd = false; this.cd.SPIRAL = Math.min(this.cd.SPIRAL, 18); }
@@ -1160,12 +1165,12 @@ class Fighter {
         } else if (this.diving || this.spiralT > 0 || (this.sx && this.sx.k === 'rocket')) {
             this.vx *= 0.92;
         } else if (!this.grounded) {
-            let gMul = (this.gravT > 0 ? 0.65 : 1);
+            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= 0.12;      // swung off a grapple: the speed carries, gravity barely bends it
             // charging Fireball Roll: 0.6× gravity only while charging
             if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') gMul *= 0.6;
             this.vy = Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
-            if (!this.glide) this.vx *= WORLD.airFriction;
-            if (!this.glide && !this.sx && !this.activeMove && !this.recoilT && !this.isGrabDashing && this.attackTimer <= 0 && this.lastHitT > 45 && Math.abs(this.vx) > 14) this.vx *= 0.93;   // speed left over from a dash / blink bleeds off quickly instead of carrying a bot across the map
+            if (!this.glide && !this._swing) this.vx *= WORLD.airFriction;
+            if (!this._swing && !this.glide && !this.sx && !this.activeMove && !this.recoilT && !this.isGrabDashing && this.attackTimer <= 0 && this.lastHitT > 45 && Math.abs(this.vx) > 14) this.vx *= 0.93;   // speed left over from a dash / blink bleeds off quickly instead of carrying a bot across the map
         } else {
             this.vx *= WORLD.friction;
         }
@@ -4486,11 +4491,11 @@ function applyKillCam(ai, di) {
     const me = S.demo ? -1 : (S.match ? S.mySlot : 0);
     S.kcFull = !S.demo && (S.race && S.match && S.match.race ? me === di : (me === ai || me === di));      // race: only the one who got hit sees the final blow
 }
-function startKillCam(att, def) {
+function startKillCam(att, def, force) {
     if (S.race && S.match && S.match.race) return;                                  // races: no final-blow freeze
     if (S.kcT > 0 || S.replay || S.demo || (S.gameMode === 'training' && !S.instantBlow) || S.online === 'guest' || !att || att === def || def.frozenBot) return;
-    if (def.stocks <= 0 || def.out || !willKO(def)) return;
-    def._kcInv = 400;
+    if (def.stocks <= 0 || def.out || (!force && !willKO(def))) return;
+    if (!force) def._kcInv = 400;
     const ai = idxOf(att), di = idxOf(def);
     S.kcHold = { f: def, x: def.x, y: def.y, vx: def.vx, vy: def.vy, hitstun: def.hitstun };                // exactly this is released after the freeze
     S.kcPause = Math.round(KC_DUR * 60);                                            // only the attacker and the victim are held; everyone else keeps playing
@@ -4607,6 +4612,8 @@ function hitPause(def, hb, att) {
 }
 function launch(attacker, defender, hb) {
     if (S.chaosKb && S.chaosKb !== 1 && attacker && attacker !== defender && hb.bkb !== undefined) hb = { ...hb, bkb: (hb.bkb || 0) * S.chaosKb };
+    const swingHit = !!(attacker && attacker !== defender && attacker._swing && !attacker.grounded && attacker.attackTimer > 0 && hb.damage > 0);
+    if (swingHit) hb = { ...hb, bkb: (hb.bkb || 0) * 2, kbg: (hb.kbg || 0) * 2 };       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0) return; // protected fighters cannot take damage
     if (S.sdNoDmg) hb = { ...hb, damage: 0 };                       // timer sudden death: hits do not add percent
@@ -4763,7 +4770,7 @@ function launch(attacker, defender, hb) {
     // visual only: same hit, fewer particles when KB is huge (was Math.floor(kbForce) which could be 40+)
     createParticles(defender.x, defender.y, '#f59e0b', Math.min(12, Math.max(4, Math.floor(kbForce * 0.35))));
     fx('hit', defender.x, defender.y, kbForce, hb.angle);
-    startKillCam(attacker, defender);
+    startKillCam(attacker, defender, swingHit);
     if (!(S.kcVis > 0)) S.screenShake = shk;
 }
 

@@ -37,7 +37,7 @@ export class ImpactRings {
         let any = false;
         for (const m of models) {
             const f = m.f; if (!f || !(f.ffT > 0) || paused) continue;
-            if ((m._rt = (m._rt || 0) + 1) % 3) continue;
+            if ((m._rt = (m._rt || 0) + 1) % (f._swing ? 2 : 3)) continue;
             const v = this.d.set(f.vx || 0, -(f.vy || 0), 0);
             if (v.lengthSq() < 1) continue;
             const mesh = this.tPool.pop() || new THREE.Mesh(this.tGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
