@@ -80,14 +80,19 @@ export function raceTrack(map) {
     const zipGap = () => { add(sc(200), 0, sc(480), { rest: 1, zipA: 1 }); add(sc(2500), Math.round((R() - 0.5) * 60), sc(950), { rest: 1, zipB: 1 }); };      // a gap far too wide to jump: ride the zip line across it
     const shaftPc = () => { add(sc(220), 0, sc(930), { rest: 1, shA: 1 }); add(0, -760, sc(900), { rest: 1, shB: 1 }); };      // a wall-hop tunnel: run in under the left wall, climb the shaft, step out onto the high ledge
     const pillarPc = () => { add(sc(220), 0, sc(500), { rest: 1, pA: 1 }); add(1540, 0, sc(800), { rest: 1, pB: 1 }); };       // a pit too wide to jump, with four spike-topped pillars in it: wall-jump between them
+    const grapGap = () => add(sc(1150), 0, sc(700), { rest: 1, gpAfter: 1 });                     // a pit with a grapple ball hanging over its middle (nothing else is placed near it)
     const PIECES = [zipGap, plusGap, bigGap, bridge, th === 'frontier' || th === 'lava' ? dropShaft : skyline, th === 'sunny' ? skyline : bigGap];
     const nFig = 3, order = []; for (let i = 0; i < nFig; i++) order.push(names.splice(Math.floor(R() * names.length), 1)[0]);
     const pieces = PIECES.slice(); for (let i = pieces.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pieces[i], pieces[j]] = [pieces[j], pieces[i]]; }
     if (!pieces.slice(0, nFig).includes(plusGap)) pieces[0] = plusGap;
     if (!pieces.slice(0, nFig).includes(zipGap)) { const k = pieces.slice(0, nFig).findIndex(f => f !== plusGap); pieces[k] = zipGap; }       // every course has a zip line gap
     order.forEach((n, i) => { fig(n); pieces[i](); });
+    fig(names.length ? names.splice(Math.floor(R() * names.length), 1)[0] : "zig"); grapGap();                               // each feature sits in its own stretch: figures between them
+    fig(names.length ? names.splice(Math.floor(R() * names.length), 1)[0] : "zig");
     if (hash(map + 'wall') % 2) pillarPc(); else shaftPc();      // every race has one of the two wall pieces (the tunnel or the pillar pit), by map
     if (map.startsWith('big')) { if (hash(map + 'wall') % 2) shaftPc(); else pillarPc(); }       // the big maps have both
+    fig(names.length ? names.splice(Math.floor(R() * names.length), 1)[0] : "zig"); grapGap();
+    fig(names.length ? names.splice(Math.floor(R() * names.length), 1)[0] : "zig");
     add(sc(2200), 0, sc(700), { plus: 1 });
     add(sc(230), 0, sc(1500), { rest: 1, fin: 1 });
     let x = START.x + START.w, y = START.y;
@@ -102,7 +107,7 @@ export function raceTrack(map) {
         const isCp = elig && (nrm + 1) % 10 === 0;
         if (isCp) { if (h.w < BOXW) h.w = BOXW; h.box = 1; }      // ONLY checkpoint platforms carry a solid glass cube (besides the elevators); on a wide platform it stands at the far end
         x += h.gap; y += h.rise;
-        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.cloud || h.fin || h.rest || h.plus) p.nospk = 1; if (h.rest) p.rest = 1; if (h.zipA) p.zipA = 1; if (h.zipB) p.zipB = 1; if (h.shA) p.shA = 1; if (h.shB) p.shB = 1; if (h.pA) p.pA = 1; if (h.pB) p.pB = 1; if (h.fin) p.fin = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
+        const p = { x, y, w: h.w }; if (h.box) p.box = 1; if (h.cloud || h.fin || h.rest || h.plus) p.nospk = 1; if (h.rest) p.rest = 1; if (h.zipA) p.zipA = 1; if (h.zipB) p.zipB = 1; if (h.shA) p.shA = 1; if (h.shB) p.shB = 1; if (h.pA) p.pA = 1; if (h.pB) p.pB = 1; if (h.fin) p.fin = 1; if (h.plus) p.plusAfter = 1; if (h.gpAfter) p.gpAfter = 1; if (h.dyn) { p.dyn = h.dyn; p.by = y; if (h.tr) p.tr = h.tr; }
         const n = { l: x, r: x + h.w, y, dyn: h.dyn || 0 };
         platforms.push(p); nodes.push(n); n.p = p; if (elig) { nrm++; if (h.box) n.cp = 1; }  // a checkpoint on every 10th ordinary platform (trap / plus platforms are skipped, the next normal one takes it)
         if (h.cloud) obs.cloud.push({ x0: prev.r - 10, x1: x + 10, y0: Math.min(prev.y, y) - 340, y1: y + 30 });
@@ -126,6 +131,10 @@ export function raceTrack(map) {
                 if (gx1 - gx0 >= 40) obs.spike.push({ dir: -1, x0: gx0, x1: gx1, a: door - 640, b: hi }, { dir: 1, x0: gx0, x1: gx1, a: door + 100, b: lo });
             }
         }
+    }
+    if (map === 'sunny') {                                       // the hills beside the elevators are plain climbable WALLS now (no spikes): you can wall-jump back up if you get knocked off
+        for (const s of obs.spike) obs.wl.push({ x0: s.x0, x1: s.x1, y0: Math.min(s.a, s.b), y1: Math.max(s.a, s.b) });
+        obs.spike.length = 0;
     }
     for (const s of obs.spike) {                                  // each hill: always spiky around the tip, then bands of bare grass (distance from the tip) between the spiky stretches
         let d = 460, k = Math.abs(Math.round(s.x0 * 0.37 + s.a * 0.11)); s.safe = [];

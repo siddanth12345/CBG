@@ -166,7 +166,7 @@ const ARENAS = {
  *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
 /** grapple balls: white balls with a dotted range circle. Hold Jump inside the circle for 0.6 s to latch on, swing, and let go of Jump to fly off.
  *  Fights: one off each side of the stage, up in the air. Races: over some of the big gaps. */
-export const GRAPPLE = { hold: 12, maxT: 260 };
+export const GRAPPLE = { hold: 12, maxT: 480 };
 export function grappleBalls(raw) {
     if (S.race) return S.race.grap || [];
     if (S.noGrap && !raw) return [];
@@ -174,12 +174,11 @@ export function grappleBalls(raw) {
     return [{ x: STAGE.x - dx, y, R }, { x: STAGE.x + STAGE.width + dx, y, R }];
 }
 function raceGrapples(plats) {
-    const ps = plats.filter(p => !p.dyn && !p.fin && !p.zipA && !p.zipB).slice().sort((a, b) => a.x - b.x), out = [];
-    let n = 0;
-    for (let i = 0; i + 1 < ps.length; i++) {
-        const a = ps[i], b = ps[i + 1], gap = b.x - (a.x + a.w);
-        if (gap < 330) continue;
-        out.push({ x: Math.round(a.x + a.w + gap / 2), y: Math.round(Math.min(a.y, b.y) - 300), R: 330 });
+    // grapples live only in their own pit (gpAfter): never at an elevator, plus sign, zip line or wall piece
+    const all = plats.slice().sort((a, b) => a.x - b.x), out = [];
+    for (let i = 0; i + 1 < all.length; i++) {
+        const a = all[i], b = all[i + 1], gap = b.x - (a.x + a.w);
+        if (b.gpAfter && gap > 330) out.push({ x: Math.round(a.x + a.w + gap / 2), y: Math.round(Math.min(a.y, b.y) - 300), R: 330 });
     }
     return out;
 }
@@ -197,10 +196,14 @@ function grappleTick(f, h) {
             f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
         }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
-        if (d > g.L) {                                                             // the rope: pull back onto the circle and drop the outward speed
-            const nx = dx / d, ny = dy / d; f.x = b.x + nx * g.L; f.y = b.y + ny * g.L; const vr = f.vx * nx + f.vy * ny; if (vr > 0) { f.vx -= nx * vr; f.vy -= ny * vr; } dx = f.x - b.x; dy = f.y - b.y; d = g.L;
+        {                                                                          // a straight rod of fixed length: always exactly on the circle, no radial speed (gravity does the swinging)
+            const nx = dx / d, ny = dy / d; f.x = b.x + nx * g.L; f.y = b.y + ny * g.L; const vr = f.vx * nx + f.vy * ny; f.vx -= nx * vr; f.vy -= ny * vr; dx = f.x - b.x; dy = f.y - b.y; d = g.L;
+            const tx = -ny, ty = nx, vt = f.vx * tx + f.vy * ty, dir = h.left ? -1 : h.right ? 1 : 0;
+            g.ang = Math.atan2(dy, dx); g.vt = vt;
+            if (Math.abs(f.vx) > 0.4) f.facing = f.vx > 0 ? 1 : -1;                       // face the way you swing round the circle
+            if (dir && Math.abs(vt) > 0.5 && dir * f.vx > 0) { const k = 0.32 * Math.sign(vt); f.vx += tx * k; f.vy += ty * k; }      // pump: pressing the way you are already swinging adds speed, back and forth builds it up
+            else if (!dir && Math.abs(vt) < 0.6) { const gy = f.facing >= 0 ? 1 : -1; f.vx += tx * 0.05 * gy; f.vy += ty * 0.05 * gy; }
         }
-        const dir = h.left ? -1 : h.right ? 1 : 0; if (dir) f.vx += dir * 0.4;      // pump the swing
         if (f.grounded) f.grounded = false;
         return;
     }
@@ -215,8 +218,9 @@ function grappleTick(f, h) {
     // latch on: the rope is as long as the distance you latched at, and your direction turns to swing around the ball
     const rx = f.x - best.x, ry = f.y - best.y, d = Math.max(60, bd), tx = -ry / d, ty = rx / d;
     let sg = (f.vx * tx + f.vy * ty) >= 0 ? 1 : -1; if (Math.abs(f.vx) + Math.abs(f.vy) < 1) sg = f.facing >= 0 ? 1 : -1;
-    const sp = Math.max(14, Math.hypot(f.vx, f.vy) * 1.05);
-    f.vx = tx * sg * sp; f.vy = ty * sg * sp; f._gp = { b: best, L: d, t: 0 }; f._gpHold = 0; f.grounded = false;
+    const vt0 = f.vx * tx + f.vy * ty; if (Math.abs(vt0) > 3) sg = vt0 >= 0 ? 1 : -1;
+    const sp = Math.max(6, Math.abs(vt0) * 1.1);                                  // the swing starts with the speed you really had along the circle; standing still just rocks you off a little the way you face
+    f.vx = tx * sg * sp; f.vy = ty * sg * sp; f._gp = { b: best, L: d, t: 0, ang: Math.atan2(ry, rx), vt: sg * sp, sg }; f._gpHold = 0; f.grounded = false;
     createParticles(f.x, f.y, '#ffffff', 14); audio.playDash && audio.playDash();
 }
 export const SIDEW = { gl: 0, gr: 0 };
@@ -1175,8 +1179,8 @@ class Fighter {
             let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= 0.12;      // swung off a grapple: the speed carries, gravity barely bends it
             // charging Fireball Roll: 0.6× gravity only while charging
             if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') gMul *= 0.6;
-            this.vy = this._swing && this.vy > WORLD.terminalVelocity ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
-            if (!this.glide && !this._swing) this.vx *= WORLD.airFriction;
+            this.vy = (this._swing || this._gp) && this.vy > WORLD.terminalVelocity ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
+            if (!this.glide && !this._swing && !this._gp) this.vx *= WORLD.airFriction;
             if (!this._swing && !this.glide && !this.sx && !this.activeMove && !this.recoilT && !this.isGrabDashing && this.attackTimer <= 0 && this.lastHitT > 45 && Math.abs(this.vx) > 14) this.vx *= 0.93;   // speed left over from a dash / blink bleeds off quickly instead of carrying a bot across the map
         } else {
             this.vx *= WORLD.friction;
@@ -4500,7 +4504,7 @@ function applyKillCam(ai, di) {
 }
 function startKillCam(att, def, force) {
     if (S.race && S.match && S.match.race) return;                                  // races: no final-blow freeze
-    if (S.kcT > 0 || S.replay || S.demo || (S.gameMode === 'training' && !S.instantBlow) || S.online === 'guest' || !att || att === def || def.frozenBot) return;
+    if (S.kcT > 0 || S.replay || S.demo || (S.gameMode === 'training' && !S.instantBlow && !force) || S.online === 'guest' || !att || att === def || def.frozenBot) return;
     if (def.stocks <= 0 || def.out || (!force && !willKO(def))) return;
     if (!force) def._kcInv = 400;
     const ai = idxOf(att), di = idxOf(def);
@@ -4619,7 +4623,7 @@ function hitPause(def, hb, att) {
 }
 function launch(attacker, defender, hb) {
     if (S.chaosKb && S.chaosKb !== 1 && attacker && attacker !== defender && hb.bkb !== undefined) hb = { ...hb, bkb: (hb.bkb || 0) * S.chaosKb };
-    const swingHit = !!(attacker && attacker !== defender && (attacker._swing || attacker._swingG > 0) && attacker.attackTimer > 0 && hb.damage > 0);
+    const swingHit = !!(attacker && attacker !== defender && (attacker._swing || attacker._swingG > 0) && (attacker.attackTimer > 0 || attacker.swing || attacker.activeHitbox || attacker.activeMove) && hb.damage > 0);
     if (swingHit) hb = { ...hb, kbDmg: hb.damage, damage: hb.damage * 3, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0) return; // protected fighters cannot take damage
@@ -6098,7 +6102,7 @@ function updateRaceObs(R) {
             const riders = act.filter(f => f.grounded && Math.abs(f.y + f.height / 2 - p.y) < 10 && f.x > p.x - 6 && f.x < p.x + p.w + 6);
             for (const f of riders) f._liftT = R.t;
             const tgt = riders.length ? hi : p.by;
-            d.sp = riders.length ? Math.min(10, (d.sp || 2.5) + 7.5 / 60) : 2.5;                       // smooth: starts at 2.5 and reaches 4x (10) after 1 s of riding
+            d.sp = riders.length ? Math.min(20, (d.sp || 2.5) + 15 / 60) : 2.5;                       // smooth: starts at 2.5 and reaches 8x (20) after 1 s of riding (twice as fast as before)
             const dy = Math.sign(tgt - p.y) * Math.min(riders.length ? d.sp : 8, Math.abs(tgt - p.y));
             if (dy) { p.y += dy; for (const f of riders) { f.y += dy; f.py += dy; } if (d.node) d.node.y = p.y; }
             d.st = riders.length ? 1 : 0; continue;

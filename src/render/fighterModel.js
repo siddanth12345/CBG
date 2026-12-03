@@ -681,6 +681,18 @@ export class FighterModel {
             return p;
         }
 
+        // ---- grapple: reaching for the ball (head leans toward it), then hanging from the rope by one hand with the head toward the centre of the circle
+        const gpB = f._gp ? f._gp.b : (f._gpHold > 0 && f._gpNear ? f._gpNear : null);
+        if (gpB && !f.grounded) {
+            const ux = gpB.x - f.x, uy = gpB.y - f.y - 8, phi = Math.atan2(-ux, -uy) / D2R, sf0 = this.visFacing;
+            const k = f._gp ? 1 : smooth(clamp01(f._gpHold / 12));                   // during the 0.2 s hold the lean eases in, so it never snaps
+            p.pitch = phi * k * sf0;
+            p.rSx = lerp(125, 176, k); p.rSz = lerp(28, 4, k); p.rE = lerp(20, 8, k);         // one hand up on the rope (along the body, toward the ball)
+            p.lSx = lerp(118, 30, k); p.lSz = lerp(34, 40, k); p.lE = lerp(26, 40, k);       // the other arm trails
+            p.rHx = lerp(52, -12, k); p.lHx = lerp(-12, 10, k); p.rK = lerp(78, 28, k); p.lK = lerp(34, 46, k);
+            p.headX = lerp(-6, 8, k); p.lean = 0;
+            return p;
+        }
         // ---- ordinary movement
         if (!f.grounded) {
             const rise = clamp01((f.vy + 12) / 24); // 0 = rising fast (vy<0), 1 = falling fast
@@ -1117,6 +1129,8 @@ export class FighterModel {
         this.bfT += dt;
         if (f._bflip && f._bflip !== this.lastBf) { this.bfT = 0; this.flipT = 99; this.bfS = (f._bflipD === f.facing) ? -1 : 1; }
         this.lastBf = f._bflip || 0;
+        if (this._lastHold > 0 && !(f._gpHold > 0) && !f._gp && airNow && !(f._gpHold < 0)) { this.flipT = 0; this.bfT = 99; }       // let go of Jump before the hold finished: a natural flip
+        this._lastHold = f._gpHold || 0;
         if (f.jumpsLeft < this.lastJumps && f.attackTimer > 0) this.hopT = 0;       // jumping in the middle of a move: no somersault, the knees just tuck for the hop
         else if (airNow && this.wasAir && f.jumpsLeft < this.lastJumps) {   // mid-air jump -> somersault (balloon jumps tug the string instead)
             if (f.balloon && f.maxJumps - f.jumpsLeft > charOf(f.char).jumps) this.tugT = 0; else this.flipT = 0;
