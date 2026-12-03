@@ -192,7 +192,7 @@ function grappleTick(f, h) {
     if (f._gp) {
         const g = f._gp;
         if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
-            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = f.isAI ? Math.min(S.race ? 40 : 30, Math.max(24, sp * (S.race ? 3 : 2))) : Math.min(60, Math.max(40, sp * 5)); f.vx *= to / sp; f.vy *= to / sp; f._swing = { v: to, t: 0, dx: f.vx / to, dy: f.vy / to }; f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
+            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = f.isAI ? Math.min(30, Math.max(24, sp * 2)) : Math.min(52, Math.max(34, sp * 4)); f.vx *= to / sp; f.vy *= to / sp; if (!f.isAI) f._swing = { v: to, t: 0, dx: f.vx / to, dy: f.vy / to }; f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
             f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
         }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
@@ -840,10 +840,14 @@ class Fighter {
         if (this.cloakT > 0) { if (--this.cloakT === 0) { this._edgeBoost = false; this.bsN = 0; } } else { this._edgeBoost = false; this.bsN = 0; }
         if (this.backT > 0) { this.backT--; this.hitstun = Math.max(this.hitstun, 2); this.invincibleTimer = Math.max(this.invincibleTimer, this.backT > 0 ? 3 : 12); if (this.grounded) { this.vx *= 0.5; this.vy = Math.min(this.vy, 0); } if (this.backT === 0) { this.hitstun = 0; this.invincibleTimer = Math.max(this.invincibleTimer, 12); } }
         if (this.isGrabDashing || this.grabHolding || this.suplexPending || this.suplexT > 0) this.invincibleTimer = Math.max(this.invincibleTimer, 30);      // grabbers can't be hit while grabbing, nor for 0.5 s after the grab is over
-        if (this._swing) {                                   // swung off a grapple: lasts until you land or your velocity changes (slowed, turned, hit, a move)
-            const w = this._swing, sp = Math.hypot(this.vx, this.vy); w.t++;
-            if (this.grounded || this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out || w.t > 600 || sp < w.v * 0.5 || (this.vx * w.dx + this.vy * w.dy) < sp * 0.8) this._swing = null;
-            else { this.ffT = Math.max(this.ffT, 2); if (w.t % 2 === 0 && !lowGfx()) createParticles(this.x - w.dx * 30, this.y - w.dy * 30, '#ffffff', 1); }
+        if (this._swing) {                                   // swung off a grapple: lasts until you land or the speed has bled away (jumping / steering only slow it a little)
+            const w = this._swing; w.t++;
+            if (w.jl !== undefined && this.jumpsLeft < w.jl && !this.grounded) this.vy = w.pvy * 0.8 + this.vy * 0.2;      // an air jump keeps most of the momentum (straight down it just slows you a bit)
+            w.jl = this.jumpsLeft; w.pvy = this.vy;
+            const sp = Math.hypot(this.vx, this.vy);
+            if (sp > 8) { this.vx *= 0.995; this.vy *= 0.995; }       // a very slow natural bleed
+            if (this.grounded || this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out || w.t > 900 || sp < 14) this._swing = null;
+            else { this.ffT = Math.max(this.ffT, 2); if (w.t % 2 === 0 && !lowGfx()) createParticles(this.x - this.vx / sp * 30, this.y - this.vy / sp * 30, '#ffffff', 1); }
         }
         if (this.ffT > 0) this.ffT = (this.out || this.stocks <= 0) ? Math.min(this.ffT, 1) - 1 : this.ffT - 1;
         if (this.swordGroundCd) {      // Sword Lift cancelled early: no Up-F until he is back on the ground, where he stomps and pauses
@@ -1168,7 +1172,7 @@ class Fighter {
             let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= 0.12;      // swung off a grapple: the speed carries, gravity barely bends it
             // charging Fireball Roll: 0.6× gravity only while charging
             if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') gMul *= 0.6;
-            this.vy = Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
+            this.vy = this._swing && this.vy > WORLD.terminalVelocity ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
             if (!this.glide && !this._swing) this.vx *= WORLD.airFriction;
             if (!this._swing && !this.glide && !this.sx && !this.activeMove && !this.recoilT && !this.isGrabDashing && this.attackTimer <= 0 && this.lastHitT > 45 && Math.abs(this.vx) > 14) this.vx *= 0.93;   // speed left over from a dash / blink bleeds off quickly instead of carrying a bot across the map
         } else {
@@ -6394,7 +6398,12 @@ function drive(f, h) {
             } else {
             // on ledge: only jump gets you off; during Ember post-roll halt: no walk input
             // Running / back melees: player can still walk; the melee itself does not force movement
-            if (!f.isHanging && f.haltT <= 0) {
+            if (f._swing && !f.grounded) {                      // swung: steering never snaps the speed, the opposite way only bleeds it slowly and the same way keeps it
+                const dr = h.left ? -1 : h.right ? 1 : 0;
+                if (dr && f.vx * dr < 0) { f.vx *= 0.985; f.vy *= 0.99; }
+                else if (dr && Math.abs(f.vx) < spd) f.vx = dr * spd;
+                if (dr && !swinging) f.facing = dr;
+            } else if (!f.isHanging && f.haltT <= 0) {
                 if (h.left) { f.vx = -spd; if (!swinging) f.facing = -1; }
                 if (h.right) { f.vx = spd; if (!swinging) f.facing = 1; }
             }
