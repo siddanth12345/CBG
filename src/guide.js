@@ -33,6 +33,24 @@ const ALL = [
         check: () => p1.isHanging,
     },
     {
+        title: 'Hover walls',
+        text: (m) => `Two small walls float over the stage. They are ghosts for 10 s, then solid for 10 s, and so on (they are solid for you right now). Run into one in the air and ${m ? 'hold the joystick toward it and <b>up</b>' : 'hold ' + K('up') + ' toward it'} to <b>cling</b>, then ${m ? 'tap <b>Jump</b>' : 'press ' + K('jump')} to wall-jump off. After a wall-jump your steering is locked away from the wall for a moment.`,
+        init: () => { S.wallClock = 600; return {}; },
+        check: () => { if (S.wallClock > 1100) S.wallClock = 600; return !!(p1._clingOn || p1._wjT > 0); },
+    },
+    {
+        title: 'Grapple',
+        text: (m) => `The white balls beside the stage are <b>grapples</b>. Get inside the dotted ring and <b>hold ${m ? 'Jump' : K('jump')}</b> for 0.2 s to latch on and swing. Steer with ${m ? 'the joystick' : K('left') + ' / ' + K('right')} to pump. A bold <b>yellow dotted line</b> shows where you will be flung. (Not possible while stunned or in the middle of a move.)`,
+        init: () => ({}),
+        check: () => !!p1._gp,
+    },
+    {
+        title: 'Swing off',
+        text: (m) => `Let go of ${m ? 'Jump' : K('jump')} to <b>swing off</b>: you are flung about 4x as fast with white wind rings. Air jumps and steering only slow you down a little, and holding ${m ? 'the neutral aim' : K('neutral')} cancels it. While swung (and for 0.5 s after) your melees do <b>3x damage and 4x knockback</b>.`,
+        init: () => ({}),
+        check: () => !!(p1._swing || p1._swingG > 0),
+    },
+    {
         title: 'Melee: all four aims',
         text: (m) => m ? `Use the aim grid: <b>tap the red centre</b> for the neutral melee, and <b>tap the side, up and down arrows</b> for those slashes.`
             : `Attack with ${K('attack')} while aiming <b>neutral</b> (small centre circle, or hold ${K('neutral')}: a neutral swing that launches up), <b>side</b>, <b>up</b> and <b>down</b>. The aim matrix at the bottom shows your aim.`,

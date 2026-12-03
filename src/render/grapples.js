@@ -5,7 +5,7 @@ import { wx, wy } from './space.js';
 
 export function buildGrapples(root) {
     const g = new THREE.Group(); root.add(g);
-    const B = grappleBalls(); if (!B.length) return { update() {} };
+    const B = grappleBalls(true); if (!B.length) return { update() {} };
     const white = (o) => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, toneMapped: false, depthWrite: false, ...o });
     const items = B.map((b) => {
         const grp = new THREE.Group(); g.add(grp);
@@ -19,10 +19,11 @@ export function buildGrapples(root) {
         return { b, grp, ring, ball, halo, charge };
     });
     const ropeGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]);
-    const ropes = [];
+    const ropes = [], dots = [], dotGeo = new THREE.SphereGeometry(1, 10, 8), yel = new THREE.MeshBasicMaterial({ color: '#facc15', toneMapped: false, depthTest: false, transparent: true, opacity: 0.95 });
+    const NDOT = 18;
     return {
         update() {
-            const t = performance.now() / 1000;
+            const t = performance.now() / 1000; g.visible = !(S.noGrap && !S.race);
             for (const it of items) {
                 it.grp.position.set(wx(it.b.x), wy(it.b.y), 0);
                 let near = 0, hold = 0;
@@ -37,6 +38,18 @@ export function buildGrapples(root) {
                 const p = r.geometry.attributes.position; p.setXYZ(0, wx(f._gp.b.x), wy(f._gp.b.y), 0); p.setXYZ(1, wx(f.x), wy(f.y - 6), 0); p.needsUpdate = true; r.visible = true; n++;
             }
             for (let i = n; i < ropes.length; i++) ropes[i].visible = false;
+            let dn = 0;                                                  // the fling line: big bold yellow dots from the swinger along the way the release will throw them
+            for (const f of fighters) {
+                if (!f || !f._gp) continue;
+                const sp = Math.hypot(f.vx, f.vy); if (sp < 1) continue;
+                const ux = f.vx / sp, uy = f.vy / sp, len = Math.min(1500, Math.max(34, sp * 4) * 22);
+                for (let i = 0; i < NDOT; i++) {
+                    let d = dots[dn]; if (!d) { d = new THREE.Mesh(dotGeo, yel); d.renderOrder = 20; d.frustumCulled = false; g.add(d); dots[dn] = d; }
+                    const k = ((i + 1 - ((t * 3) % 1)) / NDOT), dist = 50 + k * len;
+                    d.position.set(wx(f.x + ux * dist), wy(f.y - 6 + uy * dist), 2); d.scale.setScalar(13 - 6 * k); d.visible = true; dn++;
+                }
+            }
+            for (let i = dn; i < dots.length; i++) dots[i].visible = false;
         },
     };
 }

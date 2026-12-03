@@ -167,8 +167,9 @@ const ARENAS = {
 /** grapple balls: white balls with a dotted range circle. Hold Jump inside the circle for 0.6 s to latch on, swing, and let go of Jump to fly off.
  *  Fights: one off each side of the stage, up in the air. Races: over some of the big gaps. */
 export const GRAPPLE = { hold: 12, maxT: 260 };
-export function grappleBalls() {
+export function grappleBalls(raw) {
     if (S.race) return S.race.grap || [];
+    if (S.noGrap && !raw) return [];
     const k = Math.min(2, Math.max(1, STAGE.width / 1520)), y = STAGE.y - 430 * k, dx = 330 * k, R = 300 * k;
     return [{ x: STAGE.x - dx, y, R }, { x: STAGE.x + STAGE.width + dx, y, R }];
 }
@@ -192,7 +193,7 @@ function grappleTick(f, h) {
     if (f._gp) {
         const g = f._gp;
         if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
-            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1, to = f.isAI ? Math.min(30, Math.max(24, sp * 2)) : Math.min(52, Math.max(34, sp * 4)); f.vx *= to / sp; f.vy *= to / sp; if (!f.isAI) f._swing = { v: to, t: 0, dx: f.vx / to, dy: f.vy / to }; f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
+            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1; const fo = f.isAI && !S.race ? nearestOf(f, foesOf(f)) : null, aimed = !!fo && (() => { const ex = fo.x - f.x, ey = fo.y - f.y, ed = Math.hypot(ex, ey) || 1; return ed > 150 && ed < 2000 && (f.vx * ex + f.vy * ey) / (sp * ed) > 0.88; })(), to = f.isAI && !aimed ? Math.min(30, Math.max(24, sp * 2)) : Math.min(52, Math.max(34, sp * 4)); f.vx *= to / sp; f.vy *= to / sp; if (!f.isAI || aimed) f._swing = { v: to, t: 0, dx: f.vx / to, dy: f.vy / to }; f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
             f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
         }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
@@ -222,9 +223,9 @@ export const SIDEW = { gl: 0, gr: 0 };
 /** the solid wall pieces: [{x0,x1,y0,y1}] or null. Fights: two small slabs HOVERING over the stage (about two fighters tall, with room to run underneath), halfway between the middle and each edge;
  *  on the big map they sit on the two side platforms instead. Races: tall walls behind the start line and beyond the finish. */
 /** every wall piece, solid or not: races have tall end walls plus the wall-piece rects of the track; fights have two floating slabs over the stage (or on the two side platforms of the big arena) */
-export function allWalls() {
+export function allWalls(raw) {
     if (S.race) { const l = STAGE.x - 420, r = S.race.finishX + 1500, t = BLAST_ZONES.top, b = BLAST_ZONES.bottom; return [{ x0: l - 70, x1: l, y0: t, y1: b }, { x0: r, x1: r + 70, y0: t, y1: b }, ...(S.race.obs.wl || [])]; }
-    if (!SIDEW.gl) return null;
+    if (!SIDEW.gl || (S.noWalls && !raw)) return null;
     const pl = STAGE.platforms || [], out = [];
     const sides = S.arenaKind === 'lobby' && pl.length >= 2 ? [pl[0], pl[1]].map(q => ({ x: q.x + q.w / 2, y: q.y })) : [{ x: STAGE.x + STAGE.width * 0.25, y: STAGE.y }, { x: STAGE.x + STAGE.width * 0.75, y: STAGE.y }];
     for (const c of sides) out.push({ x0: c.x - 52, x1: c.x + 52, y0: c.y - 434, y1: c.y - 84, fight: 1 });
@@ -840,13 +841,15 @@ class Fighter {
         if (this.cloakT > 0) { if (--this.cloakT === 0) { this._edgeBoost = false; this.bsN = 0; } } else { this._edgeBoost = false; this.bsN = 0; }
         if (this.backT > 0) { this.backT--; this.hitstun = Math.max(this.hitstun, 2); this.invincibleTimer = Math.max(this.invincibleTimer, this.backT > 0 ? 3 : 12); if (this.grounded) { this.vx *= 0.5; this.vy = Math.min(this.vy, 0); } if (this.backT === 0) { this.hitstun = 0; this.invincibleTimer = Math.max(this.invincibleTimer, 12); } }
         if (this.isGrabDashing || this.grabHolding || this.suplexPending || this.suplexT > 0) this.invincibleTimer = Math.max(this.invincibleTimer, 30);      // grabbers can't be hit while grabbing, nor for 0.5 s after the grab is over
+        if (this._swingG > 0) this._swingG--;
         if (this._swing) {                                   // swung off a grapple: lasts until you land or the speed has bled away (jumping / steering only slow it a little)
             const w = this._swing; w.t++;
             if (w.jl !== undefined && this.jumpsLeft < w.jl && !this.grounded) this.vy = w.pvy * 0.8 + this.vy * 0.2;      // an air jump keeps most of the momentum (straight down it just slows you a bit)
             w.jl = this.jumpsLeft; w.pvy = this.vy;
             const sp = Math.hypot(this.vx, this.vy);
             if (sp > 8) { this.vx *= 0.995; this.vy *= 0.995; }       // a very slow natural bleed
-            if (this.grounded || this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out || w.t > 900 || sp < 14) this._swing = null;
+            if (this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out) { this._swing = null; this._swingG = 0; }
+            else if (this.grounded || w.t > 900 || sp < 14) { this._swing = null; this._swingG = 30; }      // forgiving: the swung multipliers stay for 0.5 s after landing / after the speed is gone
             else { this.ffT = Math.max(this.ffT, 2); if (w.t % 2 === 0 && !lowGfx()) createParticles(this.x - this.vx / sp * 30, this.y - this.vy / sp * 30, '#ffffff', 1); }
         }
         if (this.ffT > 0) this.ffT = (this.out || this.stocks <= 0) ? Math.min(this.ffT, 1) - 1 : this.ffT - 1;
@@ -4616,8 +4619,8 @@ function hitPause(def, hb, att) {
 }
 function launch(attacker, defender, hb) {
     if (S.chaosKb && S.chaosKb !== 1 && attacker && attacker !== defender && hb.bkb !== undefined) hb = { ...hb, bkb: (hb.bkb || 0) * S.chaosKb };
-    const swingHit = !!(attacker && attacker !== defender && attacker._swing && !attacker.grounded && attacker.attackTimer > 0 && hb.damage > 0);
-    if (swingHit) hb = { ...hb, bkb: (hb.bkb || 0) * 2, kbg: (hb.kbg || 0) * 2 };       // swung off a grapple and still flying in the air: melee hits send 2x as far
+    const swingHit = !!(attacker && attacker !== defender && (attacker._swing || attacker._swingG > 0) && attacker.attackTimer > 0 && hb.damage > 0);
+    if (swingHit) hb = { ...hb, kbDmg: hb.damage, damage: hb.damage * 3, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0) return; // protected fighters cannot take damage
     if (S.sdNoDmg) hb = { ...hb, damage: 0 };                       // timer sudden death: hits do not add percent
@@ -4755,7 +4758,7 @@ function launch(attacker, defender, hb) {
     }
 
     const effectiveDamage = defender.damage / 2;
-    const percentFactor = (effectiveDamage / 10) + (effectiveDamage * hb.damage / 20);
+    const percentFactor = (effectiveDamage / 10) + (effectiveDamage * (hb.kbDmg ?? hb.damage) / 20);
     const kbForce = ((percentFactor * hb.kbg) + hb.bkb) * charOf(defender.char).kb * (S.instantBlow ? 7 : 1) * (S.sudden ? 2 : 1) * (S.race && S.match && S.match.race ? 1.5 : 1) * (defender.damage > 200 ? 1.3 : 1);      // sudden death: 2x knockback; Instant Final Blow practice: 7x
 
     defender.vx = Math.cos(hb.angle) * kbForce * 0.85;
@@ -5804,11 +5807,12 @@ function startMatchSequence(mode, cfg) {
         initModeState();
         S.chaos = cfg.chaos ? { next: 360, gap: 480, n: 0, act: [], nextEv: null, last: null, shown: null } : null; chaosMods();
         S.matchCfg = cfg;
+        S.noGrap = !!cfg.noGrap && !raceM; S.noWalls = !!cfg.noWalls && !raceM;
         S.hazards = (!!cfg.hazards || raceM) && !cfg.trainRace;      // a practice race in training runs without the map hazards
         cfg.map = setArenaByMap(cfg.map);                     // a random pick is resolved here (the host's choice is sent to guests already resolved)
         if (raceM) { setRaceArena(cfg.map); S.match.race = true; S.match.startDamage = 0; S.match.stocks = 99; S.sudden = false; }
     } else {
-        S.match = null; S.mySlot = 0; S.matchCfg = null; S.hazards = S.gameMode === 'training' && !!ensureTrain().hazards;
+        S.match = null; S.mySlot = 0; S.matchCfg = null; S.hazards = S.gameMode === 'training' && !!ensureTrain().hazards; S.noGrap = S.gameMode === 'training' && !!ensureTrain().noGrap; S.noWalls = S.gameMode === 'training' && !!ensureTrain().noWalls;
         S.instantBlow = S.gameMode === 'training' && !!ensureTrain().instantBlow;
         if (S.gameMode === 'easy' || S.gameMode === 'medium' || S.gameMode === 'hard') setArenaByMap('rand');     // bot modes: a random map every game
         else if (S.arena !== 'normal' || S.theme !== 'frontier') setArena('normal');
@@ -5980,6 +5984,7 @@ export function applyTrainPrefs() {
     }
     if ((S.arenaKind || S.arena) !== kind || S.theme !== theme || S.race) { setArena(kind, theme); placeDuel(true); }
     if (!!S.hazards !== !!t.hazards) { S.hazards = !!t.hazards; resetHazards(); S.fxClear++; }
+    S.noGrap = !!t.noGrap; S.noWalls = !!t.noWalls;
     if (t.char) { p1.char = charOf(t.char).id; }
     else p1.char = getMyChar();
     p1.maxJumps = trainJumps(p1); p1.jumpsLeft = p1.maxJumps;
@@ -6353,22 +6358,33 @@ function botTech(f, foe) {
     let best = null, bd = 1e9; for (const b of B) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < bd) { best = b; bd = d; } }
     const opening = !racing && foe && !foe.out && (foe.actionLock > 18 || foe.dizzyTimer > 0 || foe.clashStunTimer > 0 || foe.freezeTimer > 0) && Math.abs(foe.x - f.x) < 900;
     const hi = (f.damage || 0) >= 90, tight = !racing && foe && !foe.out && hi && Math.hypot(foe.x - f.x, foe.y - f.y) < 190;
+    if (f._gpCd > 0) f._gpCd--;
+    const hunt = !racing && !!foe && !foe.out && q >= 0.7 && (!offStage || f.y < STAGE.y - 80) && f._gpCd <= 0 && (f.damage || 0) < 150 && Math.hypot(foe.x - f.x, foe.y - f.y) > 420 && Math.hypot(foe.x - f.x, foe.y - f.y) < 1300;   // strong bots swing in from a grapple to hit with the swung bonus
     let want = false, hl = false, hr = false;
     if (f._gp) {
         const b = f._gp.b; want = true;
         if (racing) { hr = true; if ((f.x > b.x + 40 && f.vy < 0) || f._gp.t > 70) want = false; }
         else {
-            const home = STAGE.x + STAGE.width / 2, tx = opening && foe ? foe.x : home, dir = Math.sign(tx - f.x) || 1; hl = dir < 0; hr = dir > 0;
-            if ((Math.sign(f.vx) === dir && Math.abs(f.vx) > 10 && (offStage ? f.y < STAGE.y - 40 : Math.abs(tx - f.x) < 520)) || f._gp.t > 80) want = false;
+            const home = STAGE.x + STAGE.width / 2, tx = (opening || hunt || f._gp.hunt) && foe ? foe.x : home, dir = Math.sign(tx - f.x) || 1; hl = dir < 0; hr = dir > 0;
+            if (f._gp.hunt) want = f._gp.t <= 80;
+            else if ((Math.sign(f.vx) === dir && Math.abs(f.vx) > 10 && (offStage ? f.y < STAGE.y - 40 : Math.abs(tx - f.x) < 520)) || f._gp.t > 80) want = false;
+            if (foe && !foe.out && (!offStage || f.y < STAGE.y - 80) && f._gp.t > 8 && q >= 0.55 && (f._gp.hunt || true)) {          // aimed at the foe: let go and fly in with the swung bonus
+                const ex = foe.x - f.x, ey = foe.y - f.y, ed = Math.hypot(ex, ey) || 1, sp = Math.hypot(f.vx, f.vy) || 1;
+                if (ed > 150 && ed < 2000 && (f.vx * ex + f.vy * ey) / (sp * ed) > 0.88 && sp > 5) want = false;
+            }
         }
     } else if (best && bd < best.R && grappleCan(f)) {
         if (racing) want = !f.grounded && f.vy > 1 && f.x < best.x + 60;
-        else want = (offStage && (f.jumpsLeft <= 2 || f.y > STAGE.y + 80)) || tight || !!opening;
+        else { want = (offStage && (f.jumpsLeft <= 2 || f.y > STAGE.y + 80)) || tight || !!opening; if (!want && hunt && !f.grounded) { want = true; f._gpCd = 240; f._gpHuntNext = true; } }
+    } else if (best && hunt && q >= 0.8 && bd < 520 && f.jumpsLeft >= 2 && grappleCan(f)) {          // hop toward the ball to swing at a distant foe
+        const dir = Math.sign(best.x - f.x) || 1; f.vx = dir * 7; if (f.grounded) f.jump();
     } else if (best && tight && q >= 0.55 && bd < 640 && f.jumpsLeft >= 2 && grappleCan(f)) {          // cornered at high percent: hop out toward the ball
         const dir = Math.sign(best.x - f.x) || 1; f.vx = dir * 7; if (f.grounded) f.jump();
     }
+    if ((f._swing || f._swingG > 0) && foe && !foe.out && f.attackTimer <= 0 && Math.hypot(foe.x - f.x, foe.y - f.y) < 190) f.attack(foe.y < f.y - 50 ? 'UP' : (foe.x >= f.x ? 'SIDE_RIGHT' : 'SIDE_LEFT'));       // swung in: swing at the foe
     f._aiJump = want;
     grappleTick(f, { jump: want, left: hl, right: hr });
+    if (f._gp && f._gpHuntNext) { f._gp.hunt = true; f._gpHuntNext = false; }
 }
 function aiWalk(f) {
     const w = charOf(f.char).walk;
@@ -6379,6 +6395,7 @@ function aiWalk(f) {
 function drive(f, h) {
     if (f._wjLock > 0) { h = { ...h }; if (f._wjDir > 0) h.left = false; else h.right = false; }       // wall-jump lock: steering back into the wall is ignored
     f._in = h; grappleTick(f, h);
+    if (f._swing && f === p1 && !f.grounded && neutralForced()) { f._swing = null; f._swingG = 0; }       // holding neutral cancels the swung state
     if (f._hp) { f.isShielding = false; return; }           // combo / hit-pause: cannot move or shield
     const free = f.hitstun === 0 && f.dizzyTimer === 0 && f.clashStunTimer === 0 && !f.grabHolding &&
         !f.isRolling && f.freezeTimer === 0;
@@ -6400,7 +6417,7 @@ function drive(f, h) {
             // Running / back melees: player can still walk; the melee itself does not force movement
             if (f._swing && !f.grounded) {                      // swung: steering never snaps the speed, the opposite way only bleeds it slowly and the same way keeps it
                 const dr = h.left ? -1 : h.right ? 1 : 0;
-                if (dr && f.vx * dr < 0) { f.vx *= 0.985; f.vy *= 0.99; }
+                if (dr && f.vx * dr < 0) { f.vx *= 0.965; f.vy *= 0.985; }
                 else if (dr && Math.abs(f.vx) < spd) f.vx = dr * spd;
                 if (dr && !swinging) f.facing = dr;
             } else if (!f.isHanging && f.haltT <= 0) {

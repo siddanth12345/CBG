@@ -5,7 +5,7 @@ import { wx, wy } from './space.js';
 
 export function buildWalls(root) {
     const g = new THREE.Group(); root.add(g);
-    const W = allWalls(); if (!W) return { update() {} };
+    const W = allWalls(true); if (!W) return { update() {} };
     const tint = S.theme === 'lava' ? '#f97316' : S.theme === 'horizon' ? '#a78bfa' : S.theme === 'sunny' ? '#4ade80' : '#38bdf8';
     const tex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#0b1220'; x.fillRect(0, 0, 64, 256); x.strokeStyle = tint; x.globalAlpha = 0.55; x.lineWidth = 3;
         for (let y = 0; y < 256; y += 32) { x.beginPath(); x.moveTo(0, y); x.lineTo(64, y); x.stroke(); } x.globalAlpha = 0.9; x.lineWidth = 5; x.beginPath(); x.moveTo(6, 0); x.lineTo(6, 256); x.moveTo(58, 0); x.lineTo(58, 256); x.stroke();
@@ -20,10 +20,10 @@ export function buildWalls(root) {
     const meshes = W.map(mk);
     return {
         update() {
-            const w = allWalls(); if (!w) return;
+            const w = allWalls(true); if (!w) return;
             const on = wallsOn(), clk = (S.wallClock | 0) % WALL_PERIOD, soon = !on && clk > WALL_PERIOD - 90 && ((clk / 8) | 0) % 2 === 0;      // fights: solid, or a faint ghost (blinking just before it turns solid)
             w.forEach((r, i) => {
-                const m = meshes[i]; if (!m) return; m.position.set(wx((r.x0 + r.x1) / 2), wy((r.y0 + r.y1) / 2), 0);
+                const m = meshes[i]; if (!m) return; m.visible = !(r.fight && S.noWalls); m.position.set(wx((r.x0 + r.x1) / 2), wy((r.y0 + r.y1) / 2), 0);
                 if (!r.fight) return; const a = on ? 1 : soon ? 0.5 : 0.13;
                 if (m.userData.a === a) return; m.userData.a = a;
                 m.traverse((o) => { if (o.material) { o.material.transparent = true; o.material.opacity = a; o.material.depthWrite = a > 0.9; } });

@@ -25,6 +25,8 @@ function snap() {
     return {
         stage: t.stage || 'normal',
         hazards: !!t.hazards,
+        noGrap: !!t.noGrap,
+        noWalls: !!t.noWalls,
         instantBlow: !!t.instantBlow,
         stun: t.stun ?? 30,
         lock: t.lock ?? 36,
@@ -42,6 +44,8 @@ function applySnap(s, live = true) {
     Object.assign(t, {
         stage: s.stage || 'normal',
         hazards: !!s.hazards,
+        noGrap: !!s.noGrap,
+        noWalls: !!s.noWalls,
         instantBlow: !!s.instantBlow,
         stun: +s.stun || 30,
         lock: +s.lock || 36,
@@ -212,6 +216,14 @@ export class TrainUI {
                     <button class="lm-btn lm-mini ${t.hazards ? '' : 'lm-btn-ghost'}" data-hz="1">On</button>
                     <button class="lm-btn lm-mini ${t.hazards ? 'lm-btn-ghost' : ''}" data-hz="0">Off</button>
                 </span></div>
+                <div class="lm-setrow"><span>Grapple balls</span><span>
+                    <button class="lm-btn lm-mini ${t.noGrap ? 'lm-btn-ghost' : ''}" data-gp="1">On</button>
+                    <button class="lm-btn lm-mini ${t.noGrap ? '' : 'lm-btn-ghost'}" data-gp="0">Off</button>
+                </span></div>
+                <div class="lm-setrow"><span>Hover walls</span><span>
+                    <button class="lm-btn lm-mini ${t.noWalls ? 'lm-btn-ghost' : ''}" data-wl="1">On</button>
+                    <button class="lm-btn lm-mini ${t.noWalls ? '' : 'lm-btn-ghost'}" data-wl="0">Off</button>
+                </span></div>
                 <div class="lm-setrow"><span>Instant final blow <small>(shows ∞, really 200%, 7x knockback, nobody dies)</small></span><span>
                     <button class="lm-btn lm-mini ${t.instantBlow ? '' : 'lm-btn-ghost'}" data-ib="1">On</button>
                     <button class="lm-btn lm-mini ${t.instantBlow ? 'lm-btn-ghost' : ''}" data-ib="0">Off</button>
@@ -265,6 +277,12 @@ export class TrainUI {
         });
         this.body.querySelectorAll('[data-ib]').forEach(btn => {
             btn.addEventListener('click', (e) => { e.stopPropagation(); ensureTrain().instantBlow = btn.dataset.ib === '1'; applySnap(snap(), true); this.render(); });
+        });
+        this.body.querySelectorAll('[data-gp]').forEach(btn => {
+            btn.addEventListener('click', (e) => { e.stopPropagation(); ensureTrain().noGrap = btn.dataset.gp === '0'; applySnap(snap(), true); this.render(); });
+        });
+        this.body.querySelectorAll('[data-wl]').forEach(btn => {
+            btn.addEventListener('click', (e) => { e.stopPropagation(); ensureTrain().noWalls = btn.dataset.wl === '0'; applySnap(snap(), true); this.render(); });
         });
         this.body.querySelectorAll('[data-hz]').forEach(btn => {
             btn.addEventListener('click', (e) => { e.stopPropagation(); ensureTrain().hazards = btn.dataset.hz === '1'; applySnap(snap(), true); this.render(); });
