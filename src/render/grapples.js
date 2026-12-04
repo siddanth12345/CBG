@@ -1,6 +1,6 @@
 // Grapple balls (see grappleBalls() in gameCore): a white ball, a dotted white range circle round it, a closing ring while you hold Jump, and the rope while you swing.
 import * as THREE from 'three';
-import { S, grappleBalls, fighters, GRAPPLE } from '../gameCore.js';
+import { S, grappleBalls, fighters, GRAPPLE, swingPath } from '../gameCore.js';
 import { wx, wy } from './space.js';
 
 export function buildGrapples(root) {
@@ -20,7 +20,7 @@ export function buildGrapples(root) {
     });
     const ropeGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]);
     const ropes = [], dots = [], dotGeo = new THREE.SphereGeometry(1, 10, 8), yel = new THREE.MeshBasicMaterial({ color: '#facc15', toneMapped: false, depthTest: false, transparent: true, opacity: 0.95 });
-    const NDOT = 18;
+    const NDOT = 26;
     return {
         update() {
             const t = performance.now() / 1000; g.visible = !(S.noGrap && !S.race);
@@ -42,11 +42,11 @@ export function buildGrapples(root) {
             for (const f of fighters) {
                 if (!f || !f._gp) continue;
                 const sp = Math.hypot(f.vx, f.vy); if (sp < 1) continue;
-                const ux = f.vx / sp, uy = f.vy / sp, len = Math.min(1500, Math.max(34, sp * 4) * 22);
-                for (let i = 0; i < NDOT; i++) {
+                const pts = swingPath(f, NDOT);                       // curves with gravity, exactly where the release would send you
+                for (let i = 0; i < pts.length; i++) {
                     let d = dots[dn]; if (!d) { d = new THREE.Mesh(dotGeo, yel); d.renderOrder = 20; d.frustumCulled = false; g.add(d); dots[dn] = d; }
-                    const k = ((i + 1 - ((t * 3) % 1)) / NDOT), dist = 50 + k * len;
-                    d.position.set(wx(f.x + ux * dist), wy(f.y - 6 + uy * dist), 2); d.scale.setScalar(13 - 6 * k); d.visible = true; dn++;
+                    const k = i / pts.length;
+                    d.position.set(wx(pts[i][0]), wy(pts[i][1] - 6), 2); d.scale.setScalar(15 - 7 * k); d.visible = true; dn++;
                 }
             }
             for (let i = dn; i < dots.length; i++) dots[i].visible = false;

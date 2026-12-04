@@ -166,7 +166,18 @@ const ARENAS = {
  *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
 /** grapple balls: white balls with a dotted range circle. Hold Jump inside the circle for 0.6 s to latch on, swing, and let go of Jump to fly off.
  *  Fights: one off each side of the stage, up in the air. Races: over some of the big gaps. */
+export const SWING_G = 0.8;         // gravity (fraction) that bends a swung launch
 export const GRAPPLE = { hold: 12, maxT: 480 };
+/** where a release right now would fling `f`: the same maths as the swung state (speed x4 in [34,52], gravity bending it), as points every 2 frames */
+export function swingPath(f, count = 20) {
+    const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(52, Math.max(34, sp * 4));
+    let x = f.x, y = f.y, vx = f.vx * to / sp, vy = f.vy * to / sp; const pts = [];
+    for (let i = 1; i <= count * 2; i++) {
+        vy += WORLD.gravity * SWING_G; if (Math.hypot(vx, vy) > 8) { vx *= 0.995; vy *= 0.995; }
+        x += vx; y += vy; if (i % 2 === 0) pts.push([x, y]);
+    }
+    return pts;
+}
 export function grappleBalls(raw) {
     if (S.race) return S.race.grap || [];
     if (S.noGrap && !raw) return [];
@@ -201,8 +212,8 @@ function grappleTick(f, h) {
             const tx = -ny, ty = nx, vt = f.vx * tx + f.vy * ty, dir = h.left ? -1 : h.right ? 1 : 0;
             g.ang = Math.atan2(dy, dx); g.vt = vt;
             if (Math.abs(f.vx) > 0.4) f.facing = f.vx > 0 ? 1 : -1;                       // face the way you swing round the circle
-            if (dir && Math.abs(vt) > 0.5 && dir * f.vx > 0) { const k = 0.32 * Math.sign(vt); f.vx += tx * k; f.vy += ty * k; }      // pump: pressing the way you are already swinging adds speed, back and forth builds it up
-            else if (!dir && Math.abs(vt) < 0.6) { const gy = f.facing >= 0 ? 1 : -1; f.vx += tx * 0.05 * gy; f.vy += ty * 0.05 * gy; }
+            const sgn = Math.abs(vt) > 0.3 ? Math.sign(vt) : (f.facing >= 0 ? 1 : -1);
+            if (Math.abs(vt) < 34) { const k = (dir ? 0.6 : 0.14) * sgn; f.vx += tx * k; f.vy += ty * k; }      // easy swinging: any left / right pumps the way you are already going, and with no input it still slowly builds up by itself
         }
         if (f.grounded) f.grounded = false;
         return;
@@ -211,7 +222,7 @@ function grappleTick(f, h) {
     if (f._gpHold < 0) return;                                                    // still holding the same press after a release: let go first
     if (!B.length || !grappleCan(f)) { f._gpHold = 0; return; }
     let best = null, bd = 1e9;
-    for (const b of B) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < b.R && d < bd) { best = b; bd = d; } }
+    for (const b of B) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < b.R * (f._gpHold > 0 ? 1.3 : 1) && d < bd) { best = b; bd = d; } }       // once the hold has started the range is 30% more forgiving
     if (!best) { f._gpHold = 0; return; }
     f._gpNear = best;
     if (++f._gpHold < GRAPPLE.hold) return;
@@ -1176,7 +1187,7 @@ class Fighter {
         } else if (this.diving || this.spiralT > 0 || (this.sx && this.sx.k === 'rocket')) {
             this.vx *= 0.92;
         } else if (!this.grounded) {
-            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= 0.12;      // swung off a grapple: the speed carries, gravity barely bends it
+            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= SWING_G;      // swung off a grapple: the speed carries, gravity barely bends it
             // charging Fireball Roll: 0.6× gravity only while charging
             if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') gMul *= 0.6;
             this.vy = (this._swing || this._gp) && this.vy > WORLD.terminalVelocity ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
