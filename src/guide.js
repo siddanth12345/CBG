@@ -46,7 +46,7 @@ const ALL = [
     },
     {
         title: 'Swing off',
-        text: (m) => `Let go of ${m ? 'Jump' : K('jump')} to <b>swing off</b>: you are flung about 4x as fast with white wind rings. Air jumps and steering only slow you down a little, and holding ${m ? 'the neutral aim' : K('neutral')} cancels it. While swung (and for 0.5 s after) your melees do <b>3x damage and 4x knockback</b>.`,
+        text: (m) => `Let go of ${m ? 'Jump' : K('jump')} to <b>swing off</b>: you are flung 1.1x a slow swing's speed up to 5x a fast one (more when swinging sideways), with white wind rings. Melee while swinging cancels the grapple, flings you and keeps the glide. Air jumps and steering only slow you down a little, and holding ${m ? 'the neutral aim' : K('neutral')} cancels it. While swung (and for 0.5 s after) your melees do <b>3x damage and 4x knockback</b>.`,
         init: () => ({}),
         check: () => !!(p1._swing || p1._swingG > 0),
     },

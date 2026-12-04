@@ -172,8 +172,8 @@ export const GRAPPLE = { hold: 12, maxT: 480 };
 /** the rope of a fighter: the real one on the host, a rebuilt one from the synced fields on a guest */
 export function gpOf(f) { return f._gp || (f.gpOn ? { b: { x: f.gpBx, y: f.gpBy }, L: f.gpL } : null); }
 export function swingPath(f, count = 20) {
-    const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(52, Math.max(34, sp * 4));
-    let x = f.x, y = f.y, vx = f.vx * to / sp, vy = f.vy * to / sp; const pts = [];
+    const L = swingLaunch(f);
+    let x = f.x, y = f.y, vx = L.vx, vy = L.vy; const pts = [];
     for (let i = 1; i <= count * 2; i++) {
         vy += WORLD.gravity * SWING_G; if (Math.hypot(vx, vy) > 8) { vx *= 0.995; vy *= 0.995; }
         x += vx; y += vy; if (i % 2 === 0) pts.push([x, y]);
@@ -200,14 +200,28 @@ function grappleCan(f) {
         !f.activeMove && f.actionLock <= 0 && !f.diving && !(f.spiralT > 0) && !f.isHanging && !(f.buryT > 0) && !f.isShielding && !f._zip && !f.glide && !(f.suplexT > 0) && !(f.ghostT > 0) && !(f.tumbleT > 0);
 }
 /** per frame, before the fighter moves */
+/** the launch velocity of a release right now: only 1.1x a slow swing, up to 5x a fast one, and a bit more along x so sideways swings throw you much further */
+export function swingLaunch(f, botMin = 0) {
+    const sp = Math.hypot(f.vx, f.vy) || 1, t = Math.max(0, Math.min(1, (sp - 3) / 12)), mult = 1.1 + 3.9 * t;
+    let to = Math.min(80, Math.max(botMin, sp * mult)); const xs = 1 + 0.35 * Math.abs(f.vx) / sp;
+    let vx = f.vx / sp * to * xs, vy = f.vy / sp * to; const m = Math.hypot(vx, vy); if (m > 80) { vx *= 80 / m; vy *= 80 / m; }
+    return { vx, vy, to };
+}
+function grappleRelease(f) {
+    if (grappleCan(f) || f._gpMelee) {
+        const sp = Math.hypot(f.vx, f.vy) || 1;
+        const fo = f.isAI && !S.race ? nearestOf(f, foesOf(f)) : null, aimed = !!fo && (() => { const ex = fo.x - f.x, ey = fo.y - f.y, ed = Math.hypot(ex, ey) || 1; return ed > 150 && ed < 2000 && (f.vx * ex + f.vy * ey) / (sp * ed) > 0.88; })();
+        if (f.isAI && !aimed) { const to = Math.min(30, Math.max(24, sp * 2)); f.vx *= to / sp; f.vy *= to / sp; }
+        else { const L = swingLaunch(f, f.isAI ? 34 : 0), n = Math.hypot(L.vx, L.vy) || 1; f.vx = L.vx; f.vy = L.vy; f._swing = { v: n, t: 0, dx: f.vx / n, dy: f.vy / n }; }
+        f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1;
+    }
+    f._gp = null; f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8);
+}
 function grappleTick(f, h) {
     const B = grappleBalls(); if (!f._gpHold) f._gpHold = 0;
     if (f._gp) {
         const g = f._gp;
-        if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) {                  // let go: keep the swing's speed, a touch of extra push
-            if (grappleCan(f)) { const sp = Math.hypot(f.vx, f.vy) || 1; const fo = f.isAI && !S.race ? nearestOf(f, foesOf(f)) : null, aimed = !!fo && (() => { const ex = fo.x - f.x, ey = fo.y - f.y, ed = Math.hypot(ex, ey) || 1; return ed > 150 && ed < 2000 && (f.vx * ex + f.vy * ey) / (sp * ed) > 0.88; })(), to = f.isAI && !aimed ? Math.min(30, Math.max(24, sp * 2)) : Math.min(52, Math.max(34, sp * 4)); f.vx *= to / sp; f.vy *= to / sp; if (!f.isAI || aimed) f._swing = { v: to, t: 0, dx: f.vx / to, dy: f.vy / to }; f._bflip = (f._bflip || 0) + 1; f._bflipD = f.facing; f._swingKick = (f._swingKick || 0) + 1; } f._gp = null;       // let go: a fast boost along the exact direction you were flying
-            f._gpHold = -1; f.jumpsLeft = Math.max(f.jumpsLeft, 1); createParticles(f.x, f.y, '#ffffff', 8); return;
-        }
+        if (!h.jump || !grappleCan(f) || ++g.t > GRAPPLE.maxT) { grappleRelease(f); return; }
         const b = g.b; let dx = f.x - b.x, dy = f.y - b.y, d = Math.hypot(dx, dy) || 1;
         {                                                                          // a straight rod of fixed length: always exactly on the circle, no radial speed (gravity does the swinging)
             const nx = dx / d, ny = dy / d; f.x = b.x + nx * g.L; f.y = b.y + ny * g.L; const vr = f.vx * nx + f.vy * ny; f.vx -= nx * vr; f.vy -= ny * vr; dx = f.x - b.x; dy = f.y - b.y; d = g.L;
@@ -215,7 +229,7 @@ function grappleTick(f, h) {
             g.ang = Math.atan2(dy, dx); g.vt = vt;
             if (Math.abs(f.vx) > 0.4) f.facing = f.vx > 0 ? 1 : -1;                       // face the way you swing round the circle
             const sgn = Math.abs(vt) > 0.3 ? Math.sign(vt) : (f.facing >= 0 ? 1 : -1);
-            if (dir && dir * f.vx > 0 && Math.abs(vt) < 15) { const k = 0.2 * sgn; f.vx += tx * k; f.vy += ty * k; }      // pumping: pressing the way you are swinging adds a little speed, to a gentle cap
+            if (dir && dir * f.vx > 0 && Math.abs(vt) < 22) { const k = 0.7 * sgn; f.vx += tx * k; f.vy += ty * k; }      // pumping: pressing the way you are swinging adds a little speed, to a gentle cap
             else { f.vx *= 0.993; f.vy *= 0.993; }                                                                   // otherwise the swing loses speed and settles
         }
         if (f.grounded) f.grounded = false;
@@ -2713,6 +2727,7 @@ class Fighter {
     /** The "J" attack (now on right click / the aim-matrix attack). The hitbox follows the animation. */
     attack(aimDirection, hold = false) {
         if (this.isHanging) return false;    // ledge: jump only
+        if (this._gp && this.attackTimer <= 0 && !this.actionBlocked()) { this._gpMelee = true; grappleRelease(this); this._gpMelee = false; }       // melee while swinging cancels the grapple: you are flung (swung state) and the melee starts straight away, the momentum carries as a glide
         if (this.char === 'bulwark' && this.swordRide && this.spiralT > 0) { this._swordRemain = this.spiralT; this.swordGroundCd = true; this.spiralT = 0; this.endSpiral(); this.specialKind = null; this.specialDur = 0; this.actionLock = 18; this.vy *= 0.3; return true; }   // melee hops off the floating sword
         if (this.attackTimer > 0 || this.actionBlocked()) return false;
         if (this.char === 'bulwark' && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.startRiposte();
