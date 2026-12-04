@@ -166,9 +166,11 @@ const ARENAS = {
  *  Fights: halfway between the stage and the old side kill zone. Races: behind the start line and beyond the finish. */
 /** grapple balls: white balls with a dotted range circle. Hold Jump inside the circle for 0.6 s to latch on, swing, and let go of Jump to fly off.
  *  Fights: one off each side of the stage, up in the air. Races: over some of the big gaps. */
-export const SWING_G = 0.8;         // gravity (fraction) that bends a swung launch
+export const SWING_G = 1.6;         // gravity (fraction) that bends a swung launch
 export const GRAPPLE = { hold: 12, maxT: 480 };
 /** where a release right now would fling `f`: the same maths as the swung state (speed x4 in [34,52], gravity bending it), as points every 2 frames */
+/** the rope of a fighter: the real one on the host, a rebuilt one from the synced fields on a guest */
+export function gpOf(f) { return f._gp || (f.gpOn ? { b: { x: f.gpBx, y: f.gpBy }, L: f.gpL } : null); }
 export function swingPath(f, count = 20) {
     const sp = Math.hypot(f.vx, f.vy) || 1, to = Math.min(52, Math.max(34, sp * 4));
     let x = f.x, y = f.y, vx = f.vx * to / sp, vy = f.vy * to / sp; const pts = [];
@@ -213,7 +215,8 @@ function grappleTick(f, h) {
             g.ang = Math.atan2(dy, dx); g.vt = vt;
             if (Math.abs(f.vx) > 0.4) f.facing = f.vx > 0 ? 1 : -1;                       // face the way you swing round the circle
             const sgn = Math.abs(vt) > 0.3 ? Math.sign(vt) : (f.facing >= 0 ? 1 : -1);
-            if (Math.abs(vt) < 34) { const k = (dir ? 0.6 : 0.14) * sgn; f.vx += tx * k; f.vy += ty * k; }      // easy swinging: any left / right pumps the way you are already going, and with no input it still slowly builds up by itself
+            if (dir && dir * f.vx > 0 && Math.abs(vt) < 15) { const k = 0.2 * sgn; f.vx += tx * k; f.vy += ty * k; }      // pumping: pressing the way you are swinging adds a little speed, to a gentle cap
+            else { f.vx *= 0.993; f.vy *= 0.993; }                                                                   // otherwise the swing loses speed and settles
         }
         if (f.grounded) f.grounded = false;
         return;
@@ -538,6 +541,7 @@ function counters(defType, atkType) {
     }
 }
 /** 'hit' | 'shield' | 'countered' | 'clash' */
+const swungAtk = (a) => !!(a && (a._swing || a._swingG > 0));
 function interaction(atkType, defender, down = false, atkChar = null) {
     if (defender.riposteT > 0) return down ? 'downclash' : 'riposte';          // a counter beats everything but down moves, which clash and stun both
     if (atkChar === 'volt') {                                      // Volt's moves are the weakest in the game: ANY active move (or shield) of the target beats them
@@ -637,6 +641,7 @@ class Fighter {
         this.zLock = 0;              // frame of the swing at which he staggers / lies down (0 = never)
         this.zLockN = 0;             // ... for this many frames
         this.zSlide = 0;             // post T/K follow-through: actions locked, velocity kept (smooth coast)
+        this.gpOn = 0; this.gpBx = 0; this.gpBy = 0; this.gpL = 0;       // synced copy of the grapple state (a guest sees its own rope and fling line)
         this.ffT = 0;                // frames left of the final-blow flight: it leaves a trail of wide air rings
         this.atkN = 18;              // length of the current melee in frames (Bulwark's Up / Down / Side melees are 60: a very slow wind-up, then the fast swing)
         this.throwFxT = 0;
@@ -856,6 +861,7 @@ class Fighter {
         if (this.cloakT > 0) { if (--this.cloakT === 0) { this._edgeBoost = false; this.bsN = 0; } } else { this._edgeBoost = false; this.bsN = 0; }
         if (this.backT > 0) { this.backT--; this.hitstun = Math.max(this.hitstun, 2); this.invincibleTimer = Math.max(this.invincibleTimer, this.backT > 0 ? 3 : 12); if (this.grounded) { this.vx *= 0.5; this.vy = Math.min(this.vy, 0); } if (this.backT === 0) { this.hitstun = 0; this.invincibleTimer = Math.max(this.invincibleTimer, 12); } }
         if (this.isGrabDashing || this.grabHolding || this.suplexPending || this.suplexT > 0) this.invincibleTimer = Math.max(this.invincibleTimer, 30);      // grabbers can't be hit while grabbing, nor for 0.5 s after the grab is over
+        this.gpOn = this._gp ? 1 : 0; if (this._gp) { this.gpBx = Math.round(this._gp.b.x); this.gpBy = Math.round(this._gp.b.y); this.gpL = Math.round(this._gp.L); }
         if (this._swingG > 0) this._swingG--;
         if (this._swing) {                                   // swung off a grapple: lasts until you land or the speed has bled away (jumping / steering only slow it a little)
             const w = this._swing; w.t++;
@@ -1187,7 +1193,7 @@ class Fighter {
         } else if (this.diving || this.spiralT > 0 || (this.sx && this.sx.k === 'rocket')) {
             this.vx *= 0.92;
         } else if (!this.grounded) {
-            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= SWING_G;      // swung off a grapple: the speed carries, gravity barely bends it
+            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= SWING_G; if (this._gp) gMul *= 0.5;      // swung off a grapple: the speed carries, gravity barely bends it
             // charging Fireball Roll: 0.6× gravity only while charging
             if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') gMul *= 0.6;
             this.vy = (this._swing || this._gp) && this.vy > WORLD.terminalVelocity ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
@@ -4637,7 +4643,7 @@ function launch(attacker, defender, hb) {
     const swingHit = !!(attacker && attacker !== defender && (attacker._swing || attacker._swingG > 0) && (attacker.attackTimer > 0 || attacker.swing || attacker.activeHitbox || attacker.activeMove) && hb.damage > 0);
     if (swingHit) hb = { ...hb, kbDmg: hb.damage, damage: hb.damage * 3, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
-    if (defender && defender !== attacker && defender.invincibleTimer > 0) return; // protected fighters cannot take damage
+    if (defender && defender !== attacker && defender.invincibleTimer > 0 && !(swungAtk(attacker) && defender.isRolling)) return; // protected fighters cannot take damage (a swung melee goes through a roll)
     if (S.sdNoDmg) hb = { ...hb, damage: 0 };                       // timer sudden death: hits do not add percent
     if (attacker && attacker !== defender && attacker.char === 'umbra' && attacker.zv === 'UG') attacker._ugHit = true;
     if (defender && defender.vulnT > 0 && attacker !== defender) hb = { ...hb, damage: (hb.damage || 0) * 1.25, bkb: (hb.bkb || 0) * 1.1, kbg: (hb.kbg || 0) * 1.1 };      // Umbra's open guard after a missed up-melee: 1.25x damage, 1.1x knockback
@@ -4674,12 +4680,12 @@ function launch(attacker, defender, hb) {
         } else if (hb.stun) hb = { ...hb, stun: 30 };                 // every Volt stun lasts 0.5 s
         if (!hb.chain) defender.invincibleTimer = Math.max(defender.invincibleTimer, 36);   // 0.6 s of i-frames for anyone Volt hits (not between the hits of one chained melee)
     }
-    if (attacker && attacker !== defender && defender.sx && defender.sx.k === 'roll' && defender.sx.ph === 'roll') {   // rolling Ember: takes 90% damage, no knockback, the roll just PAUSES 0.5 s (the roll's timer pauses too) and then carries on
+    if (attacker && attacker !== defender && !swungAtk(attacker) && defender.sx && defender.sx.k === 'roll' && defender.sx.ph === 'roll') {   // rolling Ember: takes 90% damage, no knockback, the roll just PAUSES 0.5 s (the roll's timer pauses too) and then carries on
         defender.damage += hb.damage * 0.9; defender.lastHitBy = attacker; defender.lastHitT = 0; defender.sx.pause = 30;
         S.screenShake = Math.max(S.screenShake, 6); audio.playHit(false); createParticles(defender.x, defender.y, '#fb923c', 8); fx('hit', defender.x, defender.y, 10, hb.angle);
         return;
     }
-    if (attacker && attacker !== defender && defender.sx && defender.sx.k === 'roll' && defender.sx.ph === 'roll' && (defender.sx.c || 0) >= 0.9) {
+    if (attacker && attacker !== defender && !swungAtk(attacker) && defender.sx && defender.sx.k === 'roll' && defender.sx.ph === 'roll' && (defender.sx.c || 0) >= 0.9) {
         // BLUE fireball: nothing stops it. It still takes the damage, but ploughs straight through with no flinch, knockback or stun;
         // the hit costs it speed (0.6x) for the rest of this roll, and it keeps damaging whatever it touches.
         defender.damage += hb.damage; defender.lastHitBy = attacker; defender.lastHitT = 0;
@@ -5590,7 +5596,7 @@ function checkCombatCollisions(attacker, defender) {
     if (attacker.char === 'ember' && attacker.sx && attacker.sx.k === 'rocket' && defender.isGrabDashing && !defender.grabHolding) return;
 
     // ---- swings, headbutt, spiral
-    if (!attacker.activeHitbox || defender.invincibleTimer > 0) return;
+    if (!attacker.activeHitbox || (defender.invincibleTimer > 0 && !(swungAtk(attacker) && defender.isRolling))) return;
 
     const hb = attacker.activeHitbox;
     const defLeft = defender.x - defender.width / 2;
@@ -5606,7 +5612,8 @@ function checkCombatCollisions(attacker, defender) {
     const hitNow = hb.rects ? hb.rects.some(r => r.x - r.w / 2 < defRight && r.x + r.w / 2 > defLeft && r.y - r.h / 2 < defBottom && r.y + r.h / 2 > defTop)
         : (hbLeft < defRight && hbRight > defLeft && hbTop < defBottom && hbBottom > defTop);
     if (hitNow) {
-        const res = interaction(hb.type || 'J', defender, ((hb.type || 'J') === 'J' && attacker.attackKind === 'DOWN') || hb.type === 'HEADBUTT', attacker.char);
+        let res = interaction(hb.type || 'J', defender, ((hb.type || 'J') === 'J' && attacker.attackKind === 'DOWN') || hb.type === 'HEADBUTT', attacker.char);
+        if (res === 'shield' && swungAtk(attacker)) { res = 'hit'; defender.isShielding = false; defender.shieldHold = 0; defender.shieldHealth = 0; fx('counter', defender.x, defender.y); }       // a swung melee pierces a shield entirely
         if (hb.multi) {                                      // sword spin: hits everyone around you once, the swing carries on
             const set = attacker.swingHitSet || (attacker.swingHitSet = new Set());
             if (set.has(defender)) return;

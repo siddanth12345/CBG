@@ -1,6 +1,6 @@
 // Grapple balls (see grappleBalls() in gameCore): a white ball, a dotted white range circle round it, a closing ring while you hold Jump, and the rope while you swing.
 import * as THREE from 'three';
-import { S, grappleBalls, fighters, GRAPPLE, swingPath } from '../gameCore.js';
+import { S, grappleBalls, fighters, GRAPPLE, swingPath, gpOf } from '../gameCore.js';
 import { wx, wy } from './space.js';
 
 export function buildGrapples(root) {
@@ -27,20 +27,20 @@ export function buildGrapples(root) {
             for (const it of items) {
                 it.grp.position.set(wx(it.b.x), wy(it.b.y), 0);
                 let near = 0, hold = 0;
-                for (const f of fighters) { if (!f || f.stocks <= 0) continue; if (f._gp && f._gp.b === it.b) near = 2; else if (Math.hypot(f.x - it.b.x, f.y - it.b.y) < it.b.R) { near = Math.max(near, 1); if (f._gpHold > 0) hold = Math.max(hold, f._gpHold / GRAPPLE.hold); } }
+                for (const f of fighters) { if (!f || f.stocks <= 0) continue; const gq = f && gpOf(f); if (gq && gq.b.x === it.b.x && gq.b.y === it.b.y) near = 2; else if (Math.hypot(f.x - it.b.x, f.y - it.b.y) < it.b.R) { near = Math.max(near, 1); if (f._gpHold > 0) hold = Math.max(hold, f._gpHold / GRAPPLE.hold); } }
                 it.ring.material.opacity = near ? 0.85 : 0.45; it.halo.scale.setScalar(1 + 0.12 * Math.sin(t * 4) + (near ? 0.25 : 0)); it.ball.scale.setScalar(near === 2 ? 1.25 : 1);
                 it.charge.visible = hold > 0; if (hold > 0) it.charge.scale.setScalar(Math.max(24, 150 * (1 - hold)));
             }
             let n = 0;
             for (const f of fighters) {
-                if (!f || !f._gp) continue;
+                const gq = f && gpOf(f); if (!gq) continue;
                 let r = ropes[n]; if (!r) { r = new THREE.Line(ropeGeo.clone(), new THREE.LineBasicMaterial({ color: '#ffffff', toneMapped: false })); r.frustumCulled = false; g.add(r); ropes[n] = r; }
-                const p = r.geometry.attributes.position; p.setXYZ(0, wx(f._gp.b.x), wy(f._gp.b.y), 0); p.setXYZ(1, wx(f.x), wy(f.y - 6), 0); p.needsUpdate = true; r.visible = true; n++;
+                const p = r.geometry.attributes.position; p.setXYZ(0, wx(gq.b.x), wy(gq.b.y), 0); p.setXYZ(1, wx(f.x), wy(f.y - 6), 0); p.needsUpdate = true; r.visible = true; n++;
             }
             for (let i = n; i < ropes.length; i++) ropes[i].visible = false;
             let dn = 0;                                                  // the fling line: big bold yellow dots from the swinger along the way the release will throw them
             for (const f of fighters) {
-                if (!f || !f._gp) continue;
+                if (!f || !gpOf(f)) continue;
                 const sp = Math.hypot(f.vx, f.vy); if (sp < 1) continue;
                 const pts = swingPath(f, NDOT);                       // curves with gravity, exactly where the release would send you
                 for (let i = 0; i < pts.length; i++) {

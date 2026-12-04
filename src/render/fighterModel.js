@@ -7,7 +7,7 @@
 // is authored once, facing forward.
 import { charOf } from '../characters.js';
 import * as THREE from 'three';
-import { S, viewerFighter, BW_MELEE } from '../gameCore.js';
+import { S, viewerFighter, BW_MELEE, gpOf } from '../gameCore.js';
 import { wx, wy, clamp01, lerp, smooth, seg, D2R } from './space.js';
 import { buildDecor, tickDecor, disposeDecor } from './charDecor.js';
 import { Trail } from './trail.js';
@@ -682,10 +682,10 @@ export class FighterModel {
         }
 
         // ---- grapple: reaching for the ball (head leans toward it), then hanging from the rope by one hand with the head toward the centre of the circle
-        const gpB = f._gp ? f._gp.b : (f._gpHold > 0 && f._gpNear ? f._gpNear : null);
+        const gq0 = gpOf(f), gpB = gq0 ? gq0.b : (f._gpHold > 0 && f._gpNear ? f._gpNear : null);
         if (gpB && !f.grounded) {
             const ux = gpB.x - f.x, uy = gpB.y - f.y - 8, phi = Math.atan2(-ux, -uy) / D2R, sf0 = this.visFacing;
-            const k = f._gp ? 1 : smooth(clamp01(f._gpHold / 12));                   // during the 0.2 s hold the lean eases in, so it never snaps
+            const k = gq0 ? 1 : smooth(clamp01(f._gpHold / 12));                   // during the 0.2 s hold the lean eases in, so it never snaps
             p.pitch = phi * k * sf0;
             p.rSx = lerp(125, 176, k); p.rSz = lerp(28, 4, k); p.rE = lerp(20, 8, k);         // one hand up on the rope (along the body, toward the ball)
             p.lSx = lerp(118, 30, k); p.lSz = lerp(34, 40, k); p.lE = lerp(26, 40, k);       // the other arm trails
