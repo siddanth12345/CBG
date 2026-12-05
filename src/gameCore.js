@@ -2757,7 +2757,7 @@ class Fighter {
         this.rushT = 9; this.rushN = (this.rushN + 1) % 1000; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
         this.invincibleTimer = Math.max(this.invincibleTimer, 14); this.actionLock = Math.max(this.actionLock, 8);
         const V = 52;
-        if (k === 'UP') { this.vx = dir * 11; this.vy = -18; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
+        if (k === 'UP') { this.vx = dir * 11; this.vy = -21; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
         else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
         this._swingG = 30; this.ffT = Math.max(this.ffT, 3);
         S.screenShake = Math.max(S.screenShake, 4); audio.playDash();
@@ -2769,14 +2769,14 @@ class Fighter {
         R.t++; this.ledgeBan = Math.max(this.ledgeBan, 30);      // no ledge grab during the move and for 0.5 s after it
         if (this.hitstun > 0 || this.out || this.stocks <= 0) { this._rush = null; return; }
         if (R.ph === 'leap') {
-            if (R.t >= 36) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 30; }
+            if (R.t >= 42) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 30; }
         } else if (R.ph === 'slam') {                        // straight down, no cancelling, faster and faster
             this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
             if (this.grounded) {
                 this._rush = null; this._swing = null; this._swingG = 30;
-                this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 200, h: 90, type: 'HEADBUTT', ttl: 8, damage: 9, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
+                this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 120, h: 54, type: 'HEADBUTT', ttl: 8, damage: 9, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
                 this.activeMove = { type: 'HEADBUTT', t: 10 }; this.swingHitSet = new Set(); this.freezeTimer = Math.max(this.freezeTimer, 14);
-                fx('stomp', this.x, this.y + this.height / 2, 200, 0, STYLE_OF[this.char] + '@');
+                fx('stomp', this.x, this.y + this.height / 2, 120, 0, STYLE_OF[this.char] + '@');
                 S.screenShake = Math.max(S.screenShake, 14); audio.playHit(true);
             }
         } else if ((this.grounded && R.t >= 22) || R.t > 90 || (R.t > 8 && Math.hypot(this.vx, this.vy) < 14)) this._rush = null;
@@ -6449,17 +6449,43 @@ function checkMatchEnd() {
 
 /** bots accelerate by themselves; give them their character's walk speed too */
 /** bots and the grapple: swing over gaps in a race; in a fight use it to get back to the stage, to keep their distance from a foe when they are high on percent and cornered, or to fly in at a foe who just used a move that leaves them open */
-function botTech(f, foe) {
-    if (f.level === 'static' || S.demo || !f.isAI) return;
-    const q = RACE_Q[f.diff || f.level] ?? 0.55; if (q < 0.3) return;
-    if (!S.race && foe && !foe.out && f.isGrabDashing && !f.suplexPending && f._gd && !f._rush && f.hitstun === 0) {      // grab-dash rush: melee mid-dash toward the foe (teleport + burst), the up one goes into the slam
-        const ex = foe.x - f.x, ey = foe.y - f.y, ed = Math.hypot(ex, ey);
-        if (ed > 120 && ed < 650 && Math.random() < 0.4 * q + 0.2) {
-            const side = ex < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT';
-            const dir = ey < -170 && Math.abs(ex) < 260 ? 'UP' : ey > 150 && Math.abs(ex) < 180 ? 'DOWN' : side;
+/** Bots and the grab-dash movement: engage with a dash + rush, chain air grabs, dodge through the dash's invincibility, recover with a side rush. Skill (q) scales how often and how well. */
+function botMove(f, foe, q) {
+    if (S.race || !foe || foe.out || f.out || f.stocks <= 0 || f.hitstun > 0) return;
+    if (f._mvCd > 0) f._mvCd--;
+    const ex = foe.x - f.x, ey = foe.y - f.y, ed = Math.hypot(ex, ey), sgn = ex < 0 ? -1 : 1;
+    if (f.isGrabDashing && !f.suplexPending && f._gd && !f._rush) {                       // mid-dash: melee = the rush (teleport + burst); the direction was decided when the dash started
+        const w = f._rushWant;
+        if (w ? Math.random() < 0.35 + 0.5 * q : (ed > 90 && ed < 950 && Math.random() < 0.3 + 0.55 * q)) {
+            let dir = w;
+            if (!dir) dir = ey < -170 && Math.abs(ex) < 260 && q >= 0.55 && Math.random() < 0.5 ? 'UP' : ey > 150 && Math.abs(ex) < 180 ? 'DOWN' : (ex < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT');
+            f._rushWant = null; f._mvCd = Math.max(f._mvCd || 0, Math.round(50 - 38 * q));
             f.attack(dir); return;
         }
+        return;
     }
+    if (!f.isGrabDashing) f._rushWant = null;
+    if (f._gp || f._rush || f.isGrabDashing || f.actionBlocked() || (f._mvCd || 0) > 0 || f.heldItem) return;
+    const offStage = f.x < STAGE.x - 10 || f.x > STAGE.x + STAGE.width + 10 || f.y > STAGE.y + 20, home = STAGE.x + STAGE.width / 2;
+    const dashReady = !f._dashUsed && f.canGrab, cd = Math.round(64 - 56 * q);
+    const go = (tx, ty, want) => { if (f.executeGrabDash(tx, ty)) { f._rushWant = want || null; f._mvCd = cd; return true; } return false; };
+    // 1) recovery: a side rush back toward the stage (works even from a no-dash air grab)
+    if (offStage && q >= 0.35 && f.y < STAGE.y + 140 && Math.abs(f.x - home) > STAGE.width / 2 - 20 && Math.random() < 0.05 + 0.15 * q) { const d = f.x < home ? 'SIDE_RIGHT' : 'SIDE_LEFT'; if (go(f.x + (f.x < home ? 300 : -300), f.y, d)) return; }
+    if (offStage) return;
+    // 2) dodge: the dash is invincible; slip away from a swing that is about to land, then rush off
+    if (foe.attackTimer > 0 && ed < 230 && q >= 0.5 && Math.random() < 0.08 + 0.3 * q) { const away = -sgn; if (go(f.x + away * 400, f.y - 40, away < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT')) return; }
+    // 3) punish: the foe is stuck in lag / hitstun right next to us: dash, then an up-rush for the slam (or a side rush)
+    const stuck = foe.actionLock > 14 || foe.dizzyTimer > 0 || foe.clashStunTimer > 0 || foe.freezeTimer > 0 || foe.hitstun > 0;
+    if (stuck && ed > 160 && ed < 900 && q >= 0.35 && Math.random() < 0.05 + 0.3 * q) { if (go(foe.x, foe.y, q >= 0.55 && Math.abs(ex) < 330 && Math.random() < 0.5 ? "UP" : null)) return; }
+    // 4) engage: close the gap with a dash + rush (first one is the dashed grab; later ones in the air are the no-dash chain)
+    const chain = !f.grounded && !dashReady && q >= 0.55;
+    if ((dashReady || chain) && ed > 260 && ed < 1150 && Math.abs(ey) < 520 && Math.random() < (0.006 + 0.24 * q * q) * (chain ? 0.8 : 1)) { if (go(foe.x + foe.vx * 8, foe.y + foe.vy * 4)) return; }
+}
+function botTech(f, foe) {
+    if (f.level === 'static' || S.demo || !f.isAI) return;
+    const q = RACE_Q[f.diff || f.level] ?? 0.55;
+    if (q >= 0.12) botMove(f, foe, q);
+    if (q < 0.3) return;
     const B = grappleBalls(); if (!B.length) { return; }
     const racing = !!S.race, offStage = !racing && (f.x < STAGE.x - 10 || f.x > STAGE.x + STAGE.width + 10 || f.y > STAGE.y + 20);
     let best = null, bd = 1e9; for (const b of B) { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < bd) { best = b; bd = d; } }
