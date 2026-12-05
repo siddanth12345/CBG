@@ -29,7 +29,7 @@ export class ImpactRings {
         const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0.5, 0, 0, -0.5, 0.5, 0, -0.5, -0.5, 0]), 3));   // a sharp needle: point at +x, base at -x
         this.sparks = []; for (let i = 0; i < 44; i++) { const m = new THREE.Mesh(tri, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 12; this.scene.add(m); this.sparks.push({ m, a: 0, v: 0, L: 0, w: 0, d: 0 }); }
         this._sparkOn = false;
-        this.trail = []; this.tGeo = new THREE.TorusGeometry(1, 0.05, 10, 64); this.tPool = [];
+        this.trail = []; this.tGeo = new THREE.TorusGeometry(1, 0.05, 6, 32); this.tPool = [];
         this.rr = [0, 1].map(i => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COLS[0], transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 20 + i; this.scene.add(m); return m; });
         this.pts = []; this.rt0 = -1; this.lastRush = 0;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 2 * 3), 3)); g.setIndex(Array.from({ length: 47 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
@@ -57,7 +57,8 @@ export class ImpactRings {
     #rush(models, now) {
         const f = viewerFighter(), m = f && models.find(q => q.f === f);
         const live = !!(m && (f.rushT > 0 || f._rush || f._swing && f.rushK > 0 && this.pts.length > 0 && now - this.rt0 < 1400));
-        if (m && f.rushN !== this.seenN) { const first = this.seenN === undefined; this.seenN = f.rushN; if (first && !f.rushT) { /* nothing to show on the first look */ } else { this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; } }
+        if (m && f.rushN !== this.seenN && now - (this.lastFx || 0) < 700) this.seenN = f.rushN;      // at most one flash per 0.7 s
+        if (m && f.rushN !== this.seenN) { this.lastFx = now; const first = this.seenN === undefined; this.seenN = f.rushN; if (first && !f.rushT) { /* nothing to show on the first look */ } else { this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; } }
         const age = (now - this.rt0) / 1000;
         for (const r of this.rr) r.visible = false;
         if (this.rt0 > 0 && age < 0.6 && this.rpos) {
@@ -89,7 +90,8 @@ export class ImpactRings {
         let any = false;
         for (const m of models) {
             const f = m.f; if (!f || !(f.ffT > 0) || paused) continue;
-            if ((m._rt = (m._rt || 0) + 1) % (f._swing ? 2 : 3)) continue;
+            if (f._swing && !(f.ffT > 3) && f !== viewerFighter()) continue;                 // other people's swung/overdrive glides leave no ring trail (saves a lot of drawing)
+            if ((m._rt = (m._rt || 0) + 1) % 3 || this.trail.length >= 28) continue;       // few, cheap rings (a cap keeps a crowd of fast bots from piling them up)
             const v = this.d.set(f.vx || 0, -(f.vy || 0), 0);
             if (v.lengthSq() < 1) continue;
             const mesh = this.tPool.pop() || new THREE.Mesh(this.tGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
@@ -116,7 +118,8 @@ export class ImpactRings {
         const att = on ? fighters[S.kcAtt] : null, def = on ? fighters[S.kcDef] : null;
         const ma = att && models.find(m => m.f === att), md = def && models.find(m => m.f === def);
         on = on && !!ma && !!md && e >= 0 && e < 1.25;
-        const wantTrail = this.trail && this.trail.length > 0 || models.some(m => m.f && m.f.ffT > 0) || (viewerFighter() && (viewerFighter().rushN !== this.seenN || viewerFighter().rushT > 0 || viewerFighter()._rush || (this.pts && this.pts.length > 0) || (this.rt0 > 0 && performance.now() - this.rt0 < 700)));
+        const wantTrail = this.trail && this.trail.length > 0 || models.some(m => m.f && m.f.ffT > 0 && (!m.f._swing || m.f === viewerFighter() || m.f.ffT > 3)) || (viewerFighter() && (viewerFighter().rushN !== this.seenN || viewerFighter().rushT > 0 || viewerFighter()._rush || (this.pts && this.pts.length > 0) || (this.rt0 > 0 && performance.now() - this.rt0 < 700)));
+        if (!this.ready && S.gameState === 'playing') { this.#init(mainRenderer); this.warm = 0; }          // build the effect canvas up front (creating it in the middle of a fight caused a hitch)
         if (!on && !wantTrail) { if (this.on) { this.on = false; if (this.canvas) this.canvas.style.display = 'none'; } return; }
         if (!this.ready) this.#init(mainRenderer);
         if (!this.on) { this.on = true; this.canvas.style.display = 'block'; }
@@ -125,7 +128,7 @@ export class ImpactRings {
         for (const m of this.rings) m.visible = false;
         if (!on) { this._sparkOn = false; for (const q of this.sparks) q.m.visible = false; }
         const aliveT = this.#trail(models, performance.now(), S.kcVis > 0), rushT = this.#rush(models, performance.now()); this.#fxFilter(performance.now());
-        if (!on) { if (!aliveT && !rushT && !models.some(m => m.f && m.f.ffT > 0)) { this.on = false; this.canvas.style.display = 'none'; } else this.renderer.render(this.scene, camera); return; }
+        if (!on) { if (!aliveT && !rushT && !models.some(m => m.f && m.f.ffT > 0 && (!m.f._swing || m.f === viewerFighter() || m.f.ffT > 3))) { this.on = false; this.canvas.style.display = 'none'; } else this.renderer.render(this.scene, camera); return; }
         // axis: attacker -> contact point (the victim)
         this.a.copy(ma.root.position); this.d.copy(md.root.position);
         { const kx = S.kcVx || 0, ky = -(S.kcVy || 0);                                  // the rings sit on the knockback line (the same line as the white streak), so they line up with it

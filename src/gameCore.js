@@ -6480,10 +6480,11 @@ function raceMove(f, q) {
     const feet = f.y + f.height / 2; let cur = -1;
     for (let i = 0; i < R.nodes.length; i++) { const n = R.nodes[i]; if (!n.dyn && f.x > n.l && f.x < n.r && Math.abs(feet - n.y) < 30) cur = i; }
     if (cur < 0) return;
+    if (Math.random() > 0.12) return;                                                                   // look only now and then (the checks below are not free)
     const n = R.nodes[cur], nn = R.nodes.find(m => m.l > n.r && !m.dyn);
     const longRun = n.r - f.x >= 900 && raceClear(f.x, f.x + 850, feet);                                       // a long clear stretch: dash + rush along it
     const gapJump = nn && n.r - f.x < 110 && nn.l - n.r > 150 && nn.l - n.r < 560 && Math.abs(nn.y - n.y) < 90 && nn.r - nn.l >= 240 && raceClear(f.x, nn.l + 200, feet);      // a gap with room to land: rush across it
-    if ((longRun || gapJump) && Math.random() < (gapJump ? 0.5 : 0.03 + 0.05 * q) && f.executeGrabDash(f.x + 400, f.y)) { f._rushWant = 'SIDE_RIGHT'; f._mvCd = Math.round(150 - 80 * q); }
+    if ((longRun || gapJump) && Math.random() < (gapJump ? 0.8 : 0.25 + 0.4 * q) && f.executeGrabDash(f.x + 400, f.y)) { f._rushWant = 'SIDE_RIGHT'; f._mvCd = Math.round(150 - 80 * q); }
 }
 function botMove(f, foe, q) {
     if (typeof window !== "undefined" && window.__noMove) return;

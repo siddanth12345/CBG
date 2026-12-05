@@ -96,7 +96,7 @@ async function hostGroup(ids) {
         if (humans >= ids.length || waited >= 10000) {
             clearInterval(go);
             const lv = ['medium', 'hard', 'hard', 'expert', 'master'];                   // fill the empty places with bots (up to 4 fighters)
-            while (Online.lobby.members.length < 4 && addBot(lv[Math.floor(Math.random() * lv.length)], true)) { /* keep adding */ }
+            for (let k = 0; k < 4 && Online.lobby.members.length < 4; k++) if (!addBot(lv[Math.floor(Math.random() * lv.length)], true)) break;
             beginLobbyMatch();
         }
         else if (waited >= 14000) { clearInterval(go); leaveRoom(false); joinQueue(rankedQ, k); }
