@@ -879,6 +879,7 @@ class Fighter {
         if ((this.isGrabDashing && !(this._gd && this._gd.air && !this.suplexPending)) || this.grabHolding || this.suplexPending || this.suplexT > 0) this.invincibleTimer = Math.max(this.invincibleTimer, 30);      // grabbers can't be hit while grabbing, nor for 0.5 s after the grab is over
         this.gpOn = this._gp ? 1 : 0; if (this._gp) { this.gpBx = Math.round(this._gp.b.x); this.gpBy = Math.round(this._gp.b.y); this.gpL = Math.round(this._gp.L); }
         if (this._swingG > 0) this._swingG--;
+        if (this.grounded || this.isHanging) this._dashUsed = false;
         if (this.rushT > 0) this.rushT--;
         if (this._rush) this.rushTick();
         if (this._swing) {                                   // swung off a grapple: lasts until you land or the speed has bled away (jumping / steering only slow it a little)
@@ -2721,7 +2722,8 @@ class Fighter {
         this.canGrab = false;
         this.actionLock = trainLock();
 
-        const grabDashSpeed = 23, air = !this.grounded;
+        const grabDashSpeed = 23, air = !!this._dashUsed;       // only the first grab after touching the ground / a ledge has the dash
+        this._dashUsed = true;
         if (!air) { this.vx = (dx / dist) * grabDashSpeed; this.vy = (dy / dist) * grabDashSpeed; }      // a grab started in the air has the red effect but no dash boost
 
         this.isGrabDashing = true;
