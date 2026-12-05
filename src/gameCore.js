@@ -202,7 +202,7 @@ function grappleCan(f) {
 /** per frame, before the fighter moves */
 /** the launch velocity of a release right now: only 1.1x a slow swing, up to 5x a fast one, and a bit more along x so sideways swings throw you much further */
 export function swingLaunch(f, botMin = 0) {
-    const sp = Math.hypot(f.vx, f.vy) || 1, t = Math.max(0, Math.min(1, (sp - 3) / 12)), mult = 1.1 + 2.9 * t;                       // 1.1x .. 4x
+    const sp = Math.hypot(f.vx, f.vy) || 1, t = Math.max(0, Math.min(1, (sp - 3) / 12)); let mult = 1.1 + 2.9 * t;                       // 1.1x .. 4x
     if (Math.abs(f.vy) / sp > 0.7071) mult = Math.max(1, mult * 0.5);       // launched generally up or down (a 90 degree cone round straight up / down): half the multiplier
     let to = Math.min(80, Math.max(botMin, sp * mult)); const xs = 1 + 0.35 * Math.abs(f.vx) / sp;
     let vx = f.vx / sp * to * xs, vy = f.vy / sp * to; const m = Math.hypot(vx, vy); if (m > 80) { vx *= 80 / m; vy *= 80 / m; }

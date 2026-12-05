@@ -540,6 +540,8 @@ export class View {
 
         // keep the shadow frustum centred on the action
         this.impactDark();
+        // hidden top-level groups skip the per-frame matrix walk (three still traverses invisible objects)
+        for (const c of this.scene.children) c.matrixWorldAutoUpdate = c.visible;
         this.composer.render(dt);
         this.impact.render(this.renderer, this.camera, this.models);
     }
