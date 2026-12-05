@@ -80,14 +80,14 @@ const ALL = [
         check: () => p1.isGrabDashing && !p1.suplexPending,
     },
     {
-        title: 'Dash rush',
-        text: (m) => `Start a grab dash (the first grab after touching the ground or a ledge has the dash; later air grabs don't). While the dash is going, <b>melee ${m ? 'with any aim' : 'with ' + K('attack')}</b>: a white-then-dark impact frame, a short teleport, then a huge burst of speed. Left/right still steers you after the teleport. It carries the swung bonus (3x damage, 4x knockback) and you can't grab a ledge for 0.5 s after.`,
+        title: 'Overdrive (sides and down)',
+        text: (m) => `Start a grab dash (the first grab after touching the ground or a ledge has the dash; later air grabs don't). While the dash is going, <b>melee ${m ? 'with any aim' : 'with ' + K('attack')}</b> to trigger <b>Overdrive</b> (aim sideways, down or up): a white-then-dark impact frame, a short teleport, then a huge burst of speed. Left/right still steers you after the teleport. It carries the swung bonus (3x damage, 4x knockback) and you can't grab a ledge for 0.5 s after.`,
         init: () => ({}),
         check: () => p1.rushT > 0,
     },
     {
-        title: 'Up rush: leap and slam',
-        text: (m) => `Do the same, but aim <b>up</b>: you backflip into a curved leap for 0.7 s (hold left/right: 1.5x walk speed), then dropkick straight down, speeding up and un-cancellable. You can only drift 0.3x sideways. The area hit only lands when you touch the floor, and knocks foes away from you.`,
+        title: 'Overdrive Up: leap and slam',
+        text: (m) => `Do the same, but aim <b>up</b> for Overdrive Up: you backflip into a curved leap for 0.7 s (hold left/right: 1.5x walk speed), then dropkick straight down, speeding up and un-cancellable. You can only drift 0.3x sideways. The area hit only lands when you touch the floor, and knocks foes away from you.`,
         init: () => ({}),
         check: () => !!(p1._rush && p1._rush.ph === 'slam'),
     },
