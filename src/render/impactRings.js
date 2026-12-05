@@ -36,12 +36,22 @@ export class ImpactRings {
         this.ribbon = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.ribbon.renderOrder = 18; this.ribbon.frustumCulled = false; this.ribbon.visible = false; this.scene.add(this.ribbon);
         this.ready = true;
     }
-    #flash() {                                           // the rush's impact frame: a quick white-hot screen flash (only its owner)
+    #flash() {                                           // the rush's impact frame (only its owner): 0.1 s of white, then 0.5 s of the final-blow look (stark inverted black and white), then back to colour
         try {
             let d = document.getElementById('rushFlash');
-            if (!d) { d = document.createElement('div'); d.id = 'rushFlash'; d.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff 0%,#fde68a 55%,#fb923c 100%)'; document.body.appendChild(d); }
-            d.animate([{ opacity: 0.9 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+            if (!d) { d = document.createElement('div'); d.id = 'rushFlash'; d.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:#fff'; document.body.appendChild(d); }
+            d.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 110 });
+            this.fx0 = performance.now(); window.__rushFx = true;
         } catch (e) { /* no animation support */ }
+    }
+    #fxFilter(now) {
+        if (!this.fx0) return;
+        const e = (now - this.fx0) / 1000, cv = this.gameCv || (this.gameCv = document.querySelector('canvas'));
+        if (!cv) return;
+        if (e < 0.1) return;
+        if (e >= 0.6) { cv.style.filter = ''; window.__rushFx = false; this.fx0 = 0; return; }
+        const k = (e - 0.1) / 0.5;
+        cv.style.filter = k < 0.12 ? 'grayscale(1) contrast(5) invert(1)' : 'grayscale(1) contrast(' + (4.2 - 1.4 * k).toFixed(2) + ') brightness(0.9)' + (k > 0.85 ? '' : '');
     }
     /** grab-dash rush (only its owner sees it): two rainbow air rings back to back where the teleport happened, and a white line (curved on the up-leap) behind the rushing fighter */
     #rush(models, now) {
@@ -114,7 +124,7 @@ export class ImpactRings {
         if (this._w !== size.x || this._h !== size.y || this._pr !== pr) { this._w = size.x; this._h = size.y; this._pr = pr; this.renderer.setPixelRatio(pr); this.renderer.setSize(size.x, size.y, false); }
         for (const m of this.rings) m.visible = false;
         if (!on) { this._sparkOn = false; for (const q of this.sparks) q.m.visible = false; }
-        const aliveT = this.#trail(models, performance.now(), S.kcVis > 0), rushT = this.#rush(models, performance.now());
+        const aliveT = this.#trail(models, performance.now(), S.kcVis > 0), rushT = this.#rush(models, performance.now()); this.#fxFilter(performance.now());
         if (!on) { if (!aliveT && !rushT && !models.some(m => m.f && m.f.ffT > 0)) { this.on = false; this.canvas.style.display = 'none'; } else this.renderer.render(this.scene, camera); return; }
         // axis: attacker -> contact point (the victim)
         this.a.copy(ma.root.position); this.d.copy(md.root.position);

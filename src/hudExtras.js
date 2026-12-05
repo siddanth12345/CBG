@@ -102,7 +102,7 @@ function impactFrame(S, playing) {
     if (S.replay) { on = S.kcImpT > 0; e = 1.2 - S.kcImpT; }
     else if (playing && S.kcVis > 0 && S.kcFull) { on = true; e = (S.kcDur || 1.2) - S.kcT; }
     kc.style.display = on ? 'block' : 'none';
-    if (!on) { if (kcCanvas && kcCanvas.style.filter) kcCanvas.style.filter = ''; return; }
+    if (!on) { if (kcCanvas && kcCanvas.style.filter && !window.__rushFx) kcCanvas.style.filter = ''; return; }
     let flash = 0, filt = '';
     if (getReduceFlash()) {                                                                // reduced flashing: no white flash-bang, no inverted flicker, a short smooth fade into black and white
         const k = Math.min(1, e / 0.3);
