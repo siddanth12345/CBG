@@ -75,7 +75,7 @@ const ALL = [
     {
         title: 'Grab (aimed)',
         text: (m) => m ? `Press the <b>Grab</b> button, <b>drag</b> toward where you want to grab and <b>release</b>. It snaps back to its spot. A grab only fires once it is aimed and released. It beats shield; nearly everything else beats it.`
-            : `Aim with the mouse and press ${K('grab')} to grab toward your cursor. It beats shield; nearly everything else beats it. Walking can't bend the dash. Melee mid-dash for a rush: teleport + insane speed (Up = leap then slam).`,
+            : `Aim with the mouse and press ${K('grab')} to grab toward your cursor. It beats shield; nearly everything else beats it. Walking can't bend the dash. A grab started in the air has no dash and is the weakest, most counterable move. Melee mid-dash for a rush: teleport + insane speed (Up = leap then slam).`,
         init: () => ({}),
         check: () => p1.isGrabDashing && !p1.suplexPending,
     },

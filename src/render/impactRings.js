@@ -36,11 +36,18 @@ export class ImpactRings {
         this.ribbon = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.ribbon.renderOrder = 18; this.ribbon.frustumCulled = false; this.ribbon.visible = false; this.scene.add(this.ribbon);
         this.ready = true;
     }
+    #flash() {                                           // the rush's impact frame: a quick white-hot screen flash (only its owner)
+        try {
+            let d = document.getElementById('rushFlash');
+            if (!d) { d = document.createElement('div'); d.id = 'rushFlash'; d.style.cssText = 'position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;background:radial-gradient(circle,#fff 0%,#fde68a 55%,#fb923c 100%)'; document.body.appendChild(d); }
+            d.animate([{ opacity: 0.9 }, { opacity: 0.55, offset: 0.25 }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+        } catch (e) { /* no animation support */ }
+    }
     /** grab-dash rush (only its owner sees it): two rainbow air rings back to back where the teleport happened, and a white line (curved on the up-leap) behind the rushing fighter */
     #rush(models, now) {
         const f = viewerFighter(), m = f && models.find(q => q.f === f);
         const live = !!(m && (f.rushT > 0 || f._rush || f._swing && f.rushK > 0 && this.pts.length > 0 && now - this.rt0 < 1400));
-        if (m && f.rushT >= 8 && now - this.lastRush > 200) { this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; }
+        if (m && f.rushT >= 8 && now - this.lastRush > 200) { this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; }
         const age = (now - this.rt0) / 1000;
         for (const r of this.rr) r.visible = false;
         if (this.rt0 > 0 && age < 0.6 && this.rpos) {
