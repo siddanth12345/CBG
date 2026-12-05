@@ -2755,7 +2755,7 @@ class Fighter {
         this.rushT = 9; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
         this.invincibleTimer = Math.max(this.invincibleTimer, 14); this.actionLock = Math.max(this.actionLock, 8);
         const V = 52;
-        if (k === 'UP') { this.vx = dir * 11; this.vy = -20; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
+        if (k === 'UP') { this.vx = dir * 11; this.vy = -18; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
         else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
         this._swingG = 30; this.ffT = Math.max(this.ffT, 3);
         S.screenShake = Math.max(S.screenShake, 4); audio.playDash();
@@ -2764,12 +2764,12 @@ class Fighter {
     }
     rushTick() {
         const R = this._rush; if (!R) return;
-        R.t++;
+        R.t++; this.ledgeBan = Math.max(this.ledgeBan, 30);      // no ledge grab during the move and for 0.5 s after it
         if (this.hitstun > 0 || this.out || this.stocks <= 0) { this._rush = null; return; }
         if (R.ph === 'leap') {
-            if (R.t > 4 && this.vy > 2 || R.t > 45) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 30; }
+            if (R.t >= 36) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 30; }
         } else if (R.ph === 'slam') {                        // straight down, no cancelling, faster and faster
-            this.vx = 0; this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
+            this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
             if (this.grounded) {
                 this._rush = null; this._swing = null; this._swingG = 30;
                 this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 200, h: 90, type: 'HEADBUTT', ttl: 8, damage: 9, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
@@ -2777,7 +2777,7 @@ class Fighter {
                 fx('stomp', this.x, this.y + this.height / 2, 200, 0, STYLE_OF[this.char] + '@');
                 S.screenShake = Math.max(S.screenShake, 14); audio.playHit(true);
             }
-        } else if ((this.grounded && R.t >= 22) || R.t > 90) this._rush = null;
+        } else if ((this.grounded && R.t >= 22) || R.t > 90 || (R.t > 8 && Math.hypot(this.vx, this.vy) < 14)) this._rush = null;
     }
 
     /** The "J" attack (now on right click / the aim-matrix attack). The hitbox follows the animation. */
@@ -6509,6 +6509,10 @@ function drive(f, h) {
         const meleeCharging = f.attackHeld && f.attackTimer > 0;     // charging a melee: movement input is ignored (momentum carries on)
         const swinging = f.attackTimer > 0 && f.swing;                // the side you swing toward stays the side you swing toward
         if (f.sx && f.sx.k === 'roll' && f.sx.ph === 'roll') { if (h.left) f.sx.d = -1; else if (h.right) f.sx.d = 1; }      // the roll is steered with left / right
+        if (f._rush && (f._rush.ph === 'leap' || f._rush.ph === 'slam')) {        // up-rush: a little sideways control (1.5x Luminent's walk going up, 0.3x coming down)
+            const dr = h.left ? -1 : h.right ? 1 : 0, lw = 8.5 * charOf('luminent').walk;
+            if (f._rush.ph === 'leap') { if (dr) f.vx = dr * lw * 1.5; } else f.vx = dr * lw * 0.3;
+        }
         if (!f.diving && !meleeCharging && !f.sx && !f._gp && !f.isGrabDashing && !(f._rush && f._rush.ph !== 'run')) {
             const spd = (f.fActive ? 6.75 : (f.spiralT > 0 ? 4.5 : 8.5)) * charOf(f.char).walk * (f === p1 ? trainWalk() : 1) * (f.bleedT > 0 ? 0.3 : 1) * (f._shadowT > 0 ? 1.7 : 1) * (f.soakT > 0 ? 0.75 : 1) * (f.slowT > 0 ? 0.5 : 1) * (S.chaosSpeed || 1) * (1 + perkOf(f, 'walk'));   // training walk mult for p1; bleeding slows movement by 70%
             if (f.glide && !f.grounded) {                       // Tide's glide: same way keeps the speed, the opposite way slows it, up / down nudge it a little (gravity still applies)
