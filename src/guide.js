@@ -34,9 +34,9 @@ const ALL = [
     },
     {
         title: 'Hover walls',
-        text: (m) => `Two small walls float over the stage. They are ghosts for 10 s, then solid for 10 s, and so on (they are solid for you right now). Run into one in the air and ${m ? 'hold the joystick toward it and <b>up</b>' : 'hold ' + K('up') + ' toward it'} to <b>cling</b>, then ${m ? 'tap <b>Jump</b>' : 'press ' + K('jump')} to wall-jump off. After a wall-jump your steering is locked away from the wall for a moment.`,
-        init: () => { S.wallClock = 600; return {}; },
-        check: () => { if (S.wallClock > 1100) S.wallClock = 600; return !!(p1._clingOn || p1._wjT > 0); },
+        text: (m) => `Two small walls float over the stage. They are invisible and ghostly for 15 s, then solid (and visible) for 5 s, and so on (they are solid for you right now). Run into one in the air and ${m ? 'hold the joystick toward it and <b>up</b>' : 'hold ' + K('up') + ' toward it'} to <b>cling</b>, then ${m ? 'tap <b>Jump</b>' : 'press ' + K('jump')} to wall-jump off. After a wall-jump your steering is locked away from the wall for a moment.`,
+        init: () => { S.wallClock = 900; return {}; },
+        check: () => { if (S.wallClock > 1150) S.wallClock = 900; return !!(p1._clingOn || p1._wjT > 0); },
     },
     {
         title: 'Grapple',
@@ -75,7 +75,7 @@ const ALL = [
     {
         title: 'Grab (aimed)',
         text: (m) => m ? `Press the <b>Grab</b> button, <b>drag</b> toward where you want to grab and <b>release</b>. It snaps back to its spot. A grab only fires once it is aimed and released. It beats shield; nearly everything else beats it.`
-            : `Aim with the mouse and press ${K('grab')} to grab toward your cursor. It beats shield; nearly everything else beats it.`,
+            : `Aim with the mouse and press ${K('grab')} to grab toward your cursor. It beats shield; nearly everything else beats it. Walking can't bend the dash. Melee mid-dash for a rush: teleport + insane speed (Up = leap then slam).`,
         init: () => ({}),
         check: () => p1.isGrabDashing && !p1.suplexPending,
     },

@@ -2,7 +2,7 @@
 // (so side-on they read as a line, in perspective they are rings). They stretch slowly into long air bands and cycle orange -> yellow -> red -> blue during the impact frame.
 // They live on their own transparent canvas above the black-and-white game canvas, so they keep their colours and only people watching the impact frame see them.
 import * as THREE from 'three';
-import { S, fighters } from '../gameCore.js';
+import { S, fighters, viewerFighter } from '../gameCore.js';
 
 const COLS = ['#fb923c', '#fde047', '#ef4444', '#3b82f6'].map(c => new THREE.Color(c));
 const AX = new THREE.Vector3(0, 0, 1);
@@ -30,7 +30,42 @@ export class ImpactRings {
         this.sparks = []; for (let i = 0; i < 44; i++) { const m = new THREE.Mesh(tri, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 12; this.scene.add(m); this.sparks.push({ m, a: 0, v: 0, L: 0, w: 0, d: 0 }); }
         this._sparkOn = false;
         this.trail = []; this.tGeo = new THREE.TorusGeometry(1, 0.05, 10, 64); this.tPool = [];
+        this.rr = [0, 1].map(i => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: COLS[0], transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.renderOrder = 20 + i; this.scene.add(m); return m; });
+        this.pts = []; this.rt0 = -1; this.lastRush = 0;
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 2 * 3), 3)); g.setIndex(Array.from({ length: 47 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
+        this.ribbon = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); this.ribbon.renderOrder = 18; this.ribbon.frustumCulled = false; this.ribbon.visible = false; this.scene.add(this.ribbon);
         this.ready = true;
+    }
+    /** grab-dash rush (only its owner sees it): two rainbow air rings back to back where the teleport happened, and a white line (curved on the up-leap) behind the rushing fighter */
+    #rush(models, now) {
+        const f = viewerFighter(), m = f && models.find(q => q.f === f);
+        const live = !!(m && (f.rushT > 0 || f._rush || f._swing && f.rushK > 0 && this.pts.length > 0 && now - this.rt0 < 1400));
+        if (m && f.rushT >= 8 && now - this.lastRush > 200) { this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; }
+        const age = (now - this.rt0) / 1000;
+        for (const r of this.rr) r.visible = false;
+        if (this.rt0 > 0 && age < 0.6 && this.rpos) {
+            const q = new THREE.Quaternion().setFromUnitVectors(AX, this.rdir), R = (f.height || 70) * 1.2, ph = age / 0.6;
+            this.rr.forEach((r, i) => {
+                r.visible = true; r.position.copy(this.rpos).addScaledVector(this.rdir, (i ? 1 : -1) * (12 + 30 * ph)); r.quaternion.copy(q);
+                const k = R * (0.8 + 0.5 * ph); r.scale.set(k, k, k * (0.45 + 1.2 * ph) * 0.6);
+                const cp = Math.min(0.9999, (ph * 1.3 + i * 0.3) % 1) * (COLS.length - 1), ci = Math.floor(cp);
+                this.tmp.copy(COLS[ci]).lerp(COLS[ci + 1], cp - ci); r.material.color.copy(this.tmp); r.material.opacity = 0.9 * (1 - ph * ph);
+            });
+        }
+        const rushing = m && (f._rush || f.rushT > 0);
+        if (m && rushing) { const p = m.root.position.clone(); p.y += (f.height || 70) * 0.5; const l = this.pts[this.pts.length - 1]; if (!l || l.p.distanceToSquared(p) > 9) this.pts.push({ p, t: now }); if (this.pts.length > 48) this.pts.shift(); }
+        while (this.pts.length && now - this.pts[0].t > 900) this.pts.shift();
+        const pos = this.ribbon.geometry.attributes.position, n = this.pts.length;
+        if (n >= 2) {
+            for (let i = 0; i < 48; i++) {
+                const a = this.pts[Math.min(i, n - 1)], b = this.pts[Math.min(i + 1, n - 1)], c = this.pts[Math.max(0, Math.min(i, n - 1) - 1)];
+                const dx = b.p.x - c.p.x, dy = b.p.y - c.p.y, L = Math.hypot(dx, dy) || 1, w = 3.5 * (i < n ? (0.3 + 0.7 * (i / n)) : 0.3);
+                pos.setXYZ(i * 2, a.p.x - dy / L * w, a.p.y + dx / L * w, a.p.z); pos.setXYZ(i * 2 + 1, a.p.x + dy / L * w, a.p.y - dx / L * w, a.p.z);
+            }
+            pos.needsUpdate = true; this.ribbon.visible = true;
+            this.ribbon.material.opacity = rushing ? 0.95 : Math.max(0, 1 - (now - this.pts[n - 1].t) / 900);
+        } else this.ribbon.visible = false;
+        return this.ribbon.visible || this.rr[0].visible;
     }
     /** the wide white air rings a final-blow victim leaves behind while flying: each is born big and shrinks and fades as it ages (visible to everyone) */
     #trail(models, now, paused) {
@@ -64,7 +99,7 @@ export class ImpactRings {
         const att = on ? fighters[S.kcAtt] : null, def = on ? fighters[S.kcDef] : null;
         const ma = att && models.find(m => m.f === att), md = def && models.find(m => m.f === def);
         on = on && !!ma && !!md && e >= 0 && e < 1.25;
-        const wantTrail = this.trail && this.trail.length > 0 || models.some(m => m.f && m.f.ffT > 0);
+        const wantTrail = this.trail && this.trail.length > 0 || models.some(m => m.f && m.f.ffT > 0) || (viewerFighter() && (viewerFighter().rushT > 0 || viewerFighter()._rush || (this.pts && this.pts.length > 0) || (this.rt0 > 0 && performance.now() - this.rt0 < 700)));
         if (!on && !wantTrail) { if (this.on) { this.on = false; if (this.canvas) this.canvas.style.display = 'none'; } return; }
         if (!this.ready) this.#init(mainRenderer);
         if (!this.on) { this.on = true; this.canvas.style.display = 'block'; }
@@ -72,8 +107,8 @@ export class ImpactRings {
         if (this._w !== size.x || this._h !== size.y || this._pr !== pr) { this._w = size.x; this._h = size.y; this._pr = pr; this.renderer.setPixelRatio(pr); this.renderer.setSize(size.x, size.y, false); }
         for (const m of this.rings) m.visible = false;
         if (!on) { this._sparkOn = false; for (const q of this.sparks) q.m.visible = false; }
-        const aliveT = this.#trail(models, performance.now(), S.kcVis > 0);
-        if (!on) { if (!aliveT && !models.some(m => m.f && m.f.ffT > 0)) { this.on = false; this.canvas.style.display = 'none'; } else this.renderer.render(this.scene, camera); return; }
+        const aliveT = this.#trail(models, performance.now(), S.kcVis > 0), rushT = this.#rush(models, performance.now());
+        if (!on) { if (!aliveT && !rushT && !models.some(m => m.f && m.f.ffT > 0)) { this.on = false; this.canvas.style.display = 'none'; } else this.renderer.render(this.scene, camera); return; }
         // axis: attacker -> contact point (the victim)
         this.a.copy(ma.root.position); this.d.copy(md.root.position);
         { const kx = S.kcVx || 0, ky = -(S.kcVy || 0);                                  // the rings sit on the knockback line (the same line as the white streak), so they line up with it

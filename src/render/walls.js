@@ -1,6 +1,6 @@
 // The solid side walls round every map (see sideWalls() in gameCore): tall glowing slabs with climbing grooves, in the stage's colour.
 import * as THREE from 'three';
-import { S, allWalls, wallsOn, WALL_PERIOD } from '../gameCore.js';
+import { S, allWalls, wallsOn, WALL_PERIOD, WALL_ON_AT } from '../gameCore.js';
 import { wx, wy } from './space.js';
 
 export function buildWalls(root) {
@@ -21,11 +21,11 @@ export function buildWalls(root) {
     return {
         update() {
             const w = allWalls(true); if (!w) return;
-            const on = wallsOn(), clk = (S.wallClock | 0) % WALL_PERIOD, soon = !on && clk > WALL_PERIOD - 90 && ((clk / 8) | 0) % 2 === 0;      // fights: solid, or a faint ghost (blinking just before it turns solid)
+            const on = wallsOn(), clk = (S.wallClock | 0) % WALL_PERIOD, soon = !on && clk > WALL_ON_AT - 90 && ((clk / 8) | 0) % 2 === 0;      // fights: solid, or a faint ghost (blinking just before it turns solid)
             w.forEach((r, i) => {
-                const m = meshes[i]; if (!m) return; m.visible = !(r.fight && S.noWalls); m.position.set(wx((r.x0 + r.x1) / 2), wy((r.y0 + r.y1) / 2), 0);
-                if (!r.fight) return; const a = on ? 1 : soon ? 0.5 : 0.13;
-                if (m.userData.a === a) return; m.userData.a = a;
+                const m = meshes[i]; if (!m) return; m.position.set(wx((r.x0 + r.x1) / 2), wy((r.y0 + r.y1) / 2), 0);
+                if (!r.fight) return; const a = on ? 1 : soon ? 0.5 : 0;
+                m.visible = a > 0 && !S.noWalls; if (m.userData.a === a) return; m.userData.a = a;
                 m.traverse((o) => { if (o.material) { o.material.transparent = true; o.material.opacity = a; o.material.depthWrite = a > 0.9; } });
             });
         },

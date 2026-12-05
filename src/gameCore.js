@@ -263,8 +263,8 @@ export function allWalls(raw) {
     for (const c of sides) out.push({ x0: c.x - 52, x1: c.x + 52, y0: c.y - 434, y1: c.y - 84, fight: 1 });
     return out;
 }
-export const WALL_PERIOD = 600;                                  // fights: the floating walls switch every 10 s, starting as ghosts
-export const wallsOn = () => !!S.race || (((S.wallClock | 0) / WALL_PERIOD) | 0) % 2 === 1;
+export const WALL_PERIOD = 1200, WALL_ON_AT = 900;               // fights: the floating walls are invisible and ghostly for 15 s, then solid for 5 s, starting invisible
+export const wallsOn = () => !!S.race || ((S.wallClock | 0) % WALL_PERIOD) >= WALL_ON_AT;
 /** the walls you can touch right now */
 export function sideWalls() { return wallsOn() ? allWalls() : null; }
 export function setArena(kind, theme = 'frontier') {
@@ -656,6 +656,7 @@ class Fighter {
         this.zLockN = 0;             // ... for this many frames
         this.zSlide = 0;             // post T/K follow-through: actions locked, velocity kept (smooth coast)
         this.gpOn = 0; this.gpBx = 0; this.gpBy = 0; this.gpL = 0;       // synced copy of the grapple state (a guest sees its own rope and fling line)
+        this.rushT = 0; this.rushK = 0;      // grab-dash rush: impact frames left (seen only by its owner) / 1 side, 2 down, 3 up-leap, 4 slam
         this.ffT = 0;                // frames left of the final-blow flight: it leaves a trail of wide air rings
         this.atkN = 18;              // length of the current melee in frames (Bulwark's Up / Down / Side melees are 60: a very slow wind-up, then the fast swing)
         this.throwFxT = 0;
@@ -877,14 +878,16 @@ class Fighter {
         if (this.isGrabDashing || this.grabHolding || this.suplexPending || this.suplexT > 0) this.invincibleTimer = Math.max(this.invincibleTimer, 30);      // grabbers can't be hit while grabbing, nor for 0.5 s after the grab is over
         this.gpOn = this._gp ? 1 : 0; if (this._gp) { this.gpBx = Math.round(this._gp.b.x); this.gpBy = Math.round(this._gp.b.y); this.gpL = Math.round(this._gp.L); }
         if (this._swingG > 0) this._swingG--;
+        if (this.rushT > 0) this.rushT--;
+        if (this._rush) this.rushTick();
         if (this._swing) {                                   // swung off a grapple: lasts until you land or the speed has bled away (jumping / steering only slow it a little)
             const w = this._swing; w.t++;
-            if (w.jl !== undefined && this.jumpsLeft < w.jl && !this.grounded) this.vy = w.pvy * 0.8 + this.vy * 0.2;      // an air jump keeps most of the momentum (straight down it just slows you a bit)
+            if (w.jl !== undefined && this.jumpsLeft < w.jl && !this.grounded && !w.rg) this.vy = w.pvy * 0.8 + this.vy * 0.2;      // an air jump keeps most of the momentum (straight down it just slows you a bit)
             w.jl = this.jumpsLeft; w.pvy = this.vy;
             const sp = Math.hypot(this.vx, this.vy);
-            if (sp > 8) { this.vx *= 0.995; this.vy *= 0.995; }       // a very slow natural bleed
+            if (w.slam) { /* the slam keeps accelerating */ } else if (w.rg) { if (sp > 14) { this.vx *= 0.93; this.vy *= 0.93; } } else if (sp > 8) { this.vx *= 0.995; this.vy *= 0.995; }       // a very slow natural bleed (a rush bleeds faster)
             if (this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out) { this._swing = null; this._swingG = 0; }
-            else if (this.grounded || w.t > 900 || sp < 14) { this._swing = null; this._swingG = 30; }      // forgiving: the swung multipliers stay for 0.5 s after landing / after the speed is gone
+            else if ((this.grounded && !(w.rg && this._rush && this._rush.ph === 'run' && this._rush.t < 14)) || w.t > 900 || (sp < 14 && !(this._rush && this._rush.ph !== 'run'))) { this._swing = null; this._swingG = 30; }      // forgiving: the swung multipliers stay for 0.5 s after landing / after the speed is gone
             else { this.ffT = Math.max(this.ffT, 2); if (w.t % 2 === 0 && !lowGfx()) createParticles(this.x - this.vx / sp * 30, this.y - this.vy / sp * 30, '#ffffff', 1); }
         }
         if (this.ffT > 0) this.ffT = (this.out || this.stocks <= 0) ? Math.min(this.ffT, 1) - 1 : this.ffT - 1;
@@ -1155,6 +1158,9 @@ class Fighter {
                 const t = this.suplexTarget;
                 this.facing = t.x >= this.x ? 1 : -1;
                 this.vx = this.facing * SUPLEX_SPEED;
+            } else if (this._gd) {                              // the dash line is fixed: walking can't bend it
+                if (this._gd.dy > 0.7 && this.vy < -2) this.isGrabDashing = false;     // a straight-down dash is cancelled by jumping (the opposing force)
+                else { this.vx = this._gd.vx; this.vy = this._gd.vy; }
             }
             if (this.grabDashTimer <= 0) {
                 this.isGrabDashing = false;
@@ -1207,13 +1213,13 @@ class Fighter {
         } else if (this.diving || this.spiralT > 0 || (this.sx && this.sx.k === 'rocket')) {
             this.vx *= 0.92;
         } else if (!this.grounded) {
-            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= SWING_G; if (this._gp) gMul *= 0.5;      // swung off a grapple: the speed carries, gravity barely bends it
+            let gMul = (this.gravT > 0 ? 0.65 : 1); if (this._swing) gMul *= (this._swing.rg ? 1 : SWING_G); if (this._gp) gMul *= 0.5;      // swung off a grapple: the speed carries, gravity barely bends it
             // charging Fireball Roll: 0.6× gravity only while charging
             if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') gMul *= 0.6;
-            this.vy = (this._swing || this._gp) && this.vy > WORLD.terminalVelocity ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
+            this.vy = (this._swing && this._swing.slam) || ((this._swing || this._gp) && this.vy > WORLD.terminalVelocity) ? this.vy + WORLD.gravity * gMul : Math.min(this.vy + WORLD.gravity * gMul, WORLD.terminalVelocity);
             if (!this.glide && !this._swing && !this._gp) this.vx *= WORLD.airFriction;
             if (!this._swing && !this.glide && !this.sx && !this.activeMove && !this.recoilT && !this.isGrabDashing && this.attackTimer <= 0 && this.lastHitT > 45 && Math.abs(this.vx) > 14) this.vx *= 0.93;   // speed left over from a dash / blink bleeds off quickly instead of carrying a bot across the map
-        } else {
+        } else if (!(this._rush && this._rush.ph === 'run' && this._rush.t < 14)) {
             this.vx *= WORLD.friction;
         }
         // Ember Fireball charge: no sideways drift / walk
@@ -2641,6 +2647,7 @@ class Fighter {
         if (this.buryT > 0) { this._wantOut = true; return false; }          // jumping while buried in a whirlpool = getting out of it
         if (this.hitstun > 0 || this.isShielding || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.grabHolding || this.isRolling) return false;
         if (this.freezeTimer > 0 || this.suplexT > 0 || this.diving || this.spiralT > 0) return false;
+        if (this._rush && (this._rush.ph === 'slam' || this._rush.ph === 'leap')) return false;     // a slam can't be cancelled
         if (this.attackHeld && this.attackTimer > 0) return false;                                  // charging a melee: you cannot jump out of it
         // rolling: jump WITH the ball (same height); cancel only after 0.6 s — does not extend roll life
         if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'roll') {
@@ -2717,16 +2724,65 @@ class Fighter {
         this.vy = (dy / dist) * grabDashSpeed;
 
         this.isGrabDashing = true;
-        this.grabDashTimer = 16;
-        this.setMove('GRAB', 16);
+        this.grabDashTimer = 24;                            // 1.5x as far as before (and a bit longer)
+        this._gd = { vx: this.vx, vy: this.vy, dx: dx / dist, dy: dy / dist };
+        this.setMove('GRAB', 24);
         audio.playDash();
         return true;
     }
 
 
+    /** Melee during a grab dash: an impact frame (only its owner sees it), a teleport, then an insane burst of speed (swung state, no extra gravity). Up is a curved leap that ends in a slam. */
+    startRush(aim) {
+        const g = this._gd;
+        let k = aim === 'UP' ? 'UP' : aim === 'DOWN' ? 'DOWN' : (aim === 'SIDE_LEFT' || aim === 'SIDE_RIGHT') ? aim : (g.dy < -0.7 ? 'UP' : g.dy > 0.7 ? 'DOWN' : g.dx < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT');
+        this.isGrabDashing = false; this.grabDashTimer = 0; this.suplexPending = false; this.suplexTarget = null; this._gd = null;
+        this.activeMove = null; this.attackTimer = 0; this.activeHitbox = null;
+        const dir = k === 'SIDE_LEFT' ? -1 : k === 'SIDE_RIGHT' ? 1 : (this.facing || 1);
+        let dx = 0, dy = 0, tp = 330;
+        if (k === 'SIDE_LEFT' || k === 'SIDE_RIGHT') dx = dir; else if (k === 'DOWN') { dy = 1; tp = 260; } else { dx = dir; dy = -0.6; tp = 200; }
+        const n = Math.hypot(dx, dy); dx /= n; dy /= n;
+        let moved = 0;                                       // teleport in small steps; stop at a solid and never past the blast zone
+        const lim = STAGE.x + STAGE.width / 2 + 420, lim0 = STAGE.x - STAGE.width / 2 - 420;
+        for (; moved < tp; moved += 20) {
+            const nx = this.x + dx * 20, ny = this.y + dy * 20;
+            if (!S.race && (nx > lim || nx < lim0 || ny < 0)) break;
+            if (dy > 0) { const tops = [{ x: STAGE.x, y: STAGE.y, w: STAGE.width }, ...(STAGE.platforms || [])]; if (tops.some(o => nx > o.x - 10 && nx < o.x + o.w + 10 && this.y + this.height / 2 <= o.y + 2 && ny + this.height / 2 > o.y)) break; }
+            this.x = nx; this.y = ny;
+        }
+        this.facing = dir; this.grounded = false; this.canGrab = false;
+        this.rushT = 9; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
+        this.invincibleTimer = Math.max(this.invincibleTimer, 14); this.actionLock = Math.max(this.actionLock, 8);
+        const V = 52;
+        if (k === 'UP') { this.vx = dir * 11; this.vy = -20; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
+        else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
+        this._swingG = 30; this.ffT = Math.max(this.ffT, 3);
+        S.screenShake = Math.max(S.screenShake, 4); audio.playDash();
+        createParticles(this.x, this.y, '#ffffff', 8);
+        return true;
+    }
+    rushTick() {
+        const R = this._rush; if (!R) return;
+        R.t++;
+        if (this.hitstun > 0 || this.out || this.stocks <= 0) { this._rush = null; return; }
+        if (R.ph === 'leap') {
+            if (R.t > 4 && this.vy > 2 || R.t > 45) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 30; }
+        } else if (R.ph === 'slam') {                        // straight down, no cancelling, faster and faster
+            this.vx = 0; this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
+            if (this.grounded) {
+                this._rush = null; this._swing = null; this._swingG = 30;
+                this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 200, h: 90, type: 'HEADBUTT', ttl: 8, damage: 9, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
+                this.activeMove = { type: 'HEADBUTT', t: 10 }; this.swingHitSet = new Set(); this.freezeTimer = Math.max(this.freezeTimer, 14);
+                fx('stomp', this.x, this.y + this.height / 2, 200, 0, STYLE_OF[this.char] + '@');
+                S.screenShake = Math.max(S.screenShake, 14); audio.playHit(true);
+            }
+        } else if ((this.grounded && R.t >= 14) || R.t > 90) this._rush = null;
+    }
+
     /** The "J" attack (now on right click / the aim-matrix attack). The hitbox follows the animation. */
     attack(aimDirection, hold = false) {
         if (this.isHanging) return false;    // ledge: jump only
+        if (this.isGrabDashing && !this.suplexPending && !this.grabHolding && this._gd && !this.hitstun && !this._rush) return this.startRush(aimDirection);
         if (this._gp && this.attackTimer <= 0 && !this.actionBlocked()) { this._gpMelee = true; grappleRelease(this); this._gpMelee = false; }       // melee while swinging cancels the grapple: you are flung (swung state) and the melee starts straight away, the momentum carries as a glide
         if (this.char === 'bulwark' && this.swordRide && this.spiralT > 0) { this._swordRemain = this.spiralT; this.swordGroundCd = true; this.spiralT = 0; this.endSpiral(); this.specialKind = null; this.specialDur = 0; this.actionLock = 18; this.vy *= 0.3; return true; }   // melee hops off the floating sword
         if (this.attackTimer > 0 || this.actionBlocked()) return false;
@@ -6441,7 +6497,7 @@ function drive(f, h) {
         const meleeCharging = f.attackHeld && f.attackTimer > 0;     // charging a melee: movement input is ignored (momentum carries on)
         const swinging = f.attackTimer > 0 && f.swing;                // the side you swing toward stays the side you swing toward
         if (f.sx && f.sx.k === 'roll' && f.sx.ph === 'roll') { if (h.left) f.sx.d = -1; else if (h.right) f.sx.d = 1; }      // the roll is steered with left / right
-        if (!f.diving && !meleeCharging && !f.sx && !f._gp) {
+        if (!f.diving && !meleeCharging && !f.sx && !f._gp && !f.isGrabDashing && !f._rush) {
             const spd = (f.fActive ? 6.75 : (f.spiralT > 0 ? 4.5 : 8.5)) * charOf(f.char).walk * (f === p1 ? trainWalk() : 1) * (f.bleedT > 0 ? 0.3 : 1) * (f._shadowT > 0 ? 1.7 : 1) * (f.soakT > 0 ? 0.75 : 1) * (f.slowT > 0 ? 0.5 : 1) * (S.chaosSpeed || 1) * (1 + perkOf(f, 'walk'));   // training walk mult for p1; bleeding slows movement by 70%
             if (f.glide && !f.grounded) {                       // Tide's glide: same way keeps the speed, the opposite way slows it, up / down nudge it a little (gravity still applies)
                 const dr = h.left ? -1 : h.right ? 1 : 0;
