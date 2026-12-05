@@ -2712,7 +2712,7 @@ class Fighter {
 
     executeGrabDash(targetWorldX, targetWorldY) {
         if (this.heldItem && !this.actionBlocked()) return throwHeldItem(this, targetWorldX, targetWorldY);   // aimed grab with an item = throw it
-        if (!this.canGrab || this.actionBlocked()) return false;
+        if (!(this.canGrab || this._dashUsed) || this.actionBlocked()) return false;      // the dashed grab is once per landing; the weak no-dash air grabs after it can be repeated
 
         const dx = targetWorldX - this.x;
         const dy = targetWorldY - this.y;
