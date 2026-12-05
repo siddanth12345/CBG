@@ -682,6 +682,9 @@ export class FighterModel {
         }
 
         // ---- up-rush: a backflip through the curved leap, then a dropkick straight down with the hands up
+        if (f.rushK === 5) {                                      // recovering from the slam: a crouch, no stun effect
+            p.rK = 78; p.lK = 78; p.rHx = 52; p.lHx = 52; p.rSx = 30; p.lSx = 30; p.pitch = -10; p.dy = -6; return p;
+        }
         if (f.rushK === 3 || f.rushK === 4) {
             if (this._rk !== f.rushK) { this._rk = f.rushK; this._rkT = 0; } this._rkT += dt;
             if (f.rushK === 3) {

@@ -883,7 +883,17 @@ class Fighter {
         if (this.grounded || this.isHanging) this._dashUsed = false;
         if (this.rushT > 0) this.rushT--;
         if (this._rush) this.rushTick();
-        if (!this._rush && this.rushK >= 3) this.rushK = 0;
+        if (this._land > 0) {
+            if (this.hitstun > 0 || this.out) { this._land = 0; this.rushK = 0; }
+            else {
+                this.rushK = 5; this.actionLock = Math.max(this.actionLock, 2); if (this.grounded) this.vx = 0;
+                if (--this._land === 0) {                                   // flip backwards: one body height back, one body height up
+                    const h = this.height, vy0 = Math.sqrt(2 * WORLD.gravity * h), T = 2 * vy0 / WORLD.gravity;
+                    this.vy = -vy0; this.vx = -this.facing * h / T; this.grounded = false; this.rushK = 0;
+                    this._bflip = (this._bflip | 0) + 1; this._bflipD = this.facing;
+                }
+            }
+        } else if (!this._rush && this.rushK >= 3) this.rushK = 0;
         if (this._swing) {                                   // swung off a grapple: lasts until you land or the speed has bled away (jumping / steering only slow it a little)
             const w = this._swing; w.t++;
             if (w.jl !== undefined && this.jumpsLeft < w.jl && !this.grounded && !w.rg) this.vy = w.pvy * 0.8 + this.vy * 0.2;      // an air jump keeps most of the momentum (straight down it just slows you a bit)
@@ -2776,7 +2786,7 @@ class Fighter {
         } else if (R.ph === 'slam') {                        // straight down, no cancelling, faster and faster
             this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
             if (this.grounded) {
-                this._rush = null; this._swing = null; this._swingG = 30;
+                this._rush = null; this._swing = null; this._swingG = 30; this._land = 30; this.vx = 0;      // after the slam: 0.5 s crouched (open to hits, but no stun effect), then a backflip hop
                 this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 120, h: 54, type: 'HEADBUTT', ttl: 8, damage: 6, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
                 this.activeMove = { type: 'HEADBUTT', t: 10 }; this.swingHitSet = new Set(); this.freezeTimer = Math.max(this.freezeTimer, 14);
                 fx('stomp', this.x, this.y + this.height / 2, 120, 0, STYLE_OF[this.char] + '@');
