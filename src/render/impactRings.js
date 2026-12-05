@@ -57,7 +57,7 @@ export class ImpactRings {
     #rush(models, now) {
         const f = viewerFighter(), m = f && models.find(q => q.f === f);
         const live = !!(m && (f.rushT > 0 || f._rush || f._swing && f.rushK > 0 && this.pts.length > 0 && now - this.rt0 < 1400));
-        if (m && f.rushT >= 8 && now - this.lastRush > 200) { this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; }
+        if (m && f.rushN !== this.seenN) { const first = this.seenN === undefined; this.seenN = f.rushN; if (first && !f.rushT) { /* nothing to show on the first look */ } else { this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; } }
         const age = (now - this.rt0) / 1000;
         for (const r of this.rr) r.visible = false;
         if (this.rt0 > 0 && age < 0.6 && this.rpos) {
@@ -116,7 +116,7 @@ export class ImpactRings {
         const att = on ? fighters[S.kcAtt] : null, def = on ? fighters[S.kcDef] : null;
         const ma = att && models.find(m => m.f === att), md = def && models.find(m => m.f === def);
         on = on && !!ma && !!md && e >= 0 && e < 1.25;
-        const wantTrail = this.trail && this.trail.length > 0 || models.some(m => m.f && m.f.ffT > 0) || (viewerFighter() && (viewerFighter().rushT > 0 || viewerFighter()._rush || (this.pts && this.pts.length > 0) || (this.rt0 > 0 && performance.now() - this.rt0 < 700)));
+        const wantTrail = this.trail && this.trail.length > 0 || models.some(m => m.f && m.f.ffT > 0) || (viewerFighter() && (viewerFighter().rushN !== this.seenN || viewerFighter().rushT > 0 || viewerFighter()._rush || (this.pts && this.pts.length > 0) || (this.rt0 > 0 && performance.now() - this.rt0 < 700)));
         if (!on && !wantTrail) { if (this.on) { this.on = false; if (this.canvas) this.canvas.style.display = 'none'; } return; }
         if (!this.ready) this.#init(mainRenderer);
         if (!this.on) { this.on = true; this.canvas.style.display = 'block'; }

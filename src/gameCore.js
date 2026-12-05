@@ -657,7 +657,7 @@ class Fighter {
         this.zLockN = 0;             // ... for this many frames
         this.zSlide = 0;             // post T/K follow-through: actions locked, velocity kept (smooth coast)
         this.gpOn = 0; this.gpBx = 0; this.gpBy = 0; this.gpL = 0;       // synced copy of the grapple state (a guest sees its own rope and fling line)
-        this.rushT = 0; this.rushK = 0;      // grab-dash rush: impact frames left (seen only by its owner) / 1 side, 2 down, 3 up-leap, 4 slam
+        this.rushT = 0; this.rushK = 0; this.rushN = 0;      // grab-dash rush: impact frames left (seen only by its owner) / 1 side, 2 down, 3 up-leap, 4 slam
         this.ffT = 0;                // frames left of the final-blow flight: it leaves a trail of wide air rings
         this.atkN = 18;              // length of the current melee in frames (Bulwark's Up / Down / Side melees are 60: a very slow wind-up, then the fast swing)
         this.throwFxT = 0;
@@ -2754,7 +2754,7 @@ class Fighter {
             this.x = nx; this.y = ny;
         }
         this.facing = dir; this.grounded = false; this.canGrab = false;
-        this.rushT = 9; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
+        this.rushT = 9; this.rushN = (this.rushN + 1) % 1000; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
         this.invincibleTimer = Math.max(this.invincibleTimer, 14); this.actionLock = Math.max(this.actionLock, 8);
         const V = 52;
         if (k === 'UP') { this.vx = dir * 11; this.vy = -18; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
