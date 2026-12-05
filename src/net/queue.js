@@ -2,7 +2,7 @@
 // first-come-first-served. The first of each pair opens a room and announces its code, the second joins it.
 // (Table Wars pairs players the same way, using presence.)
 import { openTransport } from './transport.js';
-import { Online, hostRoom, joinRoom, leaveRoom, setLobbySetting, beginLobbyMatch } from './online.js';
+import { Online, hostRoom, joinRoom, leaveRoom, setLobbySetting, beginLobbyMatch, addBot } from './online.js';
 
 export const Queue = { active: false, waiting: 0, onChange: () => {} };
 let rankedQ = false, kind = '1v1', since = 0, t = null, hbT = 0, id = '', t0 = 0, peers = new Map(), matched = false, announcing = 0;
@@ -41,9 +41,10 @@ export async function joinQueue(ranked = true, k = '1v1') {
         Queue.waiting = peers.size; Queue.onChange();
         const list = [{ id, t0 }, ...[...peers].map(([k, v]) => ({ id: k, t0: v.t0 }))].sort((a, b) => a.t0 - b.t0 || a.id.localeCompare(b.id));
         if (kind !== '1v1') {                                  // groups: the longest-waiting player opens the lobby once 2+ are there (at once at 4, otherwise after 5 s)
-            if (list[0].id !== id || list.length < 2) { since = 0; return; }
+            if (list[0].id !== id) { since = 0; return; }
+            if (list.length < 2) { since = 0; if (now - t0 > 5000) hostGroup([id]); return; }          // nobody else after 5 s: start anyway, bots fill the empty places
             if (!since) since = now;
-            if (list.length >= 4 || now - since > 5000) hostGroup(list.slice(0, 4).map(x => x.id));
+            if (list.length >= 4 || now - since > 10000) hostGroup(list.slice(0, 4).map(x => x.id));       // found someone: keep looking for more, but start after 10 s
             return;
         }
         const i = list.findIndex(x => x.id === id);
@@ -92,7 +93,12 @@ async function hostGroup(ids) {
         waited += 500;
         if (Online.role !== 'host' || Online.mode !== 'lobby') { clearInterval(go); return; }
         const humans = Online.lobby.members.length;
-        if (humans >= ids.length || (waited >= 10000 && humans >= 2)) { clearInterval(go); beginLobbyMatch(); }
+        if (humans >= ids.length || waited >= 10000) {
+            clearInterval(go);
+            const lv = ['medium', 'hard', 'hard', 'expert', 'master'];                   // fill the empty places with bots (up to 4 fighters)
+            while (Online.lobby.members.length < 4 && addBot(lv[Math.floor(Math.random() * lv.length)], true)) { /* keep adding */ }
+            beginLobbyMatch();
+        }
         else if (waited >= 14000) { clearInterval(go); leaveRoom(false); joinQueue(rankedQ, k); }
     }, 500);
 }

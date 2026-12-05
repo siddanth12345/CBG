@@ -46,7 +46,7 @@ const ALL = [
     },
     {
         title: 'Swing off',
-        text: (m) => `Let go of ${m ? 'Jump' : K('jump')} to <b>swing off</b>: you are flung 1.1x a slow swing's speed up to 5x a fast one (more when swinging sideways), with white wind rings. Melee while swinging cancels the grapple, flings you and keeps the glide. Air jumps and steering only slow you down a little, and holding ${m ? 'the neutral aim' : K('neutral')} cancels it. While swung (and for 0.5 s after) your melees do <b>3x damage and 4x knockback</b>.`,
+        text: (m) => `Let go of ${m ? 'Jump' : K('jump')} to <b>swing off</b>: you are flung 1.1x a slow swing's speed up to 4x a fast one (more when swinging sideways), with white wind rings. Melee while swinging cancels the grapple, flings you and keeps the glide. Air jumps and steering only slow you down a little, and holding ${m ? 'the neutral aim' : K('neutral')} cancels it. While swung (and for 0.5 s after) your melees do <b>3x damage and 4x knockback</b>.`,
         init: () => ({}),
         check: () => !!(p1._swing || p1._swingG > 0),
     },
@@ -78,6 +78,18 @@ const ALL = [
             : `Aim with the mouse and press ${K('grab')} to grab toward your cursor. It beats shield; nearly everything else beats it. Walking can't bend the dash. A grab started in the air has no dash and is the weakest, most counterable move. Melee mid-dash for a rush: teleport + insane speed (Up = leap then slam).`,
         init: () => ({}),
         check: () => p1.isGrabDashing && !p1.suplexPending,
+    },
+    {
+        title: 'Dash rush',
+        text: (m) => `Start a grab dash (the first grab after touching the ground or a ledge has the dash; later air grabs don't). While the dash is going, <b>melee ${m ? 'with any aim' : 'with ' + K('attack')}</b>: a white-then-dark impact frame, a short teleport, then a huge burst of speed. Left/right still steers you after the teleport. It carries the swung bonus (3x damage, 4x knockback) and you can't grab a ledge for 0.5 s after.`,
+        init: () => ({}),
+        check: () => p1.rushT > 0,
+    },
+    {
+        title: 'Up rush: leap and slam',
+        text: (m) => `Do the same, but aim <b>up</b>: you backflip into a curved leap for 0.7 s (hold left/right: 1.5x walk speed), then dropkick straight down, speeding up and un-cancellable. You can only drift 0.3x sideways. The area hit only lands when you touch the floor, and knocks foes away from you.`,
+        init: () => ({}),
+        check: () => !!(p1._rush && p1._rush.ph === 'slam'),
     },
     {
         title: 'Pick up an item',

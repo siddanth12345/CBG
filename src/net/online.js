@@ -215,10 +215,10 @@ export function setMemberTeam(slot, team) {
     if (Online.role === 'host') { const mem = Online.lobby.members.find(x => x.slot === slot); if (mem && TEAMS.includes(team)) { mem.team = team; lobbyPush(); } }
     else if (Online.role === 'guest' && slot === Online.slot && Online.t) Online.t.send({ t: 'team', id: Online.myId, team });
 }
-export function addBot(level) {
+export function addBot(level, force = false) {
     if (Online.role !== 'host' || Online.mode !== 'lobby' || Online.lobby.started) return false;
     const L = Online.lobby;
-    if (L.locked || (L.settings.duel && L.members.length >= 2)) return false;
+    if ((L.locked && !force) || (L.settings.duel && L.members.length >= 2)) return false;
     if (L.members.length >= MAX_PLAYERS || !['static', 'frozen', 'easy', 'medium', 'hard', 'expert', 'master', 'apex'].includes(level)) return false;
     let slot = 1; while (L.members.some(x => x.slot === slot)) slot++;
     const counts = TEAMS.map(tm => L.members.filter(x => x.team === tm).length);
@@ -248,6 +248,7 @@ export function beginLobbyMatch() {
     const cfg = { noGrap: !!L.settings.noGrap && !raceMode, noWalls: !!L.settings.noWalls && !raceMode, chaos: !!L.settings.chaos && !raceMode, instantBlow: !!L.settings.instantBlow && !raceMode, players: L.members.map(x => ({ slot: x.slot, name: x.name, team: x.team, bot: x.bot || null, char: raceChar || x.char || 'luminent' })), teams: L.settings.teams, startDamage: L.settings.mode === 'sudden' ? 200 : Math.min(249, +L.settings.startDamage || 0), stocks: L.settings.mode === 'sudden' ? 1 : (+L.settings.stocks || 3), mode: raceMode ? 'race' : L.settings.mode === 'koth' ? 'koth' : L.settings.mode === 'timer' ? 'timer' : L.settings.mode === 'sudden' ? 'sudden' : 'stock', timeLimit: +L.settings.timeLimit || 5, map: resolveMap(L.settings.map), hazards: raceMode || !!L.settings.hazards, race: raceMode, items: cleanItems(L.settings.items) };
     S.online = 'host'; S.opponentName = null; Online.cfg = cfg;
     { const others = L.members.filter(x => x.slot !== 0 && !x.bot && x.rt > 0); Online.oppRating = others.length ? Math.round(others.reduce((a, x) => a + x.rt, 0) / others.length) : 0; }
+    if (!L.members.some(x => x.slot !== 0 && !x.bot)) { Online.rankedQ = false; Online.oppRating = 0; }      // only bots to play against: not a rated match
     NETHOOK.send = (snap) => Online.t && Online.t.send({ t: 'snap', s: snap });
     Online.t.send({ t: 'start', cfg, rts: L.members.filter(x => !x.bot).map(x => ({ slot: x.slot, rt: x.rt || 0 })) });
     startMatchSequence('lobby', { ...cfg, mySlot: 0 });

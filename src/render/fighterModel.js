@@ -681,6 +681,20 @@ export class FighterModel {
             return p;
         }
 
+        // ---- up-rush: a backflip through the curved leap, then a dropkick straight down with the hands up
+        if (f.rushK === 3 || f.rushK === 4) {
+            if (this._rk !== f.rushK) { this._rk = f.rushK; this._rkT = 0; } this._rkT += dt;
+            if (f.rushK === 3) {
+                const u = clamp01(this._rkT / 0.5), tuck = Math.sin(Math.min(1, u * 1.15) * Math.PI);
+                p.spin = -360 * smooth(u); p.dy = -5 * tuck; p.aura = 0.4 * (1 - u);
+                p.rK = 60 + 55 * tuck; p.lK = 60 + 55 * tuck; p.rHx = 30 + 60 * tuck; p.lHx = 30 + 60 * tuck; p.rSx = 70 + 40 * tuck; p.lSx = 70 + 40 * tuck; p.rE = 60 + 60 * tuck; p.lE = 60 + 60 * tuck;
+            } else {
+                const k = smooth(clamp01(this._rkT / 0.12));
+                p.pitch = -62 * k; p.rSx = lerp(110, 172, k); p.lSx = lerp(110, 168, k); p.rSz = 14; p.lSz = 18; p.rE = 6; p.lE = 10;          // arms straight up, body slanted, feet leading
+                p.rHx = lerp(30, 78, k); p.rK = lerp(60, 4, k); p.lHx = lerp(30, 24, k); p.lK = lerp(60, 70, k); p.headX = -6; p.aura = 0.5;
+            }
+            return p;
+        } else this._rk = 0;
         // ---- grapple: reaching for the ball (head leans toward it), then hanging from the rope by one hand with the head toward the centre of the circle
         const gq0 = gpOf(f), gpB = gq0 ? gq0.b : (f._gpHold > 0 && f._gpNear ? f._gpNear : null);
         if (gpB && !f.grounded) {
