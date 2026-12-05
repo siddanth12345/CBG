@@ -2752,6 +2752,7 @@ class Fighter {
         for (; moved < tp; moved += 20) {
             const nx = this.x + dx * 20, ny = this.y + dy * 20;
             if (!S.race && (nx > lim || nx < lim0 || ny < 0)) break;
+            if (!S.race && nx > STAGE.x - 20 && nx < STAGE.x + STAGE.width + 20 && ny + this.height / 2 > STAGE.y + 6 && ny - this.height / 2 < STAGE.y + STAGE.height) break;      // never teleport into the stage body
             if (dy > 0) { const tops = [{ x: STAGE.x, y: STAGE.y, w: STAGE.width }, ...(STAGE.platforms || [])]; if (tops.some(o => nx > o.x - 10 && nx < o.x + o.w + 10 && this.y + this.height / 2 <= o.y + 2 && ny + this.height / 2 > o.y)) break; }
             this.x = nx; this.y = ny;
         }
@@ -5066,7 +5067,7 @@ function updateDrops() {
 /** Ember's twin fire pillars: a direct hit deals damage and sets you on fire; standing in the flames only burns */
 /** Volt's lightning trail: whoever touches it is stunned 0.7 s and has inverted controls for 2 s after */
 /** count a Volt stun on this foe; true when it is the 3rd within 10 s (that one must be a knockback, and the count starts over) */
-const DMG_MULT = { terra: 0.85, bulwark: 0.95, umbra: 1.1, ember: 1.08, zephyr: 1.1, volt: 1.12, tide: 1.1 };      // outgoing damage tuning per character
+const DMG_MULT = { terra: 1.05, bulwark: 1.1, umbra: 1.0, ember: 1.3, zephyr: 1.0, volt: 1.05, tide: 1.3, luminent: 0.95 };      // outgoing damage tuning per character (checked with a bot tournament)
 function zapGate(f) {
     f.zapN++; f.zapT = 600;
     if (f.zapN >= 3) { f.zapN = 0; f.zapT = 0; return true; }
@@ -6475,15 +6476,19 @@ function raceMove(f, q) {
     if ((longRun || gapJump) && Math.random() < (gapJump ? 0.5 : 0.03 + 0.05 * q) && f.executeGrabDash(f.x + 400, f.y)) { f._rushWant = 'SIDE_RIGHT'; f._mvCd = Math.round(150 - 80 * q); }
 }
 function botMove(f, foe, q) {
+    if (typeof window !== "undefined" && window.__noMove) return;
     if (S.race) { raceMove(f, q); return; }
     if (!foe || foe.out || f.out || f.stocks <= 0 || f.hitstun > 0) return;
     if (f._mvCd > 0) f._mvCd--;
     const ex = foe.x - f.x, ey = foe.y - f.y, ed = Math.hypot(ex, ey), sgn = ex < 0 ? -1 : 1;
     if (f.isGrabDashing && !f.suplexPending && f._gd && !f._rush) {                       // mid-dash: melee = the rush (teleport + burst); the direction was decided when the dash started
-        const w = f._rushWant;
+        let w = f._rushWant;
+        const onStageX = f.x > STAGE.x + 70 && f.x < STAGE.x + STAGE.width - 70 && f.y < STAGE.y, edge = (ex < 0 ? f.x - 650 : f.x + 650);
+        if (w === 'UP' && !onStageX) w = null;                                       // never an up-slam over the void
+        if (!w && !onStageX && (f.y > STAGE.y + 30 || edge < STAGE.x - 120 || edge > STAGE.x + STAGE.width + 120)) return;      // and no sideways burst off the edge
         if (w ? Math.random() < 0.35 + 0.5 * q : (ed > 90 && ed < 950 && Math.random() < 0.3 + 0.55 * q)) {
             let dir = w;
-            if (!dir) dir = ey < -170 && Math.abs(ex) < 260 && q >= 0.55 && Math.random() < 0.5 ? 'UP' : ey > 150 && Math.abs(ex) < 180 ? 'DOWN' : (ex < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT');
+            if (!dir) dir = onStageX && ey < -170 && Math.abs(ex) < 260 && q >= 0.55 && Math.random() < 0.5 ? 'UP' : onStageX && ey > 150 && Math.abs(ex) < 180 ? 'DOWN' : (ex < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT');
             f._rushWant = null; f._mvCd = Math.max(f._mvCd || 0, Math.round(50 - 38 * q));
             f.attack(dir); return;
         }
@@ -6495,7 +6500,7 @@ function botMove(f, foe, q) {
     const dashReady = !f._dashUsed && f.canGrab, cd = Math.round(64 - 56 * q);
     const go = (tx, ty, want) => { if (f.executeGrabDash(tx, ty)) { f._rushWant = want || null; f._mvCd = cd; return true; } return false; };
     // 1) recovery: a side rush back toward the stage (works even from a no-dash air grab)
-    if (offStage && q >= 0.35 && f.y < STAGE.y + 140 && Math.abs(f.x - home) > STAGE.width / 2 - 20 && Math.random() < 0.05 + 0.15 * q) { const d = f.x < home ? 'SIDE_RIGHT' : 'SIDE_LEFT'; if (go(f.x + (f.x < home ? 300 : -300), f.y, d)) return; }
+    if (offStage && q >= 0.35 && f.y < STAGE.y - 20 && Math.abs(f.x - home) > STAGE.width / 2 - 20 && Math.random() < 0.05 + 0.15 * q) { const d = f.x < home ? 'SIDE_RIGHT' : 'SIDE_LEFT'; if (go(f.x + (f.x < home ? 300 : -300), f.y, d)) return; }
     if (offStage) return;
     // 2) dodge: the dash is invincible; slip away from a swing that is about to land, then rush off
     if (foe.attackTimer > 0 && ed < 230 && q >= 0.5 && Math.random() < 0.08 + 0.3 * q) { const away = -sgn; if (go(f.x + away * 400, f.y - 40, away < 0 ? 'SIDE_LEFT' : 'SIDE_RIGHT')) return; }
