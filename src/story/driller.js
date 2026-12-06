@@ -13,13 +13,13 @@ export function drillerSVG(accent = DRILLER_ACCENT, team = '#ef4444') {
         <path d="M48 40 Q48 24 68 24 Q96 24 98 48 Q100 64 90 72 L66 74 Q50 70 48 56 Z" fill="#d6a77a"/>
         <ellipse cx="72" cy="62" rx="9" ry="4.5" fill="#3a2a20" opacity=".55"/>
         <path d="M78 42 L98 40" stroke="#2a1d14" stroke-width="4" stroke-linecap="round"/>
-        <path d="M46 50 L98 46" stroke="#1f1410" stroke-width="3" stroke-linecap="round"/><rect x="78" y="41" width="20" height="16" rx="5" fill="#dc2626" stroke="#1f1410" stroke-width="2.5"/><path d="M82 45 L88 44" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+        <path d="M46 50 L98 46" stroke="#1f1410" stroke-width="3" stroke-linecap="round"/><rect x="78" y="41" width="20" height="16" rx="5" fill="#f97316" stroke="#1f1410" stroke-width="2.5"/><path d="M82 45 L88 44" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
         <path d="M70 66 Q80 70 90 65" stroke="#7c2d12" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-        <path d="M42 46 Q38 14 56 12 L60 0 L70 10 L80 -2 L86 12 L98 4 L98 20 L108 18 L100 34 Q106 44 100 50 L96 42 Q72 30 48 48 Z" fill="#2563eb"/><path d="M54 16 Q72 8 92 16" stroke="#93c5fd" stroke-width="2.5" fill="none" opacity=".7"/>
-        <rect x="98" y="102" width="26" height="26" rx="4" fill="#b45309"/>
-        <circle cx="111" cy="104" r="12" fill="#92400e"/><circle cx="111" cy="104" r="12" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
-        <path d="M99 100 L111 58 L123 100 Z" fill="#fbbf24"/>
-        <path d="M102 92 L120 86 M104 81 L118 76 M107 71 L115 68" stroke="#92400e" stroke-width="3" stroke-linecap="round"/>
+        <path d="M45 54 Q38 32 48 22 L38 10 L58 14 L58 -2 L72 12 L84 0 L88 16 L104 8 L98 28 Q106 38 100 46 Q86 33 70 37 Q54 41 45 54 Z" fill="#2563eb"/><path d="M52 24 Q70 14 92 22" stroke="#93c5fd" stroke-width="2.5" fill="none" opacity=".7" stroke-linecap="round"/><path d="M60 8 L64 22 M80 8 L78 22" stroke="#1d4ed8" stroke-width="2.5" stroke-linecap="round"/>
+        <rect x="98" y="102" width="26" height="26" rx="4" fill="#94a3b8"/>
+        <circle cx="111" cy="104" r="12" fill="#64748b"/><circle cx="111" cy="104" r="12" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
+        <path d="M96 100 L111 50 L126 100 Z" fill="#fbbf24" opacity=".25"/><path d="M99 100 L111 58 L123 100 Z" fill="#cbd5e1"/>
+        <path d="M102 92 L120 86 M104 81 L118 76 M107 71 L115 68" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
         <path d="M111 58 L111 98" stroke="#fff" stroke-width="2" opacity=".5"/>
     </svg>`;
 }
