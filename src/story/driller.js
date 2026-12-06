@@ -15,10 +15,7 @@ export function drillerSVG(accent = DRILLER_ACCENT, team = '#ef4444') {
         <path d="M78 42 L98 40" stroke="#2a1d14" stroke-width="4" stroke-linecap="round"/>
         <path d="M46 50 L98 46" stroke="#1f1410" stroke-width="3" stroke-linecap="round"/><rect x="78" y="41" width="20" height="16" rx="5" fill="#dc2626" stroke="#1f1410" stroke-width="2.5"/><path d="M82 45 L88 44" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
         <path d="M70 66 Q80 70 90 65" stroke="#7c2d12" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-        <path d="M43 40 Q44 8 72 8 Q102 8 104 40 L100 44 Q74 32 46 46 Z" fill="${accent}"/>
-        <path d="M54 14 Q74 4 98 18" stroke="#fff" stroke-width="2" fill="none" opacity=".55"/>
-        <path d="M71 8 L71 30" stroke="#b45309" stroke-width="3"/>
-        <circle cx="92" cy="24" r="14" fill="url(#lampdriller)"/><circle cx="92" cy="24" r="6.5" fill="#fff"/><circle cx="92" cy="24" r="6.5" fill="none" stroke="#92400e" stroke-width="2"/>
+        <path d="M42 46 Q38 14 56 12 L60 0 L70 10 L80 -2 L86 12 L98 4 L98 20 L108 18 L100 34 Q106 44 100 50 L96 42 Q72 30 48 48 Z" fill="#2563eb"/><path d="M54 16 Q72 8 92 16" stroke="#93c5fd" stroke-width="2.5" fill="none" opacity=".7"/>
         <rect x="98" y="102" width="26" height="26" rx="4" fill="#b45309"/>
         <circle cx="111" cy="104" r="12" fill="#92400e"/><circle cx="111" cy="104" r="12" fill="none" stroke="#fbbf24" stroke-width="2.5"/>
         <path d="M99 100 L111 58 L123 100 Z" fill="#fbbf24"/>
