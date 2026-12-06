@@ -3,7 +3,7 @@
 import { SCENES, preload, chooseLayout, ORDER, img } from './scenes.js';
 import { ACCENT, WHO_NAME, CHOSEN } from './lore.js';
 import { CHARS, getMyChar, setMyChar, portraitSVG } from '../characters.js';
-import { augerSVG } from './auger.js';
+import { drillerSVG } from './driller.js';
 
 const SPEED = 34;                                   // ms per letter
 const keyOf = (b) => b.sc + (b.sc === 'bearer' ? ':' + (b.ch || '') : '');
@@ -94,7 +94,7 @@ export class StoryPlayer {
         this.box.classList.remove('cs-off'); this.nameEl.classList.toggle('cs-off', !who);
         this.box.style.setProperty('--ac', who ? ACCENT[who] || '#fff' : '#fff');
         this.nameEl.textContent = who ? WHO_NAME[who] || '' : ''; this.nameEl.style.color = who ? ACCENT[who] : '#fff';
-        this.face.innerHTML = !who ? '' : who === 'voice' ? '<div class="cs-eye"><i></i></div>' : who === 'auger' ? augerSVG() : portraitSVG(who, ACCENT[who]);
+        this.face.innerHTML = !who ? '' : who === 'voice' ? '<div class="cs-eye"><i></i></div>' : who === 'driller' ? drillerSVG() : portraitSVG(who, ACCENT[who]);
         this.box.classList.toggle('cs-hasface', !!who); this.shown = -1; this.more.style.opacity = 0; this.renderText();
     }
     renderText() { if (this.shown === this.idx) return; this.shown = this.idx; this.txt.innerHTML = html(this.tokens, this.idx); }

@@ -2,7 +2,7 @@
 // win-screen lines and the rotating lore lines on the menu. Text only: nothing here plays audio.
 import { StoryPlayer } from './engine.js';
 import { CHAPTERS, PROLOGUE, TIPS, STAGE_LORE, TRACK_LORE, ACCENT, WHO_NAME, startLines, winLines, bondOf, circleBeats } from './lore.js';
-import { augerSVG } from './auger.js';
+import { drillerSVG } from './driller.js';
 import { portraitSVG } from '../characters.js';
 import { S, fighters } from '../gameCore.js';
 
@@ -41,7 +41,7 @@ function banter(lines, delay = 0) {
     const next = () => {
         if (!alive()) return hide(); if (i >= lines.length) return setTimeout(hide, 600);
         const L = lines[i++], who = L.who, col = ACCENT[who] || '#7dd3fc', text = plainText(L.t);
-        face.innerHTML = who === 'auger' ? augerSVG() : portraitSVG(who, col); face.style.borderColor = col; nm.textContent = (WHO_NAME[who] || who).toUpperCase(); nm.style.color = col; tx.textContent = ''; bn.classList.add('on');
+        face.innerHTML = who === 'driller' ? drillerSVG() : portraitSVG(who, col); face.style.borderColor = col; nm.textContent = (WHO_NAME[who] || who).toUpperCase(); nm.style.color = col; tx.textContent = ''; bn.classList.add('on');
         let n = 0; const tick = () => { if (!alive()) return hide(); n++; tx.textContent = text.slice(0, n); if (n < text.length) setTimeout(tick, 32); else setTimeout(next, 1250); }; tick();
     };
     setTimeout(() => { if (run === bnRun) next(); }, delay);

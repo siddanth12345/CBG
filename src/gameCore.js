@@ -1728,10 +1728,18 @@ class Fighter {
                     const top = STAGE.y, bot = STAGE.y + STAGE.height;
                     const L = STAGE.x + 12, R = STAGE.x + STAGE.width - 12;
                     let pastSide = false;
-                    if (this.x < L) { this.x = L; pastSide = true; }
-                    else if (this.x > R) { this.x = R; pastSide = true; }
+                    const feetY = this.y + this.height / 2;
+                    // on a platform: the roll is bound by THAT platform's edges (it stops at the edge, never snaps to the main stage)
+                    const pf = (STAGE.platforms || []).find(q => this.x >= q.x - 14 && this.x <= q.x + q.w + 14 && feetY <= q.y + 6 && q.y - feetY < 90 && this.y < top);
+                    if (pf) {
+                        if (this.grounded || x.onPf) x.onPf = pf;
+                        if (this.grounded && (this.x < pf.x + 6 || this.x > pf.x + pf.w - 6)) { this.x = Math.max(pf.x + 6, Math.min(pf.x + pf.w - 6, this.x)); this.endRoll(); this.vx = 0; this.haltT = 0; return; }
+                    } else {
+                        if (this.x < L) { this.x = L; pastSide = true; }
+                        else if (this.x > R) { this.x = R; pastSide = true; }
+                    }
                     const under = this.y > bot + 4
-                        || (this.y > top + 8 && (this.x <= L || this.x >= R));
+                        || (!pf && this.y > top + 8 && (this.x <= L || this.x >= R));
                     if (pastSide || under) { this.endRoll(); return; }
                 }
                 // tick cadence: red every 6, white every 5, blue every 2 → 1 dmg

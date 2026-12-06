@@ -4,8 +4,8 @@
 // A "beat" = one text box on screen:  { sc: scene, cue: animation cue, who: speaker id, say: 'text', ch: character id }
 // speakers: null = narrator, 'voice' = the arena's announcer (text only, never audio), or a character id.
 
-export const ACCENT = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e', voice: '#f472b6', auger: '#f59e0b' };
-export const WHO_NAME = { voice: 'THE VOICE', luminent: 'Luminent', bulwark: 'Bulwark', zephyr: 'Zephyr', ember: 'Ember', tide: 'Tide', volt: 'Volt', umbra: 'Umbra', terra: 'Terra', auger: 'Auger' };
+export const ACCENT = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e', voice: '#f472b6', driller: '#f59e0b' };
+export const WHO_NAME = { voice: 'THE VOICE', luminent: 'Luminent', bulwark: 'Bulwark', zephyr: 'Zephyr', ember: 'Ember', tide: 'Tide', volt: 'Volt', umbra: 'Umbra', terra: 'Terra', driller: 'The Driller' };
 
 // ---------------------------------------------------------------- the Bearers
 // element: what their shard is made of.  line: what they say when we meet them.  story: the long version (Story menu, character info).
@@ -296,17 +296,17 @@ CHAPTERS.splice(9, 0, { id: 'circle', title: 'The Circle', sub: 'Who is tied to 
 export const circleBeats = circleChapter;
 
 // ---------------------------------------------------------------- coming soon: the driller (an original character)
-export const AUGER = {
+export const DRILLER = {
     title: 'The Driller', shard: 'NONE: HE DUG',
     intro: 'The eighth shard had a pair of hands waiting. The ninth never fell. *Somebody went down to get it.*',
     line: 'Everybody else got handed a piece.{p}\nI went and *dug*.',
-    story: 'Auger was a miner who was underground when the sky cracked. Every other bearer was chosen by a falling shard; Auger is the only person who took the Luminary\'s power instead of being given it. He followed the crack down to its root, past rock and root and old stars, and drilled the light straight out of the ground. His right arm has been a brass drill ever since. It is warm. It hums. It does not stop when asked politely.',
+    story: 'The Driller was a miner who was underground when the sky cracked. Every other bearer was chosen by a falling shard; The Driller is the only person who took the Luminary\'s power instead of being given it. He followed the crack down to its root, past rock and root and old stars, and drilled the light straight out of the ground. His right arm has been a brass drill ever since. It is warm. It hums. It does not stop when asked politely.',
     bond: 'He is the only human here who was *not* chosen. The eight do not know whether to envy him or worry about him. He has not decided either.',
     quirk: 'Digs a hole under every stage before the match, in case it is needed. It never is. He does it anyway.'
 };
-CHAPTERS.push({ id: 'auger', title: 'Auger (upcoming)', sub: 'The driller', beats: () => [
-    B('bearer', 'in', null, AUGER.intro, { ch: 'auger' }), B('bearer', 'talk', 'auger', AUGER.line, { ch: 'auger' }),
-    B('bearer', 'story', null, AUGER.story, { ch: 'auger' }), B('bearer', 'story', null, AUGER.bond, { ch: 'auger' }),
-    B('bearer', 'story', null, 'Habit: ' + AUGER.quirk, { ch: 'auger' }),
-    B('bearer', 'talk', 'voice', 'AUGER IS NOT READY YET.{p} THE VOICE WOULD LIKE TO REMIND HIM THAT HE IS NOT LATE.{p}\nTHE DRILL DOES NOT KNOW WHAT LATE MEANS.', { ch: 'auger' }),
+CHAPTERS.push({ id: 'driller', title: 'The Driller (upcoming)', sub: 'The driller', beats: () => [
+    B('bearer', 'in', null, DRILLER.intro, { ch: 'driller' }), B('bearer', 'talk', 'driller', DRILLER.line, { ch: 'driller' }),
+    B('bearer', 'story', null, DRILLER.story, { ch: 'driller' }), B('bearer', 'story', null, DRILLER.bond, { ch: 'driller' }),
+    B('bearer', 'story', null, 'Habit: ' + DRILLER.quirk, { ch: 'driller' }),
+    B('bearer', 'talk', 'voice', 'DRILLER IS NOT READY YET.{p} THE VOICE WOULD LIKE TO REMIND HIM THAT HE IS NOT LATE.{p}\nTHE DRILL DOES NOT KNOW WHAT LATE MEANS.', { ch: 'driller' }),
 ] });

@@ -2,7 +2,7 @@
 // Each scene is { init(m), draw(ctx, w, h, st, m) }: st = { t scene time, ct cue time, cue, ch, chT, typing, sel, picked }, m = per-scene memory.
 import { portraitSVG } from '../characters.js';
 import { ACCENT, BONDS } from './lore.js';
-import { augerSVG } from './auger.js';
+import { drillerSVG } from './driller.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -41,7 +41,7 @@ function mountains(ctx, w, h, mt, baseY, color, shift = 0) {
 const IMG = {};
 export function img(id) {
     if (IMG[id]) return IMG[id];
-    const svg = (id === 'auger' ? augerSVG(ACCENT.auger) : portraitSVG(id, ACCENT[id] || '#22d3ee')).replace('<svg viewBox', '<svg width="256" height="256" viewBox');
+    const svg = (id === 'driller' ? drillerSVG(ACCENT.driller) : portraitSVG(id, ACCENT[id] || '#22d3ee')).replace('<svg viewBox', '<svg width="256" height="256" viewBox');
     const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     return (IMG[id] = im);
 }
@@ -138,7 +138,7 @@ SC.fall = {
 };
 
 // ---- the eight bearers: backdrop, portrait, and element particles
-const KIND = { auger: 'spark', luminent: 'mote', bulwark: 'hex', zephyr: 'streak', ember: 'ember', tide: 'bubble', volt: 'bolt', umbra: 'card', terra: 'rock' };
+const KIND = { driller: 'spark', luminent: 'mote', bulwark: 'hex', zephyr: 'streak', ember: 'ember', tide: 'bubble', volt: 'bolt', umbra: 'card', terra: 'rock' };
 function spawn(kind, w, h, m, burst) {
     const r = Math.random, P = { k: kind, x: r() * w, y: r() * h, l: 1, a: r() * TAU };
     switch (kind) {
@@ -156,7 +156,7 @@ function spawn(kind, w, h, m, burst) {
 }
 const RATE = { spark: 26, mote: 9, hex: 3, streak: 14, ember: 22, bubble: 8, bolt: 1.6, card: 3.5, rock: 3 };
 function bearerBack(ctx, w, h, id, col, t) {
-    const dark = { luminent: ['#031a24', '#06121c'], bulwark: ['#0a1530', '#070c1a'], zephyr: ['#04201a', '#06120f'], ember: ['#2a0e04', '#12060a'], tide: ['#04202e', '#050f1a'], volt: ['#221d02', '#0c0a05'], umbra: ['#150b2b', '#07040f'], terra: ['#1c1814', '#0b0907'], auger: ['#2a1805', '#110a04'] }[id];
+    const dark = { luminent: ['#031a24', '#06121c'], bulwark: ['#0a1530', '#070c1a'], zephyr: ['#04201a', '#06120f'], ember: ['#2a0e04', '#12060a'], tide: ['#04202e', '#050f1a'], volt: ['#221d02', '#0c0a05'], umbra: ['#150b2b', '#07040f'], terra: ['#1c1814', '#0b0907'], driller: ['#2a1805', '#110a04'] }[id];
     sky(ctx, w, h, dark[0], dark[1]); glow(ctx, w * 0.4, h * 0.42, Math.max(w, h) * 0.55, col, 0.14 + 0.03 * Math.sin(t * 1.3));
 }
 function drawParticle(ctx, p, col) {
@@ -181,7 +181,7 @@ SC.bearer = {
         const t = st.t, e = easeOut(st.chT / 0.9), wide = w > h * 1.05;
         bearerBack(ctx, w, h, id, col, t);
         // the shard's word, huge and faint
-        const word = { luminent: 'LIGHT', bulwark: 'GUARD', zephyr: 'WIND', ember: 'FIRE', tide: 'WATER', volt: 'LIGHTNING', umbra: 'SHADOW', terra: 'STONE', auger: 'DRILL' }[id];
+        const word = { luminent: 'LIGHT', bulwark: 'GUARD', zephyr: 'WIND', ember: 'FIRE', tide: 'WATER', volt: 'LIGHTNING', umbra: 'SHADOW', terra: 'STONE', driller: 'DRILL' }[id];
         ctx.save(); ctx.translate(w * 0.5, h * 0.4); ctx.rotate(-0.12); ctx.font = FONT(Math.min(w * 0.3, h * 0.5)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(col, 0.06 + (st.cue === 'story' ? 0.03 : 0)); ctx.fillText(word, 0, 0); ctx.restore();
         if (id === 'terra') { ctx.save(); ctx.translate(Math.sin(t * 40) * (st.chT < 0.8 ? 3 : 0), 0); ctx.restore(); }
         // particles
@@ -205,11 +205,11 @@ SC.bearer = {
         ctx.font = FONT(nz); ctx.fillStyle = '#fff'; ctx.shadowColor = col; ctx.shadowBlur = 24; ctx.fillText(id.toUpperCase(), tx, ty); ctx.shadowBlur = 0;
         let sz = Math.min(w * (wide ? 0.026 : 0.055), 30); ctx.font = FONT(sz, 700); ctx.letterSpacing = '5px'; const tw = ctx.measureText(titleOf(id)).width + titleOf(id).length * 5; if (tw > maxW) { sz *= maxW / tw; ctx.font = FONT(sz, 700); }
         ctx.fillStyle = col; ctx.fillText(titleOf(id), tx + 3, ty + Math.min(w * 0.04, 34));
-        if (id === 'auger') { const py = ty + Math.min(w * 0.04, 34) + 14, label = 'COMING SOON'; ctx.font = FONT(Math.max(13, sz * 0.8), 800); ctx.letterSpacing = '4px'; const bw = ctx.measureText(label).width + 28; ctx.fillStyle = col; ctx.fillRect(tx + 3, py, bw, sz * 1.15); ctx.fillStyle = '#1c1204'; ctx.fillText(label, tx + 17, py + sz * 0.88); }
+        if (id === 'driller') { const py = ty + Math.min(w * 0.04, 34) + 14, label = 'COMING SOON'; ctx.font = FONT(Math.max(13, sz * 0.8), 800); ctx.letterSpacing = '4px'; const bw = ctx.measureText(label).width + 28; ctx.fillStyle = col; ctx.fillRect(tx + 3, py, bw, sz * 1.15); ctx.fillStyle = '#1c1204'; ctx.fillText(label, tx + 17, py + sz * 0.88); }
         ctx.restore();
     }
 };
-const TITLES = { luminent: 'BEARER OF LIGHT', bulwark: 'BEARER OF THE WARD', zephyr: 'BEARER OF THE GALE', ember: 'BEARER OF THE FLAME', tide: 'BEARER OF THE DEEP', volt: 'BEARER OF THE STORM', umbra: 'BEARER OF THE DUSK', terra: 'BEARER OF THE STONE', auger: 'THE DRILLER' };
+const TITLES = { luminent: 'BEARER OF LIGHT', bulwark: 'BEARER OF THE WARD', zephyr: 'BEARER OF THE GALE', ember: 'BEARER OF THE FLAME', tide: 'BEARER OF THE DEEP', volt: 'BEARER OF THE STORM', umbra: 'BEARER OF THE DUSK', terra: 'BEARER OF THE STONE', driller: 'THE DRILLER' };
 const titleOf = (id) => TITLES[id] || '';
 
 SC.pull = {

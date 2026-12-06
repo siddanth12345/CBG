@@ -2,8 +2,8 @@
 // the Info button on it shows what the character does.
 import { CHAR_IDS, CHARS, getMyChar, setMyChar, portraitSVG } from './characters.js';
 import { perksFor } from './meta.js';
-import { BEARER, bondsOf, WHO_NAME, AUGER } from './story/lore.js';
-import { augerSVG } from './story/auger.js';
+import { BEARER, bondsOf, WHO_NAME, DRILLER } from './story/lore.js';
+import { drillerSVG } from './story/driller.js';
 import { playChapter } from './story/ui.js';
 
 const ACCENTS = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e' };
@@ -63,17 +63,17 @@ export class CharUI {
         }).join('') + `<div class="ch-sec">Coming soon</div>` + this.soonCard();
     }
     soonCard() {
-        const on = this.open_.has('auger');
+        const on = this.open_.has('driller');
         return `<div class="ch-card ch-soon" style="--ac:#f59e0b">
-            <div class="ch-pick" aria-label="Auger, coming soon">
-                <div class="ch-art">${augerSVG('#f59e0b')}</div>
-                <div class="ch-meta"><b>Auger</b><span>Driller · human</span><div class="ch-bar"><i style="width:34%"></i></div></div>
+            <div class="ch-pick" aria-label="The Driller, coming soon">
+                <div class="ch-art">${drillerSVG('#f59e0b')}</div>
+                <div class="ch-meta"><b>The Driller</b><span>Driller · human</span><div class="ch-bar"><i style="width:34%"></i></div></div>
                 <em class="ch-tag">Upcoming</em>
-                <button class="lm-btn lm-btn-ghost lm-mini ch-info" data-info="auger">${on ? 'Hide' : 'Info'}</button>
+                <button class="lm-btn lm-btn-ghost lm-mini ch-info" data-info="driller">${on ? 'Hide' : 'Info'}</button>
             </div>
-            ${on ? `<div class="ch-desc"><div class="ch-intro"><p>${AUGER.story}</p></div>
+            ${on ? `<div class="ch-desc"><div class="ch-intro"><p>${DRILLER.story}</p></div>
                 <span class="ch-sp"><b>Planned kit</b> — his right arm is a brass drill. Slow to start, impossible to stop: long, committed drill moves that bore through shields, dig under the stage to pop up elsewhere, and charge up the longer he spins. Not playable yet.</span>
-                <div class="ch-story" style="--ac:#f59e0b"><button type="button" class="lm-btn lm-mini lm-btn-ghost" data-story="auger">Read his story</button></div></div>` : ''}
+                <div class="ch-story" style="--ac:#f59e0b"><button type="button" class="lm-btn lm-mini lm-btn-ghost" data-story="driller">Read his story</button></div></div>` : ''}
         </div>`;
     }
 }
