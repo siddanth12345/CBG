@@ -2,6 +2,8 @@
 // the Info button on it shows what the character does.
 import { CHAR_IDS, CHARS, getMyChar, setMyChar, portraitSVG } from './characters.js';
 import { perksFor } from './meta.js';
+import { BEARER } from './story/lore.js';
+import { playChapter } from './story/ui.js';
 
 const ACCENTS = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e' };
 
@@ -23,6 +25,8 @@ export class CharUI {
             if (info) { e.stopPropagation(); const id = info.dataset.info; if (this.open_.has(id)) this.open_.delete(id); else this.open_.add(id); this.render(); return; }
             const sortBtn = e.target.closest('[data-sort]');
             if (sortBtn) { e.stopPropagation(); if (this.onSort) this.onSort(sortBtn.dataset.sort); return; }
+            const storyBtn = e.target.closest('[data-story]');
+            if (storyBtn) { e.stopPropagation(); const id = storyBtn.dataset.story; this.hide(); playChapter(id, () => this.open()); return; }
             const tryBtn = e.target.closest('[data-try]');
             if (tryBtn) { e.stopPropagation(); setMyChar(tryBtn.dataset.try); this.hide(); if (this.onTry) this.onTry(tryBtn.dataset.try); return; }
             const card = e.target.closest('[data-pick]');
@@ -49,6 +53,7 @@ export class CharUI {
                 </div>
                 ${this.open_.has(id) ? `<div class="ch-desc">
                     <div class="ch-intro"><p>${c.desc}</p><button type="button" class="lm-btn lm-mini ch-try" data-try="${id}">Try in tutorial</button></div>
+                    ${BEARER[id] ? `<div class="ch-story"><em>${BEARER[id].title}</em><p>${BEARER[id].story}</p><button type="button" class="lm-btn lm-mini lm-btn-ghost" data-story="${id}">Watch their story</button></div>` : ''}
                     <small>Walk ${spd}% · ${c.jumps} air jumps · takes ${Math.round(c.kb * 100)}% knockback</small>
                     <span class="ch-sp">${c.specials.map(s => `<b>${s.key}: ${s.name}</b> — ${s.desc}`).join('<br>')}</span>
                 </div>` : ''}

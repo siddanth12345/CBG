@@ -37,6 +37,7 @@ import { BorgsUI } from './borgsUI.js';
 import { Inbox, startInbox, announceSplinter, acceptInvite, acceptRequest, declineRequest, sendBorgRequest } from './net/inbox.js';
 import { isBorg, isSelf, getRequests, onBorgs } from './friends.js';
 import { touchMode } from './layout.js';
+import { initStory } from './story/ui.js';
 
 const $ = (id) => document.getElementById(id);
 const view = new View($('gameCanvas')); window.__cbgView = view;
@@ -343,6 +344,7 @@ function onlineGameOver() {
 $('requeueBtn').addEventListener('click', () => { $('gameOverModal').classList.add('hidden'); leaveRoom(); backToMenu(); lobby.open(); joinQueue(true, Online.queueKind || '1v1'); });
 
 function frame(now) {
+    if (window.__storyOn) { last = now; requestAnimationFrame(frame); return; }         // the story overlay is up: the arena behind it sleeps
     const T0 = performance.now(); tickKills();
     S.rankedQ = !!(Online.viaQueue && Online.rankedQ && S.online); S.viaQueue = !!(Online.viaQueue && S.online); S.oppRating = S.online ? Online.oppRating : 0;
     const dt = Math.min(0.1, (now - last) / 1000), rawDt = Math.min(0.5, (now - last) / 1000);
@@ -371,6 +373,7 @@ function frame(now) {
 Online.onLeft = (msg) => { backToMenu(); lobby.open(msg); };
 updateAimMatrix();
 initPerf();
+initStory();
 view.showcase.start();
 requestAnimationFrame(frame);
 

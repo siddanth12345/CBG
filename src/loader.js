@@ -9,6 +9,12 @@ if (L) {
     const poll = setInterval(() => { if (window.__luminary) { clearInterval(poll); ready(); } }, 80);
     let started = false;
 
+    const begin = () => {                                                  // first launch: the story plays first, then the title assembles
+        if (started || btn.disabled) return;
+        const st = window.__cbgStory;
+        if (st && st.shouldIntro()) { started = true; btn.style.visibility = 'hidden'; st.intro(() => { started = false; btn.style.visibility = ''; go(); }); return; }
+        go();
+    };
     const go = () => {
         if (started || btn.disabled) return;
         started = true;
@@ -91,12 +97,12 @@ if (L) {
     };
 
     real.style.visibility = 'hidden';
-    btn.addEventListener('click', go);
+    btn.addEventListener('click', begin);
     window.addEventListener('keydown', e => {
         if (!started && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
             e.stopPropagation();
-            go();
+            begin();
         }
     }, true);
 }
