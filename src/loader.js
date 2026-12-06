@@ -9,10 +9,10 @@ if (L) {
     const poll = setInterval(() => { if (window.__luminary) { clearInterval(poll); ready(); } }, 80);
     let started = false;
 
-    const begin = () => {                                                  // first launch: the story plays first, then the title assembles
+    const begin = () => {                                                  // the story always plays first (Skip is top right), then the title assembles
         if (started || btn.disabled) return;
         const st = window.__cbgStory;
-        if (st && st.shouldIntro()) { started = true; btn.style.visibility = 'hidden'; st.intro(() => { started = false; btn.style.visibility = ''; go(); }); return; }
+        if (st) { started = true; btn.style.visibility = 'hidden'; st.intro(() => { started = false; btn.style.visibility = ''; go(); }); return; }
         go();
     };
     const go = () => {

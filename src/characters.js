@@ -26,7 +26,7 @@ export const CHARS = {
     },
     ember: {
         id: 'ember', name: 'Ember', role: 'Brawler', walk: 1.0, orb: 1.0, blink: 1.0, scale: 1.0,
-        desc: 'A fire monk with bare hands. A fiery-fist swipe, a red tornado spin kick behind him, an around-the-world fire kick, floor sparks and a small flamethrower. Everything he lands keeps burning. Normal speed.',
+        desc: 'A hot-headed brawler with bare hands. A fiery-fist swipe, a red tornado spin kick behind him, an around-the-world fire kick, floor sparks and a small flamethrower. Everything he lands keeps burning. Normal speed.',
         look: { suit: 0x3b1d0f, trim: 0xfdba74, head: 'flame', weapon: 'fist', anim: 'palm', extra: 'sash' },
         art: { skin: '#fdba74', feature: 'flame' },
     },

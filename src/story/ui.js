@@ -1,45 +1,20 @@
-// Story wiring: the first-launch intro, the Story chapter menu, stage cards at match start, and the rotating lore lines on the menu.
+// Story wiring: the intro (plays on every launch, always skippable), per-character stories, stage cards, pre-match banter,
+// win-screen lines and the rotating lore lines on the menu. Text only: nothing here plays audio.
 import { StoryPlayer } from './engine.js';
-import { CHAPTERS, PROLOGUE, TIPS, STAGE_LORE, TRACK_LORE, ACCENT } from './lore.js';
-import { S } from '../gameCore.js';
+import { CHAPTERS, PROLOGUE, TIPS, STAGE_LORE, TRACK_LORE, ACCENT, WHO_NAME, startLines, winLines, bondOf, circleBeats } from './lore.js';
+import { augerSVG } from './auger.js';
+import { portraitSVG } from '../characters.js';
+import { S, fighters } from '../gameCore.js';
 
-const KEY = 'luminary/storySeen';
 let player = null;
 const get = () => player || (player = new StoryPlayer());
-export const storySeen = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
-const mark = () => { try { localStorage.setItem(KEY, '1'); } catch (e) { /* storage blocked */ } };
 
 export function playChapter(id, back) {
-    const ch = CHAPTERS.find((c) => c.id === id); if (!ch) return;
-    get().play(ch.beats(), { label: id === 'prologue' ? 'Skip the prologue?' : 'Leave this chapter?', onDone: () => { if (id === 'prologue') mark(); if (back) back(); } });
+    let beats, label = 'Leave this chapter?';
+    if (id.startsWith('circle:')) beats = circleBeats(id.slice(7));
+    else { const ch = CHAPTERS.find((c) => c.id === id); if (!ch) return; beats = ch.beats(); if (id === 'prologue') label = 'Skip the story?'; }
+    get().play(beats, { label, onDone: () => { if (back) back(); } });
 }
-
-// ---------------------------------------------------------------- chapter menu
-let menu = null, sel = 0;
-function buildMenu() {
-    const el = document.createElement('div'); el.className = 'cs-menu cs-hidden';
-    el.innerHTML = `<div class="cs-mpanel"><h2>STORY</h2><p class="cs-msub">Eight shards. One arena. Pick a chapter.</p><div class="cs-list"></div><div class="cs-mhint">↑ ↓ choose · Enter play · Esc close</div><button class="cs-mclose" type="button">✕</button></div>`;
-    document.body.appendChild(el);
-    const list = el.querySelector('.cs-list');
-    list.innerHTML = CHAPTERS.map((c, i) => `<button type="button" class="cs-row" data-i="${i}" style="--ac:${c.color || '#f472b6'}"><i>❤</i><b>${c.title}</b><span>${c.sub}</span></button>`).join('');
-    list.addEventListener('click', (e) => { const r = e.target.closest('.cs-row'); if (r) pick(+r.dataset.i); });
-    list.addEventListener('pointerover', (e) => { const r = e.target.closest('.cs-row'); if (r) { sel = +r.dataset.i; paint(); } });
-    el.addEventListener('pointerdown', (e) => { if (e.target === el) closeMenu(); });
-    el.querySelector('.cs-mclose').addEventListener('click', closeMenu);
-    window.addEventListener('keydown', (e) => {
-        if (!menu || menu.classList.contains('cs-hidden') || window.__storyOn) return;
-        e.stopImmediatePropagation();
-        if (e.code === 'Escape') { e.preventDefault(); closeMenu(); }
-        else if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); sel = (sel + 1) % CHAPTERS.length; paint(true); }
-        else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); sel = (sel - 1 + CHAPTERS.length) % CHAPTERS.length; paint(true); }
-        else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyZ') { e.preventDefault(); if (!e.repeat) pick(sel); }
-    }, true);
-    return el;
-}
-function paint(scroll) { const rows = menu.querySelectorAll('.cs-row'); rows.forEach((r, i) => r.classList.toggle('on', i === sel)); if (scroll) rows[sel].scrollIntoView({ block: 'nearest' }); }
-export function openMenu() { if (!menu) menu = buildMenu(); menu.classList.remove('cs-hidden'); paint(true); }
-function closeMenu() { if (menu) menu.classList.add('cs-hidden'); }
-function pick(i) { closeMenu(); playChapter(CHAPTERS[i].id, openMenu); }
 
 // ---------------------------------------------------------------- stage card at match start
 let cardEl = null, cardTimer = 0, lastCard = 0;
@@ -49,26 +24,65 @@ function showCard(kicker, name, line) {
     const plain = String(line).replace(/\{p\d*\}/g, '');
     cardEl.innerHTML = `<small>${kicker}</small><b>${name}</b><p></p>`;
     const p = cardEl.querySelector('p'); let n = 0; void cardEl.offsetWidth; cardEl.classList.add('on');
-    const tick = () => { n += 2; p.textContent = plain.slice(0, n); if (n < plain.length && cardEl.classList.contains('on')) cardTimer = setTimeout(tick, 22); else cardTimer = setTimeout(() => cardEl.classList.remove('on'), 3600); };
+    const tick = () => { n += 2; p.textContent = plain.slice(0, n); if (n < plain.length && cardEl.classList.contains('on')) cardTimer = setTimeout(tick, 22); else cardTimer = setTimeout(() => cardEl.classList.remove('on'), 3400); };
     cardTimer = setTimeout(tick, 350);
+}
+
+// ---------------------------------------------------------------- banter: a small, non-blocking text box
+let bn = null, bnRun = 0;
+const plainText = (t) => String(t).replace(/\{p\d*\}/g, '').replace(/\{\/?shake\}/g, '').replace(/\*/g, '');
+function banter(lines, delay = 0) {
+    if (!lines || !lines.length) return;
+    if (!bn) { bn = document.createElement('div'); bn.id = 'banter'; bn.innerHTML = '<div class="bn-face"></div><div class="bn-body"><b></b><p></p></div>'; document.body.appendChild(bn); }
+    const run = ++bnRun, face = bn.querySelector('.bn-face'), nm = bn.querySelector('b'), tx = bn.querySelector('p');
+    let i = 0;
+    const alive = () => run === bnRun && !window.__storyOn;
+    const hide = () => { if (run === bnRun) bn.classList.remove('on'); };
+    const next = () => {
+        if (!alive()) return hide(); if (i >= lines.length) return setTimeout(hide, 600);
+        const L = lines[i++], who = L.who, col = ACCENT[who] || '#7dd3fc', text = plainText(L.t);
+        face.innerHTML = who === 'auger' ? augerSVG() : portraitSVG(who, col); face.style.borderColor = col; nm.textContent = (WHO_NAME[who] || who).toUpperCase(); nm.style.color = col; tx.textContent = ''; bn.classList.add('on');
+        let n = 0; const tick = () => { if (!alive()) return hide(); n++; tx.textContent = text.slice(0, n); if (n < text.length) setTimeout(tick, 32); else setTimeout(next, 1250); }; tick();
+    };
+    setTimeout(() => { if (run === bnRun) next(); }, delay);
+}
+const active = () => fighters.filter((f) => f && f.active && f.char);
+function startBanter() {
+    if (S.race && S.race.name) return;
+    const fs = active(); if (fs.length < 2) return;
+    const me = fs.find((f) => f.slot === (S.mySlot || 0)) || fs[0];
+    // prefer a pair that has a real bond, starting with the person playing
+    const others = fs.filter((f) => f !== me && f.char !== me.char);
+    let a = me, b = others.find((f) => bondOf(me.char, f.char)) || null;
+    if (!b) { for (const x of fs) for (const y of fs) if (!b && x !== y && x.char !== y.char && bondOf(x.char, y.char)) { a = x; b = y; } }
+    if (!b) b = others[0] || fs.find((f) => f !== me);
+    if (!b) return;
+    banter(startLines(a.char, b.char));
 }
 function onCountdown() {
     const now = performance.now(); if (now - lastCard < 2500 || window.__storyOn || S.demo) return; lastCard = now;
     if (S.race && S.race.name) showCard('RACE', S.race.name, TRACK_LORE[S.race.name] || '');
-    else { const l = STAGE_LORE[S.theme] || STAGE_LORE.frontier; showCard('STAGE', l.name, l.line); }
+    else { const l = STAGE_LORE[S.theme] || STAGE_LORE.frontier; showCard('STAGE', l.name, l.line); if (S.gameMode !== 'training') setTimeout(() => { if (S.gameState === 'playing') startBanter(); }, 4300); }
+}
+
+// the win screen: the victory pose is on screen, the winner says something and the loser answers
+let lastVic = 0;
+function watchVictory() {
+    const v = S.vic; if (!v || v.t0 === lastVic) return; lastVic = v.t0;
+    const ws = S.winnerSlots || [], win = fighters.filter((f) => f && f.active && f.char && ws.includes(f.slot)), lose = fighters.filter((f) => f && f.active && f.char && !ws.includes(f.slot));
+    if (!win.length) return;
+    const w = win.find((f) => f.slot === (S.mySlot || 0)) || win[0], l = lose.find((f) => bondOf(w.char, f.char)) || lose[0];
+    banter(l ? winLines(w.char, l.char) : [{ who: w.char, t: winLines(w.char, w.char)[0].t }], 900);
 }
 
 // ---------------------------------------------------------------- init
 export function initStory() {
-    window.__cbgStory = {
-        shouldIntro: () => !storySeen(),
-        intro: (cb) => get().play(PROLOGUE, { label: 'Skip the story?', onDone: () => { mark(); cb(); } }),
-    };
-    const btn = document.getElementById('storyBtnStart'); if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); openMenu(); });
+    window.__cbgStory = { intro: (cb) => get().play(PROLOGUE, { label: 'Skip the story?', onDone: () => cb() }) };
     const cs = document.getElementById('countdownScreen');
     if (cs) new MutationObserver(() => { if (!cs.classList.contains('hidden')) onCountdown(); }).observe(cs, { attributes: true, attributeFilter: ['class'] });
+    setInterval(watchVictory, 300);
     // rotating lore lines under the title
     const tip = document.getElementById('cbgTip'), start = document.getElementById('startScreen');
     if (tip) { let last = -1; const roll = () => { if (start && start.classList.contains('hidden')) return; let i; do { i = (Math.random() * TIPS.length) | 0; } while (i === last && TIPS.length > 1); last = i; tip.classList.remove('on'); setTimeout(() => { tip.textContent = TIPS[i]; tip.classList.add('on'); }, 450); }; roll(); setInterval(roll, 11000); }
-    window.__cbgStoryPlayer = get;                                    // for tests
+    window.__cbgStoryPlayer = get; window.__cbgBanter = banter;        // for tests
 }

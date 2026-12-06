@@ -3,6 +3,7 @@
 import { SCENES, preload, chooseLayout, ORDER, img } from './scenes.js';
 import { ACCENT, WHO_NAME, CHOSEN } from './lore.js';
 import { CHARS, getMyChar, setMyChar, portraitSVG } from '../characters.js';
+import { augerSVG } from './auger.js';
 
 const SPEED = 34;                                   // ms per letter
 const keyOf = (b) => b.sc + (b.sc === 'bearer' ? ':' + (b.ch || '') : '');
@@ -84,7 +85,7 @@ export class StoryPlayer {
         const k = keyOf(b), st = this.st;
         if (k !== this.key_) { this.key_ = k; st.t = 0; st.chT = 0; st.ct = 0; this.mem[b.sc] = null; }
         if (b.cue !== st.cue) { st.cue = b.cue; st.ct = 0; }
-        st.ch = b.ch || null; this.cur = b;
+        st.ch = b.ch || null; st.pair = b.pair || null; st.focus = b.focus || null; this.cur = b;
         if (b.choose) return this.startChoose();
         this.say(b.who, b.say);
     }
@@ -93,7 +94,7 @@ export class StoryPlayer {
         this.box.classList.remove('cs-off'); this.nameEl.classList.toggle('cs-off', !who);
         this.box.style.setProperty('--ac', who ? ACCENT[who] || '#fff' : '#fff');
         this.nameEl.textContent = who ? WHO_NAME[who] || '' : ''; this.nameEl.style.color = who ? ACCENT[who] : '#fff';
-        this.face.innerHTML = !who ? '' : who === 'voice' ? '<div class="cs-eye"><i></i></div>' : portraitSVG(who, ACCENT[who]);
+        this.face.innerHTML = !who ? '' : who === 'voice' ? '<div class="cs-eye"><i></i></div>' : who === 'auger' ? augerSVG() : portraitSVG(who, ACCENT[who]);
         this.box.classList.toggle('cs-hasface', !!who); this.shown = -1; this.more.style.opacity = 0; this.renderText();
     }
     renderText() { if (this.shown === this.idx) return; this.shown = this.idx; this.txt.innerHTML = html(this.tokens, this.idx); }

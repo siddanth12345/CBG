@@ -4,8 +4,8 @@
 // A "beat" = one text box on screen:  { sc: scene, cue: animation cue, who: speaker id, say: 'text', ch: character id }
 // speakers: null = narrator, 'voice' = the arena's announcer (text only, never audio), or a character id.
 
-export const ACCENT = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e', voice: '#f472b6' };
-export const WHO_NAME = { voice: 'THE VOICE', luminent: 'Luminent', bulwark: 'Bulwark', zephyr: 'Zephyr', ember: 'Ember', tide: 'Tide', volt: 'Volt', umbra: 'Umbra', terra: 'Terra' };
+export const ACCENT = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e', voice: '#f472b6', auger: '#f59e0b' };
+export const WHO_NAME = { voice: 'THE VOICE', luminent: 'Luminent', bulwark: 'Bulwark', zephyr: 'Zephyr', ember: 'Ember', tide: 'Tide', volt: 'Volt', umbra: 'Umbra', terra: 'Terra', auger: 'Auger' };
 
 // ---------------------------------------------------------------- the Bearers
 // element: what their shard is made of.  line: what they say when we meet them.  story: the long version (Story menu, character info).
@@ -36,18 +36,18 @@ export const BEARER = {
     },
     ember: {
         title: 'Bearer of the Flame', shard: 'FIRE',
-        intro: 'The shard of *FIRE* fell into a monastery, which was cold, and very quiet, and suddenly neither.',
-        line: 'Anger is only warmth with nowhere to go.{p} I give it somewhere to go.',
-        story: 'Ember was a monk who spent twenty years learning to be calm and discovered the shard was calm too: a slow, patient fire, the kind that keeps a house warm all winter. Then it was hit, and it was not calm any more. He fights bare-handed, and everything he lands keeps burning. He bows to every opponent, and means it, and burns them anyway.',
-        bond: 'Rival: *Tide*. Fire and water have been negotiating since before the sky cracked. The talks are not going well.',
-        quirk: 'Cannot be near a campfire without adjusting it. Cannot be near a stage with lava without apologising to it.'
+        intro: 'The shard of *FIRE* landed on a furnace-keeper\'s kid in the middle of an argument. It joined in.',
+        line: 'Hey.{p} HEY.{p} Look at me.{p}\nI am the hottest thing in this arena.{p} Literally.',
+        story: 'Ember has never once been calm. He grew up shouting over a forge, and when the fire shard landed it found someone who was already burning: loud, proud, and furious at everything that is not winning. He fights bare-handed, and everything he lands keeps burning. He would rather melt than say thank you, so he says it by showing up early and yelling at anyone who is late. Underneath the shouting is a person who cannot stand to lose anyone, and has decided the fix is to be too loud to lose.',
+        bond: 'Rival: *Tide*. He cannot stand how calm she is, and cannot stop looking at her to see if she cracks.',
+        quirk: 'Argues with the lava on Magma Forge. The lava has never replied, which he takes as a win.'
     },
     tide: {
         title: 'Bearer of the Deep', shard: 'WATER',
         intro: 'The shard of *WATER* landed in the sea, and the sea sent it back wrapped around a trident.',
         line: 'I have all the time in the world.{p} So does the sea.{p} It is rude about it.',
         story: 'Tide has never been in a hurry in her life, which makes her the most dangerous patient person in the arena. She carries a golden trident like a great sword and fights from a distance, because the sea never rushes a shore either. Her water orbs pop and splash; her stare does not. She walks slowly and everyone mistakes that for being easy to catch.',
-        bond: 'Rival: *Ember*. She is not trying to put him out. She is trying to find out how much of him there is.',
+        bond: 'Rival: *Ember*. She is not trying to put him out. She is trying to find out how much of him is shouting and how much is something else.',
         quirk: 'Speaks to puddles. The puddles do not answer, which she finds restful.'
     },
     volt: {
@@ -80,7 +80,7 @@ export const BEARER = {
 export const STAGE_LORE = {
     frontier: { name: 'Frontier', line: 'Where the arena first touched ground. Neon lines hum under the floor like a held breath.' },
     horizon: { name: 'Horizon', line: 'Clouds that learned to hold weight. Nobody has asked them how. It seems rude.' },
-    lava: { name: 'Magma Forge', line: 'Ember says this was his workshop. The lava says it was here first. The lava is louder.' },
+    lava: { name: 'Magma Forge', line: 'Ember says this was his forge. The lava was here first. Neither one will drop it.' },
     sunny: { name: 'Sunny Hill', line: 'Warm because it remembers the first landing. The only stage that crowns a king.' },
 };
 export const TRACK_LORE = {
@@ -98,9 +98,6 @@ export const TIPS = [
     'The sky cracked eight ways. You are standing in the part where it landed.',
     'THE VOICE: "Please keep all limbs inside the arena. They will not stay inside the arena."',
     'Nobody dies here. They fall, and the sky puts them back. That is the only rule that has never broken.',
-    'The walls breathe with the Luminary\'s heartbeat: fifteen seconds unseen, five seconds solid. Do not lean on what you cannot see.',
-    'Grapples are light threads left over from the crack. They remember being sky.',
-    'Overdrive: grab, dash, then attack mid-dash. The shard folds the world and you step through the light.',
     'The first name for this place was the Great Sundering Tournament. It tested poorly.',
     'Luminent waves at the crowd every match. The crowd waves back. That is why the crowd comes.',
     'Bulwark salutes the referee. There is no referee. He salutes where one would stand.',
@@ -110,7 +107,7 @@ export const TIPS = [
     'Volt has tried hats. The hats left.',
     'Tide talks to puddles. They do not answer, which she finds restful.',
     'Terra grows moss on rainy stages and has told the entire arena about it.',
-    'Ember apologises to the lava on Magma Forge. The lava has not accepted.',
+    'Ember argues with the lava on Magma Forge. The lava has never replied, and he counts that as a win.',
     'The Voice has a name. It is not telling you.',
 ];
 
@@ -144,15 +141,8 @@ export const PROLOGUE = [
     B('arena', 'rise', null, 'The Luminary had one last thing to give.{p}\nA place where all that pulling could go.'),
     B('arena', 'rise', null, 'An arena in the sky with no floor to speak of{p}\nand a very strict edge.'),
     B('arena', 'lights', null, 'No one dies here.{p500} They *fall*.{p}\nThe sky puts them back.{p500}\nIt is the only rule that has never been broken.'),
-    B('arena', 'veil', null, 'On some stages the walls breathe with the Luminary\'s heartbeat:\nfifteen seconds unseen,{p} five seconds solid.'),
-    B('arena', 'veil', 'voice', 'DO NOT LEAN ON WHAT YOU CANNOT SEE.'),
     B('arena', 'lights', 'voice', 'WELCOME, CHALLENGER.{p} THIS IS {shake}COOL BATTLE GAME{/shake}.'),
     B('arena', 'lights', 'voice', 'PLEASE KEEP ALL LIMBS INSIDE THE ARENA.{p700}\n(THEY WILL NOT STAY INSIDE THE ARENA.)'),
-    B('overdrive', 'side', null, 'One more thing.{p} Shards can *overdrive*.'),
-    B('overdrive', 'side', null, 'Grab.{p} Dash.{p} Then attack in the middle of the dash\nand the shard folds the world.{p500} You step through the light itself.'),
-    B('overdrive', 'down', null, 'Sideways, a long clean step.{p}\nDownward, a hard drop.'),
-    B('overdrive', 'up', null, 'Upward{p700} is a leap,{p} and then a landing like a falling star.'),
-    B('overdrive', 'up', 'voice', 'THE VOICE WOULD LIKE TO REMIND YOU\nTHAT THE LANDING IS THE DANGEROUS PART.{p} FOR YOU.'),
     B('choose', 'ask', null, 'Eight shards.{p} One of them is already looking at you.'),
     { sc: 'choose', cue: 'ask', choose: true },
     B('title', 'in', 'voice', 'THEN LET US BEGIN.'),
@@ -173,18 +163,8 @@ const bearerChapter = (id) => {
 const stagesChapter = () => [
     B('arena', 'lights', null, 'The arena has four faces, and each one is a place the pieces fell.'),
     ...['frontier', 'horizon', 'lava', 'sunny'].map((k) => B('arena', 'lights', null, '*' + STAGE_LORE[k].name + '*\n' + STAGE_LORE[k].line)),
-    B('arena', 'veil', null, 'And if you would rather run than fight, every stage has a track:'),
     ...Object.entries(TRACK_LORE).map(([k, v]) => B('arena', 'lights', null, '*' + k + '*\n' + v)),
     B('arena', 'lights', 'voice', 'ALL STAGES COME WITH A BIG SIZE AND A SMALL SIZE.{p} THE BIG SIZE IS NOT FORGIVING.'),
-];
-const overdriveChapter = () => [
-    B('overdrive', 'side', null, '*Overdrive*{p} is what a shard does when it has had enough of the ground.'),
-    B('overdrive', 'side', null, 'Grab. Dash.{p} Then attack in the middle of the dash.{p500}\nFor the first few moments you cannot be touched.'),
-    B('overdrive', 'side', null, '*Sides*:{p} one long step through the light, and a glide on what is left of it.'),
-    B('overdrive', 'down', null, '*Down*:{p} the same step, aimed at the floor, and a landing that cracks it.'),
-    B('overdrive', 'up', null, '*Up*:{p} a leap that takes most of a second, then a drop that takes about none.'),
-    B('overdrive', 'up', null, 'After the slam you are crouched, and open, and a little embarrassed.{p}\nThen a backflip. Because it is polite to leave well.'),
-    B('overdrive', 'side', 'voice', 'GRAPPLES ARE LIGHT THREADS LEFT FROM THE CRACK.{p}\nSWING FAST.{p} LET GO AT THE RIGHT MOMENT.{p} THEY REMEMBER BEING SKY.'),
 ];
 const arenaChapter = () => PROLOGUE.filter((b) => b.sc === 'pull' || b.sc === 'arena');
 
@@ -193,7 +173,6 @@ export const CHAPTERS = [
     ...['luminent', 'bulwark', 'zephyr', 'ember', 'tide', 'volt', 'umbra', 'terra'].map((id) => ({ id, title: WHO_NAME[id], sub: BEARER[id].title, beats: () => bearerChapter(id), color: ACCENT[id] })),
     { id: 'arena', title: 'The Arena', sub: 'Why they fight', beats: arenaChapter },
     { id: 'stages', title: 'The Stages', sub: 'Four places, seven tracks', beats: stagesChapter },
-    { id: 'overdrive', title: 'Overdrive', sub: 'How a shard moves', beats: overdriveChapter },
 ];
 
 // what the chosen shard says at the end of the prologue
@@ -201,9 +180,133 @@ export const CHOSEN = {
     luminent: 'Oh!{p} It\'s you.{p} I was hoping it would be you.',
     bulwark: 'Then I will stand beside you.{p} Slowly, and without fail.',
     zephyr: 'Yes!{p} Finally!{p} Okay, ready?{p} Go. {p}Go.{p} GO.',
-    ember: 'Warm hands.{p} Good.{p} We will get along.',
+    ember: 'Tch.{p} Fine.{p} Try to keep up.{p}\n...I mean it.{p} Keep up.',
     tide: 'The sea approves.{p} It does not say so.{p} It simply stays.',
     volt: 'Great.{p} Let\'s.{p200} Let\'s.{p200} LET\'S GO.',
     umbra: 'Ah.{p} A fine pick.{p} It was the one I wanted you to pick.',
     terra: '...{p600}Good.{p600} I will be here.{p} I am always here.',
 };
+
+// ---------------------------------------------------------------- the circle: how the eight fit together
+// Eight bonds make a ring (luminent - bulwark - volt - zephyr - terra - tide - ember - umbra - back to luminent),
+// plus four ropes across it. lines = what they say when a match starts. wa / wb = what is said when a (or b) wins.
+export const BONDS = [
+    { a: 'luminent', b: 'umbra', kind: 'Rivals',
+      lore: 'Umbra was the first person to see the Luminary and decide it deserved a better show. Luminent was the first to look at the same star and just say hello. They met on a hill at night, arguing about which of them was seeing it properly. They have been arguing, politely, ever since.',
+      pro: 'Luminent gets sharper. Umbra finally has someone who listens.', con: 'Umbra\'s tricks tie Luminent in knots, and Luminent\'s sincerity gets under Umbra\'s skin.',
+      lines: [['luminent', 'Umbra!{p} You came!'], ['umbra', 'Someone has to make this interesting.'], ['luminent', 'I\'m glad you\'re here.'], ['umbra', '...Stop saying that.']],
+      wa: [['luminent', 'Good game, Umbra.'], ['umbra', 'Hmph.{p} ...Good game.']], wb: [['umbra', 'The shadow gets the last word.'], ['luminent', 'You always say that!']] },
+    { a: 'luminent', b: 'bulwark', kind: 'Guardian & ward',
+      lore: 'Bulwark was guarding a gate when a child climbed a hill beside it every night to wave at the sky. He was the only one who never laughed. Without a word, he started standing between that child and the cliff edge. Nobody has ever asked him to stop.',
+      pro: 'Luminent takes braver risks. Bulwark finally has someone worth the gate.', con: 'Bulwark over-protects, and Luminent keeps trying to give him the afternoon off.',
+      lines: [['bulwark', 'Stay behind me.'], ['luminent', 'Bulwark, this is the arena.{p} There is no behind.'], ['bulwark', 'Then I will make one.']],
+      wa: [['luminent', 'I did it!{p} Bulwark, did you see?'], ['bulwark', 'I always see.{p} Well done.']], wb: [['bulwark', 'Rest now.{p} I will stand watch.'], ['luminent', 'That was a fight, not a nap!']] },
+    { a: 'bulwark', b: 'volt', kind: 'Spark & shield',
+      lore: 'Volt hit Bulwark\'s shield on his first day with the shard, in the middle of a sprint, at full speed. The shield did not move. Volt came back the next day to try a different angle. He has been counting attempts ever since, and so has Bulwark, with a very different expression.',
+      pro: 'Bulwark\'s patience teaches Volt to read a fight. Volt\'s speed keeps Bulwark awake.', con: 'Neither will ever concede a round, so every match ends in an argument about the count.',
+      lines: [['volt', 'Bulwark!{p} Round forty-one!'], ['bulwark', 'Forty-two.{p} You ran into the wall earlier.'], ['volt', 'That counts as a hit!'], ['bulwark', 'It does not.']],
+      wa: [['bulwark', 'Forty-three.'], ['volt', 'I wasn\'t even-{p} fine.{p} FINE.']], wb: [['volt', 'I got you!{p} Write it down!'], ['bulwark', '...Forty-three.{p} For you.']] },
+    { a: 'volt', b: 'zephyr', kind: 'Courier rivals',
+      lore: 'Both of them were couriers before the sky cracked. Volt says Zephyr stole his best route. Zephyr says a route cannot be stolen, only beaten. They have raced every street, rooftop and cliff in the Shardlands and have never agreed who came first.',
+      pro: 'Each is faster for the other. They have never stopped improving.', con: 'They collide a lot, and neither one will slow down to say sorry.',
+      lines: [['zephyr', 'Hey, sparky!'], ['volt', 'Don\'t call me-{p200} where\'d you go?'], ['zephyr', 'Behind you.{p} Still.']],
+      wa: [['zephyr', 'Beat you to it!'], ['volt', 'That wasn\'t a start!{p} Rematch!']], wb: [['volt', 'First!{p} FIRST!{p} Say it!'], ['zephyr', 'Fine.{p} First.{p} Next race is mine.']] },
+    { a: 'zephyr', b: 'terra', kind: 'A running bet',
+      lore: 'Years ago, Zephyr bet Terra that she could cross the Shardlands before he could cross a single field. She won. Terra did not argue. He simply began walking, and has been walking ever since, because he did not agree it was over. He is expected any day.',
+      pro: 'Zephyr learned patience. Terra learned that speed exists.', con: 'The bet is still unresolved, and both take it very seriously.',
+      lines: [['zephyr', 'Terra!{p} I\'m already at the finish line!'], ['terra', '...{p}Hm.{p} I will be there soon.'], ['zephyr', 'That\'s what you said last time.'], ['terra', 'I was.{p} Right.{p} After you left.']],
+      wa: [['zephyr', 'Another one for me!'], ['terra', '...{p}The bet is not closed.']], wb: [['terra', 'I arrived.'], ['zephyr', 'That doesn\'t count!{p} ...Does it count?']] },
+    { a: 'terra', b: 'tide', kind: 'Stone & sea',
+      lore: 'The sea wears the stone down, and the stone shapes the shore. Terra and Tide have never been in a hurry about anything, least of all each other. Their longest match lasted eleven hours, and nobody is certain who was winning.',
+      pro: 'The calmest pair in the arena. Nobody else makes either of them feel so unhurried.', con: 'They can wait each other out forever, and have.',
+      lines: [['tide', 'We have all day.'], ['terra', 'We have all year.'], ['tide', '...I\'ll bring snacks.']],
+      wa: [['terra', '...{p}Hm.{p} Good.'], ['tide', 'Eleven hours was nicer.']], wb: [['tide', 'The sea won.'], ['terra', 'The sea always does.{p} Eventually.']] },
+    { a: 'tide', b: 'ember', kind: 'Fire & water',
+      lore: 'The first thing Ember ever did to Tide was yell. The first thing Tide did back was nothing at all. He has not recovered. She is not trying to put him out; she is trying to work out how much of him is shouting and how much is something else. He knows. He hates that she knows.',
+      pro: 'Ember learns that someone can stand still and not be afraid. Tide learns that loud is not the same as angry.', con: 'He takes her calm as an insult. She takes his temper as a puzzle. Steam gets everywhere.',
+      lines: [['ember', 'Quit looking at me like that!'], ['tide', 'Like what?'], ['ember', 'Like you\'re waiting for me to burn out!'], ['tide', 'I am.{p} It\'s very interesting.']],
+      wa: [['tide', 'The tide came in.'], ['ember', 'I SLIPPED.{p} That\'s all.{p} I slipped!']], wb: [['ember', 'WHO\'S HOT NOW?!'], ['tide', 'Still you.{p} Quite literally.']] },
+    { a: 'ember', b: 'umbra', kind: 'Needle & fuse',
+      lore: 'Umbra has discovered that there is no more entertaining sound than Ember losing his temper, and has decided to listen as often as possible. Ember has discovered that being predicted is worse than being beaten. Neither is willing to walk away from it.',
+      pro: 'Umbra\'s tricks force Ember to think before he swings. Ember keeps Umbra honest, for once.', con: 'Ember hates being read. Umbra loves being hated. It never ends well for the furniture.',
+      lines: [['umbra', 'Pick a card, Ember.'], ['ember', 'I\'ll BURN your deck!'], ['umbra', 'That was the card.']],
+      wa: [['umbra', 'Right on time.'], ['ember', 'You PLANNED that!']], wb: [['ember', 'HAH!{p} Didn\'t see THAT coming, did you?!'], ['umbra', '...Actually, I did.{p} But well done.']] },
+    { a: 'luminent', b: 'zephyr', kind: 'Friends',
+      lore: 'Zephyr was the first person to ask Luminent what the star was like. Luminent said it was warm and a little shy. Zephyr said that she would race it someday. They are the only two people who have never been in a fight that was not also a game.',
+      pro: 'Easy, honest, and fast: they push each other without keeping score.', con: 'Neither can ever sit still long enough to finish a conversation.',
+      lines: [['luminent', 'Zephyr!{p} Want to look at the stars?'], ['zephyr', 'After the race!'], ['luminent', 'There\'s a race?'], ['zephyr', 'There\'s always a race!']],
+      wa: [['luminent', 'That was wonderful!{p} Again?'], ['zephyr', 'Again!{p} Again!{p} Again!']], wb: [['zephyr', 'Got you!'], ['luminent', 'You were so fast!']] },
+    { a: 'ember', b: 'volt', kind: 'Loud allies',
+      lore: 'Ember and Volt are the two loudest people in the Shardlands, and they have been arguing for years about which of them is louder. They are, in every sense that matters, best friends. Neither would ever say it. Both would fight anyone who said otherwise.',
+      pro: 'No one is as relentless as these two together, and neither is ever lonely.', con: 'Nobody within a hundred metres can have a quiet conversation.',
+      lines: [['ember', 'VOLT!{p} Shut up!'], ['volt', 'I\'m not talking!'], ['ember', 'You\'re vibrating LOUDLY!']],
+      wa: [['ember', 'I WIN.{p} Say it!'], ['volt', 'You win!{p} Again!{p} AGAIN!']], wb: [['volt', 'YES!{p} YES!{p} Louder!'], ['ember', '...Tch.{p} Good one.']] },
+    { a: 'bulwark', b: 'terra', kind: 'Two walls',
+      lore: 'They have never fought each other, because neither one has ever found a reason to move. The stand-off lasted nine days before the referee that does not exist called it a draw. They have a deep and silent respect for each other, which both would deny, in a way that takes four minutes.',
+      pro: 'The only pair in the arena who never feel they have to prove anything.', con: 'The match history is extremely boring. The crowd has stopped attending.',
+      lines: [['bulwark', 'Terra.'], ['terra', 'Bulwark.'], ['bulwark', '...'], ['terra', '...']],
+      wa: [['bulwark', 'Well done.'], ['terra', '...{p}Yes.']], wb: [['terra', '...{p}Hm.{p} Good.'], ['bulwark', 'Good.']] },
+    { a: 'umbra', b: 'tide', kind: 'Salesman & sea',
+      lore: 'Umbra tried to sell Tide a trick on the first day of the arena. She listened to the whole pitch, thanked him, and bought nothing. He has been trying to impress her ever since, and she has been enjoying the effort.',
+      pro: 'Umbra gets someone to perform for. Tide gets a front-row seat.', con: 'He thinks she is ignoring him. She thinks he is the best show in the arena.',
+      lines: [['umbra', 'Pick a card.'], ['tide', 'The sea doesn\'t play cards.'], ['umbra', 'Neither do I.{p} Pick.']],
+      wa: [['umbra', 'And that is the trick.'], ['tide', 'Lovely.{p} I enjoyed that.']], wb: [['tide', 'The sea keeps its secrets.'], ['umbra', 'So do I.{p} Mostly.']] },
+];
+export const bondOf = (x, y) => BONDS.find((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x)) || null;
+export const bondsOf = (id) => BONDS.filter((b) => b.a === id || b.b === id);
+
+// what a character says when nobody in the match has a bond with them, when they win, and when they lose
+export const TAUNT = {
+    luminent: 'Good luck!{p} Truly!', bulwark: 'Come when you are ready.{p} I will be.', zephyr: 'Catch me if you can!{p} Or don\'t.',
+    ember: 'HEY!{p} Yeah, you!{p} Don\'t blink!', tide: 'Take your time.{p} I will.', volt: 'Ready?{p200} Ready?{p200} GO!',
+    umbra: 'A lovely evening for a mistake.', terra: '...{p}I am here.',
+};
+export const WIN = {
+    luminent: 'That was fun!{p} Again?', bulwark: 'Well fought.{p} Rest.', zephyr: 'Too slow!{p} ...Kidding.{p} Mostly.',
+    ember: 'WHO\'S THE HOTTEST NOW?!', tide: 'The sea always comes back.', volt: 'Did I win?{p} I won!{p}\nDid I-', umbra: 'And for my next trick:{p} victory.', terra: '...{p}Hm.{p} Good.',
+};
+export const LOSE = {
+    luminent: 'Oh!{p} You were wonderful.', bulwark: 'I was not ready.{p} I will be.', zephyr: 'Rematch!{p} Now!{p} Right now!',
+    ember: '...Tch.{p} One more.{p} ONE more.', tide: 'The tide goes out.{p} It also comes in.', volt: 'How-{p} when did-{p} again!',
+    umbra: 'Hm.{p} A card I missed.', terra: '...{p}I will think about this.{p} For a while.',
+};
+// lines for the start of a match / after a win, between two characters
+export function startLines(x, y) { const b = bondOf(x, y); return b ? b.lines.map(([who, t]) => ({ who, t })) : [{ who: x, t: TAUNT[x] }, { who: y, t: TAUNT[y] }]; }
+export function winLines(winner, loser) {
+    if (winner === loser) return [{ who: winner, t: WIN[winner] }];
+    const b = bondOf(winner, loser);
+    if (!b) return [{ who: winner, t: WIN[winner] }, { who: loser, t: LOSE[loser] }];
+    return (b.a === winner ? b.wa : b.wb).map(([who, t]) => ({ who, t }));
+}
+
+// ---------------------------------------------------------------- the circle, as a chapter
+const circleChapter = (only) => {
+    const list = only ? bondsOf(only) : BONDS, out = [];
+    if (!only) out.push(B('circle', 'ring', null, 'Eight shards, and they did not land far apart.\nOver time they settled into a circle.'), B('circle', 'ring', null, 'A ring of eight bonds, and a few ropes across it.\nHere is how each one tied.'));
+    else out.push(B('circle', 'ring', null, '*' + WHO_NAME[only] + '* is tied to ' + list.length + ' others.\nHere is how.', { pair: null, focus: only }));
+    for (const b of list) {
+        out.push(B('circle', 'pair', null, '*' + WHO_NAME[b.a] + '  &  ' + WHO_NAME[b.b] + '*  ·  ' + b.kind + '\n' + b.lore, { pair: [b.a, b.b] }));
+        out.push(B('circle', 'pair', null, '*Gets from it:* ' + b.pro + '\n*Grinds on:* ' + b.con, { pair: [b.a, b.b] }));
+        for (const [who, t] of b.lines) out.push(B('circle', 'pair', who, t, { pair: [b.a, b.b] }));
+    }
+    out.push(B('circle', 'ring', 'voice', only ? 'THAT IS ' + WHO_NAME[only].toUpperCase() + '\'S CIRCLE.{p} DO NOT STAND IN THE MIDDLE.' : 'THAT IS THE CIRCLE.{p} DO NOT STAND IN THE MIDDLE.', { pair: null }));
+    return out;
+};
+CHAPTERS.splice(9, 0, { id: 'circle', title: 'The Circle', sub: 'Who is tied to whom', beats: () => circleChapter(null) });
+export const circleBeats = circleChapter;
+
+// ---------------------------------------------------------------- coming soon: the driller (an original character)
+export const AUGER = {
+    title: 'The Driller', shard: 'NONE: HE DUG',
+    intro: 'The eighth shard had a pair of hands waiting. The ninth never fell. *Somebody went down to get it.*',
+    line: 'Everybody else got handed a piece.{p}\nI went and *dug*.',
+    story: 'Auger was a miner who was underground when the sky cracked. Every other bearer was chosen by a falling shard; Auger is the only person who took the Luminary\'s power instead of being given it. He followed the crack down to its root, past rock and root and old stars, and drilled the light straight out of the ground. His right arm has been a brass drill ever since. It is warm. It hums. It does not stop when asked politely.',
+    bond: 'He is the only human here who was *not* chosen. The eight do not know whether to envy him or worry about him. He has not decided either.',
+    quirk: 'Digs a hole under every stage before the match, in case it is needed. It never is. He does it anyway.'
+};
+CHAPTERS.push({ id: 'auger', title: 'Auger (upcoming)', sub: 'The driller', beats: () => [
+    B('bearer', 'in', null, AUGER.intro, { ch: 'auger' }), B('bearer', 'talk', 'auger', AUGER.line, { ch: 'auger' }),
+    B('bearer', 'story', null, AUGER.story, { ch: 'auger' }), B('bearer', 'story', null, AUGER.bond, { ch: 'auger' }),
+    B('bearer', 'story', null, 'Habit: ' + AUGER.quirk, { ch: 'auger' }),
+    B('bearer', 'talk', 'voice', 'AUGER IS NOT READY YET.{p} THE VOICE WOULD LIKE TO REMIND HIM THAT HE IS NOT LATE.{p}\nTHE DRILL DOES NOT KNOW WHAT LATE MEANS.', { ch: 'auger' }),
+] });
