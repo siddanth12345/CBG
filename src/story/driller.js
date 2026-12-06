@@ -5,9 +5,9 @@ export function drillerSVG(accent = DRILLER_ACCENT, team = '#ef4444') {
         <defs><linearGradient id="pgdriller" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${accent}" stop-opacity=".38"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></linearGradient>
         <radialGradient id="lampdriller"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fde68a" stop-opacity="0"/></radialGradient></defs>
         <circle cx="64" cy="64" r="60" fill="url(#pgdriller)"/>
-        <path d="M2 128 Q4 88 40 80 L88 80 Q124 88 126 128 Z" fill="${team}"/><path d="M2 128 Q4 88 40 80 L50 80 Q30 100 32 128 Z" fill="#000" opacity=".25"/><path d="M12 128 Q16 96 44 88 L84 88 Q112 96 116 128 Z" fill="#3b2a1a"/>
+        <path d="M2 128 Q4 88 40 80 L88 80 Q124 88 126 128 Z" fill="${team}"/><path d="M2 128 Q4 88 40 80 L50 80 Q30 100 32 128 Z" fill="#000" opacity=".25"/><path d="M12 128 Q16 96 44 88 L84 88 Q112 96 116 128 Z" fill="#1f2937"/><path d="M44 88 L58 88 L64 128 L28 128 Q30 104 44 88 Z M84 88 L70 88 L64 128 L100 128 Q98 104 84 88 Z" fill="${team}"/><path d="M44 88 L58 88 L60 108 Z M84 88 L70 88 L68 108 Z" fill="#fff" opacity=".35"/><path d="M64 92 L64 128" stroke="#e2e8f0" stroke-width="2"/>
         <path d="M6 128 Q10 92 42 84 L52 84 Q36 100 38 128 Z" fill="#241a10"/>
-        <path d="M30 128 L46 88 L56 86 L50 128 Z M80 128 L74 86 L84 88 L100 128 Z" fill="#7c2d12"/>
+        
         <path d="M18 112 Q40 98 66 100" stroke="${accent}" stroke-width="3" fill="none" opacity=".9"/>
         <rect x="58" y="70" width="20" height="18" rx="6" fill="#8a5a3a"/>
         <path d="M48 40 Q48 24 68 24 Q96 24 98 48 Q100 64 90 72 L66 74 Q50 70 48 56 Z" fill="#d6a77a"/>
