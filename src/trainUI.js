@@ -1,5 +1,5 @@
 // Training menu: Configure / Characters / Bots, with saved preferences (up to 10).
-import { S, p1, startMatchSequence, MAP_IDS, ensureTrain, DEFAULT_TRAIN, applyTrainPrefs, spawnTrainItem, endRaceNow } from './gameCore.js';
+import { S, p1, startMatchSequence, MAP_IDS, ensureTrain, DEFAULT_TRAIN, applyTrainPrefs, spawnTrainItem, endRaceNow, fillFinisher } from './gameCore.js';
 import { ITEM_TYPES, ITEM_INFO } from './items.js';
 import { CHAR_IDS, CHARS, charOf, getMyChar, setMyChar } from './characters.js';
 import { Party } from './net/party.js';
@@ -111,6 +111,7 @@ export class TrainUI {
         if (b.dataset.close !== undefined) { this.close(); return; }
         if (b.dataset.tab) { this.tab = b.dataset.tab; this.render(); return; }
         const a = b.dataset.a;
+        if (a === 'fin') { fillFinisher(); return; }
         if (a === 'item') { spawnTrainItem(b.dataset.id); return; }
         if (a === 'endrace') { this.close(); endRaceNow(); return; }
         if (a === 'race') {                                // practice race on the chosen stage: your character vs the training bot (same character for everyone)
@@ -238,6 +239,7 @@ export class TrainUI {
                 <div class="lm-setrow"><span>Air F specials</span><input data-k="airF" type="number" min="0" max="6" value="${t.airF}"></div>
                 <div class="lm-setrow"><span>Walk speed (×)</span><input data-k="walk" type="number" min="0.4" max="2" step="0.05" value="${t.walk}"></div>
                 <div class="lm-setrow" style="flex-wrap:wrap;gap:6px"><span>Spawn an item</span>${ITEM_TYPES.map(i => `<button class="lm-btn lm-mini lm-btn-ghost" data-a="item" data-id="${i}" title="${esc(ITEM_INFO[i].name)}">${ITEM_INFO[i].icon} ${esc(ITEM_INFO[i].name)}</button>`).join('')}<button class="lm-btn lm-mini lm-btn-ghost" data-a="item" data-id="CLEAR">Clear items</button></div>
+                <div class="lm-setrow"><span>Instant finisher <small>(fills your finisher meter; then use neutral melee to fire it)</small></span><span><button class="lm-btn lm-mini" data-a="fin">Fill finisher</button></span></div>
                 <div class="lm-setrow"><span>Race <small>(practice race on this stage vs 3 bots of the chosen Bot level)</small></span><span>${S.trainRace ? '<button class="lm-btn lm-mini" data-a="endrace">End race</button>' : '<button class="lm-btn lm-mini" data-a="race">Start race</button>'}</span></div>
                 <p class="lm-note">30 frames ≈ 0.5 s. Default lock is 36 (~0.6 s).</p>
                 <div class="lm-foot2" style="margin-top:10px">

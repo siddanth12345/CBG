@@ -38,6 +38,7 @@ import { Inbox, startInbox, announceSplinter, acceptInvite, acceptRequest, decli
 import { isBorg, isSelf, getRequests, onBorgs } from './friends.js';
 import { touchMode } from './layout.js';
 import { initStory } from './story/ui.js';
+import { initFinisher } from './finisher.js';
 
 const $ = (id) => document.getElementById(id);
 const view = new View($('gameCanvas')); window.__cbgView = view;
@@ -373,7 +374,7 @@ function frame(now) {
 Online.onLeft = (msg) => { backToMenu(); lobby.open(msg); };
 updateAimMatrix();
 initPerf();
-initStory();
+initStory(); initFinisher();
 view.showcase.start();
 requestAnimationFrame(frame);
 

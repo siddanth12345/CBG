@@ -353,6 +353,18 @@ export class Effects {
         }, free: () => { mat.dispose(); } });
     }
 
+    /** solid drill: silver cone with amber ridges and a soft amber glow; size is a multiplier on a ~110 px base */
+    drillBit(pos, size, ang, life) {
+        const g = new THREE.Group();
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(34, 110, 18, 1), new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false }));
+        cone.rotation.z = -Math.PI / 2; g.add(cone);
+        for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(30 - k * 6, 3.2, 6, 20), new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false })); t.rotation.y = Math.PI / 2; t.position.x = -30 + k * 24; t.scale.setScalar(1); g.add(t); }
+        const glow = new THREE.Mesh(new THREE.ConeGeometry(48, 130, 14, 1), new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.28, blending: ADD, depthWrite: false, toneMapped: false })); glow.rotation.z = -Math.PI / 2; g.add(glow);
+        g.position.copy(pos); g.position.z += 10; g.rotation.z = ang; g.scale.setScalar(size); g.renderOrder = 8;
+        this.scene.add(g);
+        this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { g.children[0].rotation.x += 0.6; }, free: () => { g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); } });
+    }
+
     /** a bright flash star billboard */
     star(pos, size, color, life = 0.16, points = 8) {
         const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), transparent: true, blending: ADD, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
@@ -484,6 +496,17 @@ export class Effects {
                     this.ring(pos, 10, 260, 0.5, '#38bdf8', 'screen');
                     if (!lowGfx()) { this.star(pos, 120, '#7dd3fc', 0.46, 4); this.sparks(pos, '#e0f2fe', 36, 520, 0.6); }
                     break;
+                case 'drillbit': {       // a = size multiplier, b = angle (rad): a solid silver drill with amber spiral ridges (the Driller's finisher)
+                    this.drillBit(pos, e.a || 1, e.b || 0, e.c === 'life' ? 0.5 : 0.07); break;
+                }
+                case 'cross': {          // the finisher crosshair (red)
+                    this.ring(pos, 30, 30, 0.07, '#ef4444', 'screen'); this.ring(pos, 12, 12, 0.07, '#fecaca', 'screen'); this.star(pos, 46, '#ef4444', 0.07, 4); break;
+                }
+                case 'orangetrail': {    // a = destination x, b = destination y: the orange streak a teleporting fighter leaves
+                    const to = new THREE.Vector3(wx(e.a), wy(e.b), 0);
+                    for (let i = 0; i <= 14; i++) this.sparks(pos.clone().lerp(to, i / 14), i % 2 ? '#fb923c' : '#fde047', 3, 90, 0.9);
+                    this.ring(pos, 6, 90, 0.3, '#fb923c', 'screen'); this.ring(to, 6, 110, 0.3, '#fde047', 'screen'); break;
+                }
                 case 'stomp': {          // a = width of the shockwave, b = facing (0 = both ways)
                     const w = e.a || 250, gy0 = String(e.c || '').includes('@') ? pos.y : this.stageTop, g = new THREE.Vector3(pos.x, gy0 + 1, 0), P = pal(e.c);
                     this.ring(g, 6, w * 0.55, 0.38, P[0], 'ground');

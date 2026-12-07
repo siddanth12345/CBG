@@ -701,6 +701,7 @@ class Fighter {
         this.bsN = 0;                       // Umbra: backstabs in a row while the cloak held (synced for the x1.25 chain counter)
         this.vulnT = 0;                     // Umbra after a missed up-melee: takes 2x damage and knockback while this runs
         this.burnT = 0; this.burnDmg = 3; this.burnBy = null;     // burning (Ember's roll): damage ticks while it lasts
+        this.fin = 0;                        // finisher meter 0..100 (neutral melee at 100 fires the finisher)
         this.trapId = 0;                     // id of the bubble this fighter is trapped in (Tide's Bubble Trap)
         this.sx = null;                      // running character special: { k: 'burst'|'breath'|'pound'|'dash', t, ... }
         this.armorT = 0;                     // frames of armour (damage, but no flinch / knockback)
@@ -2810,6 +2811,7 @@ class Fighter {
         if (this._gp && this.attackTimer <= 0 && !this.actionBlocked()) { this._gpMelee = true; grappleRelease(this); this._gpMelee = false; }       // melee while swinging cancels the grapple: you are flung (swung state) and the melee starts straight away, the momentum carries as a glide
         if (this.char === 'bulwark' && this.swordRide && this.spiralT > 0) { this._swordRemain = this.spiralT; this.swordGroundCd = true; this.spiralT = 0; this.endSpiral(); this.specialKind = null; this.specialDur = 0; this.actionLock = 18; this.vy *= 0.3; return true; }   // melee hops off the floating sword
         if (this.attackTimer > 0 || this.actionBlocked()) return false;
+        if ((this.fin || 0) >= 100 && !S.fin && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection) && (S.gameState === 'playing') && startFinisher(this)) return true;
         if (this.char === 'bulwark' && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.startRiposte();
         if (this.char === 'terra' && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.throwRock();
         if (this.char === 'umbra' && this._stored && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.fireStored();      // neutral melee lets the soaked-up projectile go      // Terra's neutral melee throws a rock
@@ -4735,6 +4737,7 @@ function hitPause(def, hb, att) {
 }
 export const DMG_BOOST = 2;      // melees and abilities deal 2x damage (games are shorter with the new movement); knockback keeps its own tuning
 function launch(attacker, defender, hb) {
+    if (attacker && defender && attacker !== defender && hb.damage > 0 && !hb.finisher) { attacker.fin = Math.min(100, (attacker.fin || 0) + hb.damage * 0.7); defender.fin = Math.min(100, (defender.fin || 0) + hb.damage * 0.35); }
     if (attacker && defender && attacker !== defender && hb.damage > 0 && !S.race && !hb.noMult) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * DMG_BOOST };
     if (S.chaosKb && S.chaosKb !== 1 && attacker && attacker !== defender && hb.bkb !== undefined) hb = { ...hb, bkb: (hb.bkb || 0) * S.chaosKb };
     const swingHit = !!(attacker && attacker !== defender && (attacker._swing || attacker._swingG > 0) && (attacker.attackTimer > 0 || attacker.swing || attacker.activeHitbox || attacker.activeMove) && hb.damage > 0);
@@ -7089,6 +7092,109 @@ function chaosTick() {
     }
     if (C.act.some(e => e.left <= 0)) { C.act = C.act.filter(e => e.left > 0); chaosMods(); }
 }
+// ----------------------------------------------------------------- finishers
+// A full meter (damage dealt + taken) lets a neutral melee fire the character's finisher. Everyone else is paused while it plays; it is one at a time.
+const FIN_LINES = {
+    ember: ['IM THE FINAL BOSS, GOT THAT?', 'The pain. The intervals.'],
+    driller: ['A drill does not ask the wall for permission.'],
+    luminent: ['Every light I ever swallowed, all at once.'],
+    zephyr: ['You never even felt the wind move.'],
+    bulwark: ['Hold the line. Then break theirs.'],
+    terra: ['The ground remembers everything you stepped on.'],
+    tide: ['The sea always takes its time. Not today.'],
+    umbra: ['Look away. It will not help.'],
+    volt: ['Lights out in three... two...'],
+};
+const FIN_COL = { ember: '#fb923c', driller: '#f59e0b', luminent: '#c4b5fd', zephyr: '#6ee7b7', bulwark: '#94a3b8', terra: '#a16207', tide: '#38bdf8', umbra: '#8b5cf6', volt: '#facc15' };
+const finUI = (d) => { try { window.dispatchEvent(new CustomEvent('cbg-fin', { detail: d })); } catch (e) { /* no DOM */ } };
+function startFinisher(f) {
+    if (S.fin || !f || (f.fin || 0) < 100 || S.race) return false;
+    const lines = FIN_LINES[f.char] || ['This is the end of it.'];
+    f._finN = (f._finN || 0) + 1;
+    const line = lines[(f._finN - 1) % lines.length];
+    const kind = f.char === 'ember' ? 'blitz' : f.char === 'driller' ? 'drill' : 'burst';
+    f.fin = 0; f.sx = null; f.activeMove = null; f.swing = null; f.attackTimer = 0; f.vx = 0; f.vy = 0; f.actionLock = 9999; f.invincibleTimer = Math.max(f.invincibleTimer, 9999);
+    S.fin = { f, kind, line, col: FIN_COL[f.char] || '#fde047', t: 0, ph: 'speak', pause: true, frozen: new Set(), segs: [], cam: true, hold: { x: f.x, y: f.y } };
+    finUI({ type: 'start', line, col: S.fin.col, who: f.name || f.char, kind });
+    return true;
+}
+function endFinisher() {
+    const F = S.fin; if (!F) return;
+    F.f.actionLock = 18; F.f.invincibleTimer = 90; F.f.vx = 0; F.f.vy = 0;
+    S.fin = null; finUI({ type: 'end' });
+}
+function finFoes(f) { return foesOf(f).filter(x => isAlive(x) || x.hitstun > 0 || true).filter(x => x.active && x.stocks > 0 && !x.out); }
+function segDist(px, py, a) { const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - a.x1) * dx + (py - a.y1) * dy) / L)); return Math.hypot(px - (a.x1 + dx * t), py - (a.y1 + dy * t)); }
+function finHit(f, foe, o) { launch(f, foe, { x: f.x, y: f.y, w: 10, h: 10, type: 'J', multi: false, finisher: true, noMult: true, damage: o.dmg, bkb: o.bkb, kbg: o.kbg, angle: o.ang, radial: !!o.radial, stun: 0 }); }
+function tickFinisher() {
+    const F = S.fin, f = F.f; F.t++;
+    if (!f.active || f.stocks <= 0 || f.out) { endFinisher(); return; }
+    f.invincibleTimer = Math.max(f.invincibleTimer, 5); f.actionLock = 9999;
+    const cx = STAGE.x + STAGE.width / 2, foes = finFoes(f);
+    if (F.ph === 'speak') {                                         // the camera pushes in on him while he speaks; he floats up a little
+        f.vx = 0; f.vy = 0; f.grounded = false; f.y -= 0.35; F.hold.y = f.y;
+        if (F.t % 10 === 0) fx('explosion', f.x, f.y, 34, 0.2, STYLE_OF[f.char]);
+        if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind === 'burst') F.pause = true; }
+        return;
+    }
+    if (F.kind === 'blitz') {
+        if (F.ph === 'rise') {                                      // up to the top-middle peak; the crosshair follows the aim until he gets there
+            const pk = { x: cx, y: STAGE.y - 560 }; F.cross = aimOf(f);
+            const k = 0.14; const nx = f.x + (pk.x - f.x) * k, ny = f.y + (pk.y - f.y) * k;
+            f.x = nx; f.y = ny; f.vx = f.vy = 0; f.grounded = false;
+            fx('cross', F.cross.x, F.cross.y);
+            if (Math.hypot(pk.x - f.x, pk.y - f.y) < 14) { f.x = pk.x; f.y = pk.y; F.ph = 'zig'; F.t = 0; F.i = 0; F.peak = pk; F.cross = { ...F.cross }; }
+            return;
+        }
+        fx('cross', F.cross.x, F.cross.y);
+        if (F.ph === 'zig') {
+            const OFF = [-560, 500, -430, 360, -290, 220, -150, 80], DY = [90, 70, 40, 20, -10, -25, -40, -50];
+            if (F.t % 12 === 1) {
+                if (F.i >= OFF.length) { F.ph = 'strike'; F.t = 0; return; }
+                const a = { x1: f.x, y1: f.y, x2: cx + OFF[F.i], y2: F.peak.y + 260 + DY[F.i], t0: F.t };
+                a.x2 = Math.max(WORLD.minX || 0, Math.min(WORLD.width - 20, a.x2));
+                fx('orangetrail', a.x1, a.y1, a.x2, a.y2);
+                for (const t of foes) if (!t.cloakT && segDist(t.x, t.y, a) < 90) finHit(f, t, { dmg: 5, bkb: 14, kbg: 0.4, ang: Math.PI / 2 });   // anyone caught in the path is launched downward
+                f.x = a.x2; f.y = a.y2; F.segs.push(a); F.i++;
+            }
+            for (const a of F.segs) if (F.t - a.t0 > 60) for (const t of foes) if (!t.cloakT && segDist(t.x, t.y, a) < 120) { if (!F.frozen.has(t)) { F.frozen.add(t); fx('explosion', t.x, t.y, 22, 0.2, 'fire'); } }   // after 1 s the line sparks: a zone four times as thick freezes them for the rest of the move
+            if (F.t % 6 === 0) for (const a of F.segs) if (F.t - a.t0 > 60) fx('explosion', (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2, 18, 0.2, 'fire');
+            return;
+        }
+        if (F.ph === 'strike') {                                    // at the middle he teleports onto the crosshair: 2.5x melee knockback
+            if (F.t === 1) {
+                fx('orangetrail', f.x, f.y, F.cross.x, F.cross.y); f.x = F.cross.x; f.y = F.cross.y; fx('explosion', f.x, f.y, 90, 0.5, 'fire');
+                for (const t of foes) if (!t.cloakT && Math.hypot(t.x - f.x, t.y - f.y) < 230) { finHit(f, t, { dmg: 24, bkb: 32, kbg: 3, ang: Math.atan2(t.y - f.y, t.x - f.x) - 0.3, radial: true }); }
+            }
+            if (F.t >= 40) endFinisher();
+            return;
+        }
+    }
+    if (F.kind === 'drill') {
+        const aim = aimOf(f);
+        if (F.ph === 'free') {                                      // one second to pick the direction (everyone else is paused)
+            F.ang = Math.atan2(aim.y - f.y, aim.x - f.x); f.facing = Math.cos(F.ang) >= 0 ? 1 : -1;
+            f.x += Math.cos(F.ang) * 3; f.y += Math.sin(F.ang) * 3; f.vx = f.vy = 0;
+            fx('drillbit', f.x + Math.cos(F.ang) * 70, f.y + Math.sin(F.ang) * 70, 1, F.ang);
+            if (F.t >= 60) { F.ph = 'dash'; F.t = 0; F.cam = false; }
+            return;
+        }
+        if (F.ph === 'dash') {                                      // the drill grows to four times his size as he goes; one touch is a knockout
+            const size = 1 + Math.min(1, F.t / 40) * 1.7, spd = 26;
+            f.x += Math.cos(F.ang) * spd; f.y += Math.sin(F.ang) * spd; f.vx = f.vy = 0; f.grounded = false;
+            fx('drillbit', f.x + Math.cos(F.ang) * 70 * size, f.y + Math.sin(F.ang) * 70 * size, size, F.ang);
+            const R = 40 + size * 55, tx = f.x + Math.cos(F.ang) * 70 * size, ty = f.y + Math.sin(F.ang) * 70 * size;
+            for (const t of foes) if (!F.frozen.has(t) && Math.hypot(t.x - tx, t.y - ty) < R) { F.frozen.add(t); finHit(f, t, { dmg: 400, bkb: 140, kbg: 8, ang: F.ang }); fx('explosion', t.x, t.y, 60, 0.4, 'fire'); }
+            if (F.t >= 75 || f.x < -300 || f.x > WORLD.width + 300 || f.y < -900 || f.y > STAGE.y + 900) { f.x = Math.max(STAGE.x + 60, Math.min(STAGE.x + STAGE.width - 60, f.x)); f.y = Math.min(f.y, STAGE.y - 120); f.vx = f.vy = 0; F.frozen.clear(); endFinisher(); }
+            return;
+        }
+    }
+    if (F.ph === 'burst') {                                         // everyone else's finisher: a huge burst around them
+        if (F.t === 1) { fx('explosion', f.x, f.y, 90, 0.5, STYLE_OF[f.char]); for (const t of foes) if (!t.cloakT && Math.hypot(t.x - f.x, t.y - f.y) < 460) finHit(f, t, { dmg: 20, bkb: 30, kbg: 2.6, ang: -0.6, radial: true }); }
+        if (F.t >= 36) endFinisher();
+    }
+}
+
 export function step() {
     if (S.gameState === "playing") S.wallClock = (S.wallClock | 0) + 1;
     if (S.replay) { tickReplay(); return; }
@@ -7097,7 +7203,7 @@ export function step() {
     if (S.kcVis > 0) { S.kcVis--; S.screenShake = 0; }                                  // the final blow itself never shakes the screen
     if (S.kcPause > 0 && --S.kcPause === 0 && S.kcHold) { const h = S.kcHold; Object.assign(h.f, { x: h.x, y: h.y, vx: h.vx, vy: h.vy, hitstun: h.hitstun, px: h.x, py: h.y, ffT: 100 }); S.kcHold = null; }
     const held = S.kcPause > 0 ? [fighters[S.kcAtt], fighters[S.kcDef]] : null;          // frozen for the freeze: just these two
-    const frz = (f) => !!held && (f === held[0] || f === held[1]);
+    const frz = (f) => (!!held && (f === held[0] || f === held[1])) || (!!S.fin && ((S.fin.pause && f !== S.fin.f) || (S.fin.frozen && S.fin.frozen.has(f))));
     if (S.sudden && S.online !== 'guest' && (S.gameState === 'playing' || S.gameState === 'countdown')) { S.sdT = (S.sdT || 0) + 1; applySuddenBlast(S.sdT); }
     if (S.gameState === 'playing' && !S.demo && S.gameMode !== 'training') { recordFrame(); if (S.stats) { S.stats.frames++; if (viewerFighter()) S.stats.maxDmg = Math.max(S.stats.maxDmg, viewerFighter().damage || 0); } }
     const bubble = S.online !== 'guest' && items.length > 0;       // the clock bubble slows every projectile, item and ENEMY fighter inside it (not its owner or their team)
@@ -7113,6 +7219,7 @@ export function step() {
         if (f.throwFxT > 0 && f._upd) f.throwFxT--;
     }
 
+    if (S.fin) { if (S.gameState !== 'playing' || S.online === 'guest') endFinisher(); else tickFinisher(); }
     if (S.gameState === 'countdown') for (const f of fighters) if (f.entry) f.tickEntry();      // the entrance runs during the countdown
     if (S.online === 'guest') {
         guestSmooth();                                      // the host simulates; we only show what it sends
@@ -7210,3 +7317,6 @@ export {
 };
 export { applyKillCam, bulwarkRiposte, umbraEdge, pickUp, throwHeldItem, slowAt };
 export { botTech, grappleCan, grappleTick };
+
+/** training: fill the viewer's finisher meter (neutral melee then fires it) */
+export function fillFinisher() { const f = viewerFighter() || p1; if (f) f.fin = 100; }
