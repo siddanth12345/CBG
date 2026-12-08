@@ -533,7 +533,7 @@ for (const id in SP) {
     if (!sp || (sp.kind !== 'tp' && sp.kind !== 'dash') || sp.swing === 'BLINK') continue;
     const ang = sp.ang !== undefined ? sp.ang : Math.PI / 5;
     SWING['SP_' + id + '_S'] = {
-        type: 'BLINK', a: 1, b: sp.kind === 'dash' ? sp.frames : 9, w: sp.w || 110, h: sp.h || 72, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, multi: !!sp.multi, stun: sp.stun || 0, slam: sp.slam || 0, flow: sp.flow ? sp.dist / sp.frames : 0,
+        type: 'BLINK', a: 1, b: sp.kind === 'dash' ? sp.frames : 9, w: sp.w || 110, h: sp.h || 72, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, multi: !!sp.multi, stun: sp.stun || 0, slam: sp.slam || 0, dshv: !!sp.dshv, flow: sp.flow ? sp.dist / sp.frames : 0,
         path: sp.kind === 'dash' ? (k, f) => ({ x: f * (sp.w * 0.3), y: 0 }) : (k, f) => ({ x: f * (30 + 70 * k), y: 0 }),
         angle: (f) => f === 1 ? -ang : Math.PI + ang,
     };
@@ -701,7 +701,7 @@ class Fighter {
         this.bsN = 0;                       // Umbra: backstabs in a row while the cloak held (synced for the x1.25 chain counter)
         this.vulnT = 0;                     // Umbra after a missed up-melee: takes 2x damage and knockback while this runs
         this.burnT = 0; this.burnDmg = 3; this.burnBy = null;     // burning (Ember's roll): damage ticks while it lasts
-        this._drCarry = null; this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
+        this._drCarry = null; this._dsAtt = null; this._arcT = 0; this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
         this.fin = this.fin || 0;                        // finisher meter 0..100 (neutral melee at 100 fires the finisher)
         this.trapId = 0;                     // id of the bubble this fighter is trapped in (Tide's Bubble Trap)
         this.sx = null;                      // running character special: { k: 'burst'|'breath'|'pound'|'dash', t, ... }
@@ -939,6 +939,13 @@ class Fighter {
             if (a && a.active && !a.out && a.swing && a.attackTimer > 0 && a.stocks > 0 && !this.out) {
                 this.x = a.x + (a.facing || 1) * (a.swing.kindUp ? 0 : 62); this.y = a.y + (c.up ? -70 : c.down ? 70 : 0); this.vx = a.vx; this.vy = a.vy; this.grounded = false; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false;
             } else this._drCarry = null;
+        }
+        if (this._arcT > 0 && !this._hp) { this._arcT--; this.vx = this._arcVx; if (this.grounded) this._arcT = 0; }          // Piercing the Heavens: they fly back in a clean arc (as far as an uncharged Drill Break), then drop
+        if (this._dsAtt) {                                                              // Drill Storm: stuck to the drills (soft and flexible), carried down to the floor with them, then knocked up
+            const A = this._dsAtt; A.t++; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false;
+            if (A.t <= 14) { this.vx = this.vy = 0; this.grounded = false; this.x += Math.sin(A.t * 1.6) * 1.2; }
+            else if (A.t <= 20) { this.y = A.y0 + (A.gy - A.y0) * ((A.t - 14) / 6) ** 2; this.vx = this.vy = 0; }
+            else { this._dsAtt = null; this.y = A.gy; this.vx = (this.x >= A.by.x ? 1 : -1) * 2; this.vy = -15; this.hitstun = 46; this.grounded = false; fx('hit', this.x, this.y + this.height / 2, 22, -Math.PI / 2); S.screenShake = Math.max(S.screenShake, 7); audio.playHit(true); }
         }
         if (this.slamT > 0 && --this.slamT === 0 && this.hitstun > 0) {                 // driven straight down
             this.vx *= 0.15; this.vy = 26; this._slamD = 1; this.grounded = false; fx('hit', this.x, this.y, 18, Math.PI / 2); S.screenShake = Math.max(S.screenShake, 5);
@@ -1368,8 +1375,8 @@ class Fighter {
         this.activeHitbox = {
             x: this.x + p.x * reach, y: this.y + p.y * reach, w: sw.w * fl * (sw.type === 'J' ? 1.3 : 1), h: sw.h * (1 + (fl - 1) * 0.35) * (sw.type === 'J' ? 1.3 : 1),
             damage: dmg, bkb: sw.bkb * cm * (1 + 0.3 * dc), kbg: sw.kbg * cm * (1 + 0.3 * dc), angle: this.airDown ? Math.PI / 2 - 0.3 * this.facing : sw.angle(this.facing, this.grounded), radial: this.airDown ? false : !!sw.radial, type: sw.type,
-            carry: this.char === 'driller' && !this.grounded && !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), slam: sw.slam || 0, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
-            fixed: sw.cmb ? { vx: 0, vy: 0, hitstun: 36 } : sw.flow ? { vx: this.facing * sw.flow, vy: -1, hitstun: 8 } : (st && sw0.stages.indexOf(st) < sw0.stages.length - 1 && !st.pull) ? { vx: sw0.d * 3, vy: -1.5, hitstun: 10 } : null,       // the opening hits of a chain just hold the foe in place for the next one
+            carry: this.char === 'driller' && !this.grounded && !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), slam: sw.slam || 0, dshv: !!sw.dshv, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
+            fixed: sw.dshv ? { vx: 0, vy: 0, hitstun: 60 } : sw.cmb ? { vx: 0, vy: 0, hitstun: 36 } : sw.flow ? { vx: this.facing * sw.flow, vy: -1, hitstun: 8 } : (st && sw0.stages.indexOf(st) < sw0.stages.length - 1 && !st.pull) ? { vx: sw0.d * 3, vy: -1.5, hitstun: 10 } : null,       // the opening hits of a chain just hold the foe in place for the next one
         };
         if (st && st.twin) { const W = this.width || 44, Hh = this.height || 68, o = W * 1.5, sd = this.swing.d || 1; this.activeHitbox.rects = [{ x: this.x - o, y: this.y, w: W, h: Hh }, { x: this.x + o, y: this.y, w: W, h: Hh }]; this.activeHitbox.w = W * 4; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = this.y; }
         if (sw.type === 'J') this.setMove('J', 2);            // J only counters while its swing is live
@@ -1409,7 +1416,7 @@ class Fighter {
                     damage: last ? sp.lastDmg : sp.hitDmg, bkb: last ? sp.lastBkb : 0, kbg: last ? sp.lastKbg : 0,
                     angle: last && sp.sideAng !== undefined ? (this.facing > 0 ? -sp.sideAng : Math.PI + sp.sideAng) : -Math.PI / 2 + this.facing * 0.35,
                     sprawl: !!(last && sp.sprawl),
-                    fixed: last ? null : { vx: this.facing * 1.5, vy: -sp.vy, hitstun: 14 },
+                    fixed: last ? (sp.arc ? { vx: this.facing * sp.arc / 34, vy: -10, hitstun: 60 } : null) : { vx: this.facing * 1.5, vy: -sp.vy, hitstun: 14 }, arc: last && sp.arc ? this.facing * sp.arc / 34 : 0,
                 };
                 fx('spiral', this.x, this.y);
             }
@@ -1495,10 +1502,10 @@ class Fighter {
             this.activeMove = { type: 'SPIRAL', t: 3 };
             this.vx = 0;
             const pt = x.t - sp.windup, n = sp.hits || 1, ev = sp.every || 6;
-            if (sp.sphere && x.t === 1) fx('drillstorm', this.x, this.y, STAGE.width * sp.w, 54, idxOf(this));          // thin black drills visibly grow out of him during the wait
+            if (sp.sphere && x.t === 1) fx('drillstorm', this.x, this.y, 1520 * sp.w, 54, idxOf(this));          // thin black drills visibly grow out of him during the wait
             if (sp.pillars && pt === 0) this.spawnPillars(sp.pillars);
             if (!sp.pillars && pt >= 0 && pt < n * ev && pt % ev === 0) {
-                const w = STAGE.width * sp.w, feet = this.y + this.height / 2;
+                const w = (sp.sphere ? 1520 : STAGE.width) * sp.w, feet = this.y + this.height / 2;
                 const cx = x.tx !== null ? x.tx : this.x + (sp.centred ? 0 : f * (sp.off || 0)), cy = x.ty !== null ? x.ty : sp.sphere ? this.y : feet - sp.h / 2;
                 if (sp.sphere) S.screenShake = Math.max(S.screenShake, 8);
                 this.swingHitSet = new Set();
@@ -1522,8 +1529,9 @@ class Fighter {
                         fx('gust', cx, feet, R * 0.35, 0, 'water');
                     }
                 } else {
-                    this.activeHitbox = { x: cx, y: cy, w, h: sp.sphere ? w : sp.h, type: 'SPIRAL', ttl: 4, multi: true, mirror: true, radial: !!sp.radial, stun: sp.stun || 0, slam: sp.slam || 0,
-                        pull: sp.pull || 0, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, angle: sp.ang };
+                    this.activeHitbox = { x: cx, y: cy, w, h: sp.sphere ? w : sp.h, type: 'SPIRAL', ttl: 4, multi: !sp.sphere, mirror: true, radial: !!sp.radial, stun: sp.stun || 0, slam: sp.slam || 0,
+                        pull: sp.pull || 0, attach: !!sp.sphere, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, angle: sp.ang };
+                    if (x.cnt && x.cnt.stocks > 0) { const q = x.cnt; x.cnt = null; q.invincibleTimer = 0; launch(this, q, { ...this.activeHitbox }); }
                     const st = STYLE_OF[this.char];
                     if (sp.h >= 150) fx('pillar', cx, cy + sp.h / 2, w, sp.h, st + '!@'); else fx('stomp', cx, cy + sp.h / 2, w, 0, st + '@');
                     if (sp.armor || sp.dmg >= 24) fx('quake', cx, cy + sp.h / 2, w, 0, st + '@');
@@ -1719,6 +1727,15 @@ class Fighter {
                     if (sp.rebound) { this.vx = -x.d * sp.rebound; this.vy = -5; this.grounded = false; }
                 }
             } else { this.sx = null; this.armorT = Math.min(this.armorT, 2); }
+            if (this.char === 'driller' && this._dshVic) {
+                const V = this._dshVic;
+                if (x.t <= sp.frames + 1 && this.sx === x) { for (const v of V) { if (v.stocks <= 0) { V.delete(v); continue; } if (!v._hp) { v.vx = 0; v.vy = 0; v.hitstun = Math.max(v.hitstun, 12); } } }
+                else {                                            // the dash is over: every held foe flies in a calculated arc to where the Driller stopped
+                    const T = 26, g = WORLD.gravity;
+                    for (const v of V) { if (v.stocks <= 0) continue; v._hp = null; v.vx = (this.x - v.x) / T; v.vy = (this.y - v.y) / T - 0.5 * g * (T + 1); v.hitstun = T + 8; v.grounded = false; v.slamT = 0; }
+                    V.clear();
+                }
+            }
         } else if (x.k === 'roll') {
             const sp = spec(this.char, 'S'), st = STYLE_OF[this.char];
             if (x.ph === 'charge') {
@@ -2216,7 +2233,7 @@ class Fighter {
     }
     startDash(d, sp, c = 0) {
         this.facing = d;
-        this.startSx('dash', 0, { d, c });
+        this._dshVic = null; this.startSx('dash', 0, { d, c });
         this.setMove('BLINK', sp.frames + 3);
         if (sp.armor) this.armorT = sp.frames + 6;
         this.attackKind = d > 0 ? 'SIDE_RIGHT' : 'SIDE_LEFT';
@@ -4777,7 +4794,7 @@ function tideMeleeFx(f, e) {
 /** every melee hit freezes only the victim for 0.3 s (18 frames); the velocity they were launched with is kept and released afterwards */
 function hitPause(def, hb, att) {
     if (S.race && S.match && S.match.race) return;                                  // races: no hit pause either
-    if (!hb || !hb.type || S.kcVis > 0 || def.stocks <= 0 || def.frozenBot) return;
+    if (!hb || !hb.type || hb.attach || S.kcVis > 0 || def.stocks <= 0 || def.frozenBot) return;
     // If already in hit-pause, keep remaining frames (don't stack another 0.3 s — was causing stutter lag)
     if (!def._hp) def._hp = { n: 18, vx: def.vx, vy: def.vy };
     else { def._hp.vx = def.vx; def._hp.vy = def.vy; }
@@ -4792,6 +4809,7 @@ function launch(attacker, defender, hb) {
     if (swingHit) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * 3, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0 && !(swungAtk(attacker) && defender.isRolling)) return; // protected fighters cannot take damage (a swung melee goes through a roll)
+    if (attacker && defender && attacker !== defender && defender.char === 'driller' && defender.sx && defender.sx.k === 'pound' && !hb.finisher && defender.stocks > 0 && defender.sx.t <= spec('driller', 'DG').windup + 2) { defender.sx.cnt = attacker; defender.armorT = Math.max(defender.armorT, 4); return; }        // Drill Storm counters every move: the hit is negated and the storm catches the attacker
     if (S.sdNoDmg) hb = { ...hb, damage: 0 };                       // timer sudden death: hits do not add percent
     if (attacker && attacker !== defender && attacker.char === 'umbra' && attacker.zv === 'UG') attacker._ugHit = true;
     if (defender && defender.vulnT > 0 && attacker !== defender) hb = { ...hb, damage: (hb.damage || 0) * 1.25, bkb: (hb.bkb || 0) * 1.1, kbg: (hb.kbg || 0) * 1.1 };      // Umbra's open guard after a missed up-melee: 1.25x damage, 1.1x knockback
@@ -4843,7 +4861,10 @@ function launch(attacker, defender, hb) {
         return;
     }
     if (hb.carry && defender && attacker !== defender && !defender._drCarry) defender._drCarry = { by: attacker, up: hb.angle < -1.2 && hb.angle > -1.9, down: hb.angle > 1.2 && hb.angle < 1.9 };      // Driller (in the air): the foe stays on the drill
-    if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
+    if (hb.arc && defender && attacker !== defender) { defender._arcT = 34; defender._arcVx = hb.arc; }
+    if (hb.dshv && defender && attacker !== defender) { (attacker._dshVic = attacker._dshVic || new Set()).add(defender); }
+    if (hb.attach && defender && attacker !== defender) { defender._dsAtt = { by: attacker, t: 0, y0: defender.y, gy: surfaceBelow(defender.x, defender.y + defender.height / 2) - defender.height / 2 }; defender.vx = defender.vy = 0; defender.hitstun = 40; defender.grounded = false; }
+    else if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
     if (hb.sprawl && defender && attacker !== defender) defender._sprawl = 1;                     // ...or left lying on their backs once the knockback ends
     if (hb.phoenix && attacker !== defender) { defender.invincibleTimer = Math.max(defender.invincibleTimer, 60); defender.ghostT = 60; }   // hit by the rockets / the last 5 frames of the dash: 1 s of invincibility
     if (attacker && attacker.aiMove && !attacker.aiMove.hit && attacker !== defender) { attacker.aiMove.hit = true; const e = aiStats[attacker.level] && aiStats[attacker.level][attacker.char + ':' + attacker.aiMove.slot]; if (e) e.hit += (attacker.char === 'ember' && attacker.aiMove.slot === 'S') ? 1.5 : 1; }
@@ -4949,7 +4970,7 @@ function launch(attacker, defender, hb) {
     // visual only: same hit, fewer particles when KB is huge (was Math.floor(kbForce) which could be 40+)
     createParticles(defender.x, defender.y, '#f59e0b', Math.min(12, Math.max(4, Math.floor(kbForce * 0.35))));
     fx('hit', defender.x, defender.y, kbForce, hb.angle);
-    startKillCam(attacker, defender, swingHit);
+    if (!(hb.attach || hb.slam || hb.pull || hb.dshv)) startKillCam(attacker, defender, swingHit);          // moves that pull or drive foes down never get a final blow
     if (!(S.kcVis > 0)) S.screenShake = shk;
 }
 

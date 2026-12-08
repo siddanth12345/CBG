@@ -390,7 +390,7 @@ export class Effects {
             }
             g.userData.wind = wind;
         }
-        g.position.copy(pos); g.position.z += 10; g.rotation.z = ang; g.scale.setScalar(size); g.renderOrder = 8;
+        g.position.copy(pos); g.position.z += 10; g.rotation.z = -ang; g.scale.setScalar(size); g.renderOrder = 8;
         this.scene.add(g);
         this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { const sp = fin ? 0.5 + size * 0.5 : 0.6; g.children[0].rotation.x += sp; if (g.userData.wind) g.userData.wind.forEach((w, i) => { w.rotation.x += sp * (1 + i * 0.12); }); }, free: () => { g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); } });
     }
@@ -527,31 +527,35 @@ export class Effects {
                     this.ring(pos, 10, 260, 0.5, '#38bdf8', 'screen');
                     if (!lowGfx()) { this.star(pos, 120, '#7dd3fc', 0.46, 4); this.sparks(pos, '#e0f2fe', 36, 520, 0.6); }
                     break;
-                case 'drillstorm': {     // a = reach (px), b = life frames: thin black drills grow out of the Driller (the wait), fully extend, then go soft and whip down (the slam)
-                    const R = Math.max(70, (e.a || 200) * 0.9), dur = Math.max(0.6, (e.b || 54) / 60), N = lowGfx() ? 8 : 14, SEG = 7, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6;
-                    const blk = new THREE.MeshBasicMaterial({ color: 0x050507, toneMapped: false }), segGeo = new THREE.CylinderGeometry(1.5, 1.5, 1, 5), tipGeo = new THREE.ConeGeometry(5, 20, 6);
-                    const rim = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false, transparent: true, opacity: 0.9 });
-                    const ch = [], up = new THREE.Vector3(0, 1, 0);
+                case 'drillstorm': {     // a = reach (px), b = life frames: long black drill bits grow out of the Driller (the wait), fully extend, go soft and flexible, then whip down exactly when the slam lands
+                    const R = Math.max(70, (e.a || 200) * 0.9), dur = Math.max(0.8, (e.b || 54) / 60), N = lowGfx() ? 8 : 14, SEG = 9, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6;
+                    const blk = new THREE.MeshBasicMaterial({ color: 0x050507, toneMapped: false }), rim = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false, transparent: true, opacity: 0.9 });
+                    const BR = 5.5, TR = 0.5, geos = [];                                             // a drill bit: thick at the shoulder, tapering to a needle point
+                    for (let k = 0; k < SEG; k++) geos.push(new THREE.CylinderGeometry(BR + (TR - BR) * (k + 1) / SEG, BR + (TR - BR) * k / SEG, 1, 7));
+                    const thr = new THREE.TorusGeometry(1, 0.16, 3, 9);
+                    const ch = [], up = new THREE.Vector3(0, 1, 0), zz = new THREE.Vector3(0, 0, 1);
                     for (let i = 0; i < N; i++) {
                         const y = 1 - (i + 0.5) / N * 2, rr = Math.sqrt(1 - y * y), th = i * 2.399963, d = new THREE.Vector3(Math.cos(th) * rr, y, Math.sin(th) * rr * 0.5).normalize();
-                        const segs = []; for (let k = 0; k < SEG; k++) { const m = new THREE.Mesh(segGeo, blk); g.add(m); segs.push(m); }
-                        const tip = new THREE.Mesh(tipGeo, blk); g.add(tip); const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.7, 4, 10), rim); g.add(ring);
-                        ch.push({ d, segs, tip, ring, ph: Math.random() * 6, perp: new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize() });
+                        const segs = [], threads = []; for (let k = 0; k < SEG; k++) { const m = new THREE.Mesh(geos[k], blk); g.add(m); segs.push(m); const t1 = new THREE.Mesh(thr, rim); g.add(t1); threads.push(t1); }
+                        ch.push({ d, segs, threads, ph: Math.random() * 6, perp: new THREE.Vector3().crossVectors(d, zz).normalize() });
                     }
                     this.scene.add(g); this.ring(pos, 6, R * 0.8, 0.3, '#fbbf24', 'screen');
-                    const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, pts = Array.from({ length: SEG + 1 }, () => new THREE.Vector3()), a = new THREE.Vector3(), q = new THREE.Quaternion();
+                    const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, pts = Array.from({ length: SEG + 1 }, () => new THREE.Vector3()), a = new THREE.Vector3();
                     this.timed.push({ obj: g, t: 0, dur, step: (u) => {
-                        const tt = u * dur, ext = sm(tt / 0.3), soft = sm((tt - 0.3) / 0.25), slam = sm((tt - 0.5) / 0.15), fade = tt > 0.7 ? Math.max(0, 1 - (tt - 0.7) / (dur - 0.7)) : 1;
+                        const tt = u * dur, ext = sm(tt / 0.3), soft = sm((tt - 0.3) / 0.2), slam = sm((tt - 0.533) / 0.1), fade = tt > 0.68 ? Math.max(0, 1 - (tt - 0.68) / (dur - 0.68)) : 1;
                         for (const c of ch) {
                             for (let k = 0; k <= SEG; k++) {
-                                const f = k / SEG, w = Math.sin(tt * 16 + f * 7 + c.ph) * soft * R * 0.16 * f;
+                                const f = k / SEG, w = Math.sin(tt * 16 + f * 7 + c.ph) * soft * R * 0.2 * f;
                                 pts[k].copy(c.d).multiplyScalar(R * 1.15 * ext * f).addScaledVector(c.perp, w); pts[k].y -= slam * f * f * R * 1.1;
                             }
-                            for (let k = 0; k < SEG; k++) { const m = c.segs[k]; a.subVectors(pts[k + 1], pts[k]); const L = a.length() || 0.01; m.position.copy(pts[k]).addScaledVector(a, 0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(up, a.normalize()); }
-                            a.subVectors(pts[SEG], pts[SEG - 1]).normalize(); c.tip.position.copy(pts[SEG]); c.tip.quaternion.setFromUnitVectors(up, a); c.ring.position.copy(pts[SEG]).addScaledVector(a, -9); c.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), a); c.tip.visible = c.ring.visible = ext > 0.05;
+                            for (let k = 0; k < SEG; k++) {
+                                const m = c.segs[k]; a.subVectors(pts[k + 1], pts[k]); const L = a.length() || 0.01;
+                                m.position.copy(pts[k]).addScaledVector(a, 0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(up, a.normalize()); m.visible = ext > 0.02;
+                                const t1 = c.threads[k]; t1.position.copy(m.position); t1.quaternion.setFromUnitVectors(zz, a); t1.rotateX(0.5); t1.scale.setScalar(BR + (TR - BR) * (k + 0.5) / SEG + 0.8); t1.visible = m.visible;
+                            }
                         }
                         g.scale.setScalar(fade > 0.05 ? 1 : 0.001); rim.opacity = 0.9 * fade;
-                    }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); blk.dispose(); rim.dispose(); } });
+                    }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); thr.dispose(); blk.dispose(); rim.dispose(); } });
                     break;
                 }
                 case 'drillball': {      // a = diameter: mini drills burst out of the Driller in a 3D ball (also toward / away from the screen)
