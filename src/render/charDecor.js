@@ -136,6 +136,34 @@ const BUILD = {
         for (const s of [-1, 1]) { const e = c.M(new THREE.BoxGeometry(3.6, 0.9, 0.8), glowMat('#fde047', 2.2, 1)); e.rotation.z = -s * 0.25; e.position.set(s * 3.4, 10.4, 8.6); m.head.add(e); }
         m.decor.emit = { rate: 10, move: 1.2, n: [1, 2], cols: ['#4c1d95', '#7c3aed', '#1e1b4b'], geo: 'sphere', size: [2, 4.5], life: [0.5, 1.0], up: 10, back: 18, spread: 12, y: [-16, 24], grav: 0, normal: true, alt: { cols: ['#c4b5fd'], size: [0.7, 1.3], every: 3 } };
     },
+    driller(m, c) {
+        m.halo.visible = false;
+        const hairM = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.55, metalness: 0.05 });
+        const hairHi = new THREE.MeshStandardMaterial({ color: '#60a5fa', roughness: 0.5 });
+        const cap = c.M(new THREE.SphereGeometry(10.4, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairM); cap.position.set(0, 12.2, -0.6); m.head.add(cap);      // a close hair cap...
+        for (let i = 0; i < 9; i++) {                                                                                       // ...with sharp swept-back spikes
+            const a = (i - 4) / 4, sp = c.M(new THREE.ConeGeometry(2.8 - Math.abs(a) * 0.7, 19 - Math.abs(a) * 4, 5), i % 3 === 1 ? hairHi : hairM);
+            const g = c.G(m.head, a * 7.6, 18.4 - Math.abs(a) * 2.6, -1.2 - Math.abs(a) * 1.4); g.rotation.set(-0.95 - Math.abs(a) * 0.2, 0, -a * 0.7); sp.position.y = 6.5; g.add(sp);
+        }
+        const lens = c.M(new THREE.CylinderGeometry(4.6, 4.6, 0.9, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#f97316').multiplyScalar(1.5), toneMapped: false })); lens.rotation.x = Math.PI / 2; lens.position.set(0.8, 11, 9.9); m.head.add(lens);   // one hexagonal orange lens, no frame
+        const glint = c.M(new THREE.BoxGeometry(3.2, 0.7, 0.4), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); glint.position.set(-0.8, 12.6, 10.5); glint.rotation.z = 0.25; m.head.add(glint);
+        // the jacket (in the player's team colour): sharp, dramatic and streaming backward
+        const jM = new THREE.MeshStandardMaterial({ color: new THREE.Color(m.baseColor || '#ef4444'), roughness: 0.55, metalness: 0.1, side: THREE.DoubleSide, emissive: new THREE.Color(m.baseColor || '#ef4444').multiplyScalar(0.25) });
+        for (const [w, len, x, y] of [[15, 56, 0, 17], [9, 70, -6, 16], [9, 70, 6, 16], [6, 48, -11, 15], [6, 48, 11, 15], [4, 84, 0, 12], [4, 62, -3.5, 12], [4, 62, 3.5, 12]]) c.trailer(m.torso, w, len, x, y, -8.6, jM, 'cape');
+        for (const sd of [-1, 1]) {
+            const sh = c.M(new THREE.ConeGeometry(3.6, 15, 4), c.trim); const g = c.G(m.torso, sd * 12.4, 16.5, -2); g.rotation.set(-0.4, 0, sd * -1.25); sh.position.y = 7; g.add(sh);               // shoulder blades of the jacket
+            const co = c.M(new THREE.ConeGeometry(2.6, 14, 4), jM); const g2 = c.G(m.torso, sd * 5.8, 19, 3); g2.rotation.set(-0.2, 0, sd * -0.5); co.position.y = 6; g2.add(co);        // the sharp collar
+            const sw = c.M(new THREE.TorusGeometry(2.8, 0.45, 5, 12), glowMat('#ffffff', 1.2, 0.8)); sw.position.set(sd * 6, 8, 9); sw.rotation.y = 0.2; m.torso.add(sw);
+        }
+        // the drill arm: a silver bit with amber ridges and a soft amber glow, spinning
+        const dr = c.G(m.armR.wr, 0, -4, 0); dr.rotation.x = Math.PI;
+        const silver = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.28 });
+        const bit = c.M(new THREE.ConeGeometry(5.2, 26, 12), silver); bit.position.y = 13; dr.add(bit);
+        for (let i = 0; i < 4; i++) { const rg = c.M(new THREE.TorusGeometry(4.6 - i * 1.0, 0.65, 5, 14), glowMat('#fbbf24', 1.6, 0.95)); rg.rotation.x = Math.PI / 2; rg.position.y = 4 + i * 5.2; dr.add(rg); }
+        const aura = new THREE.Mesh(new THREE.ConeGeometry(7.4, 30, 12), glowMat('#f59e0b', 1.2, 0.22)); aura.position.y = 14; dr.add(aura);
+        m.decor.spin.push({ g: dr, ax: 'y', sp: 9 });
+        m.decor.emit = { rate: 7, move: 1.0, n: [1, 2], cols: ['#fbbf24', '#fde68a', '#e2e8f0'], geo: 'streak', size: [1, 2.6], life: [0.15, 0.3], up: 0, back: 8, spread: 12, y: [-8, 22], grav: 0, jitter: 60 };
+    },
     terra(m, c) {
         m.halo.visible = false;
         { const g = c.G(m.armR.wr, 0, -6, 0); const rk = c.M(new THREE.DodecahedronGeometry(5, 0), c.armor); rk.scale.set(1.15, 0.95, 1); g.add(rk); const rk2 = c.M(new THREE.DodecahedronGeometry(2.6, 0), c.armorDark); rk2.position.set(3.4, 2.2, 2.4); g.add(rk2); g.visible = false; m.tRock = g; }      // the rock in his fist during melees

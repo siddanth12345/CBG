@@ -1,8 +1,9 @@
+import { drillerSVG } from './story/driller.js';
 // Playable characters. All share the same hitboxes and moves; they differ in walk speed, a few special
 // tunings, their model and how their melee animations look. Team / FFA colours still drive the glow and
 // armour tint, so `look` only adds shape, props and a suit/trim palette.
 import { SP } from './specials.js';
-export const CHAR_IDS = ['luminent', 'bulwark', 'zephyr', 'ember', 'tide', 'volt', 'umbra', 'terra'];
+export const CHAR_IDS = ['luminent', 'bulwark', 'zephyr', 'ember', 'tide', 'volt', 'umbra', 'terra', 'driller'];
 export const DEFAULT_CHAR = 'luminent';
 
 export const CHARS = {
@@ -54,12 +55,18 @@ export const CHARS = {
         look: { suit: 0x292524, trim: 0xa8a29e, head: 'rocks', weapon: 'fist', anim: 'heavy', extra: 'rocks' },
         art: { skin: '#a8a29e', feature: 'rocks' },
     },
+    driller: {
+        id: 'driller', name: 'The Driller', role: 'Bruiser', walk: 1.0, orb: 1.0, blink: 1.0, scale: 1.0,
+        desc: 'A human who took the break\'s power for himself. Spiky blue hair, one orange hexagonal lens, a long sharp jacket in his team colour streaming out behind him, and a silver drill for a right arm. Every melee is a string of hits; his specials pierce, pin and slam.',
+        look: { suit: 0x1f2937, trim: 0xcbd5e1, head: 'none', weapon: 'fist', anim: 'palm', extra: 'none' },
+        art: { skin: '#f6dfcd', feature: 'goggle' },
+    },
 };
 
 // knockback taken scales with speed: the slowest walker (Terra) takes 0.6x, the fastest (Zephyr) 1.5x, proportional in between.
 // jumps in the air: 3 minimum, 5 maximum (Luminent and Bulwark 4); slow tanks recover worst, the fastest has the most.
-const BAL_KB = { terra: 1.7, ember: 0.7, umbra: 0.8, bulwark: 1.1, tide: 0.76, volt: 0.58, zephyr: 0.95 };      // bot round-robin 2026-11-18 (hard vs hard, 28 each): Terra .84, Luminent .55, Bulwark .55, Zephyr .48, Ember .38, Umbra .36, Tide .32, Volt .21 -> retuned; previous round-robin 2026-11-10 (hard vs hard, 20 each): Terra .80, Bulwark .75, Luminent .70, Tide .60, Umbra .38, Zephyr .33, Ember .25, Volt .23
-const JUMPS = { luminent: 4, bulwark: 4, zephyr: 5, ember: 4, tide: 4, volt: 4, umbra: 4, terra: 3 };
+const BAL_KB = { terra: 1.7, ember: 0.7, umbra: 0.8, bulwark: 1.1, tide: 0.76, volt: 0.58, zephyr: 0.95, driller: 1.0 };      // bot round-robin 2026-11-18 (hard vs hard, 28 each): Terra .84, Luminent .55, Bulwark .55, Zephyr .48, Ember .38, Umbra .36, Tide .32, Volt .21 -> retuned; previous round-robin 2026-11-10 (hard vs hard, 20 each): Terra .80, Bulwark .75, Luminent .70, Tide .60, Umbra .38, Zephyr .33, Ember .25, Volt .23
+const JUMPS = { luminent: 4, bulwark: 4, zephyr: 5, ember: 4, tide: 4, volt: 4, umbra: 4, terra: 3, driller: 4 };
 for (const c of Object.values(CHARS)) {
     const w = c.walk;
     c.kb = Math.round((w < 1 ? 1 - 0.4 * (1 - w) / 0.38 : 1 + 0.5 * (w - 1) / 0.35) * 1000) / 1000;
@@ -137,6 +144,14 @@ export const BRIEF = {
         DA: ['Landslide', 'In the air, down F is one heavy drop. Knockback is soft.'],
         M: ['Rock Melees', 'Side (ground or air): a haymaker with a rock in his fist. Running side: a body slam on the floor that launches everyone near him. Backward: a spin with a much larger rock. Up: an uppercut. Down on the ground: a stomp with a shockwave both ways. Down in the air: he turns to face the screen, holds a rock overhead, flips and slams it down onto the foe. Neutral melee still throws a rock.'],
     },
+    driller: {
+        N: ['Spiral Bullet', 'Hold F for a golden drill-bit bullet, twice as fast as a core. Charging only adds damage. Light knockback; it passes through shields doing damage, with no knockback and without breaking the shield.'],
+        S: ['Drill Break', 'Tap side F: a forward dash with the drill out. Foes it hits float up a little, then are driven straight down.'],
+        U: ['Piercing the Heavens', 'Tap up F: an uppercut that launches you up, with no landing lag if it misses. Everyone it hits is dragged up with you, then knocked to the side and left sprawled on their backs (1.5 s to get up, 0.5 s under the map).'],
+        DG: ['Drill Storm', 'On the ground, down F: a 1 s wind-up where he cannot act, then mini drills burst out in a ball a quarter of the stage wide. Foes inside are slammed to the floor.'],
+        DA: ['Underground', 'In the air, down F: spin the drill straight down. Small hits on the way and a final impact with no knockback.'],
+        M: ['Drill Melees', 'Forward (ground and air): a spinning drill, hit after hit. Running forward: repeated forward drill thrusts. Backward: a kick flurry (no drill). Up: a drill uppercut in a few hits with pauses. Down on the ground: he drills the floor and a small wind pulls foes in toward him. Neutral melee fires the finisher when the meter is full.'],
+    },
 };
 export const brief = (id) => BRIEF[id] || BRIEF.luminent;
 const SLOT_LABEL = [['Hold F', 'N'], ['Side F', 'S'], ['Up F', 'U'], ['Down F (ground)', 'DG'], ['Down F (air)', 'DA'], ['Neutral melee', 'M'], ['Landing', 'L']];
@@ -154,6 +169,7 @@ export const setMyChar = (id) => { if (!CHARS[id]) return; try { localStorage.se
 
 /** half-profile portrait (SVG) in the given accent colour: shoulders, a side-on head and the character's feature */
 export function portraitSVG(id, accent = '#22d3ee') {
+    if (id === 'driller') return drillerSVG('#f59e0b', '#ef4444');
     const c = charOf(id), a = c.art;
     const F = {
         crest: `<path d="M64 26 L96 8 L98 38 Z" fill="#334155"/><path d="M70 22 L94 14" stroke="${accent}" stroke-width="3"/>`,

@@ -2,7 +2,7 @@
 // drawn here in 3D, the `fxEvents` it emits become sparks, flashes and rings, and
 // animation-driven effects (slash crescents, punch rings, dash ghosts) are spawned by
 // the fighter models through the small API at the bottom of this class.
-import { getReduceFlash, lowGfx } from '../gfx.js';
+import { getReduceFlash, lowGfx, getNoFx } from '../gfx.js';
 import * as THREE from 'three';
 import { S, p1, fighters, particles, shockwaves, koBeams, fxEvents, mouse, orbs, CHARGE_MAX, BLAST_ZONES } from '../gameCore.js';
 import { wx, wy, clamp01, lerp, smooth, D2R } from './space.js';
@@ -11,7 +11,7 @@ import { FireTrail } from './fireTrail.js';
 import { buildSword } from './swordModel.js';
 
 // colours per character style (main, bright)
-const PAL = { core: ['#a78bfa', '#ede9fe'], iron: ['#94a3b8', '#e2e8f0'], wind: ['#6ee7b7', '#ecfdf5'], fire: ['#fb923c', '#fde047'], water: ['#38bdf8', '#e0f2fe'], volt: ['#facc15', '#fef9c3'], dark: ['#7c3aed', '#c4b5fd'], rock: ['#a8a29e', '#d6d3d1'] };
+const PAL = { drill: ['#f59e0b', '#fde68a'], core: ['#a78bfa', '#ede9fe'], iron: ['#94a3b8', '#e2e8f0'], wind: ['#6ee7b7', '#ecfdf5'], fire: ['#fb923c', '#fde047'], water: ['#38bdf8', '#e0f2fe'], volt: ['#facc15', '#fef9c3'], dark: ['#7c3aed', '#c4b5fd'], rock: ['#a8a29e', '#d6d3d1'] };
 const pal = (c) => PAL[String(c || 'core').replace(/[!@]/g, '')] || PAL.core;
 
 const ADD = THREE.AdditiveBlending;
@@ -353,6 +353,25 @@ export class Effects {
         }, free: () => { mat.dispose(); } });
     }
 
+    /** a ball of mini drills: cones on a fibonacci sphere, shooting out then holding, then fading */
+    drillBall(pos, dia, life) {
+        const g = new THREE.Group(), N = lowGfx() ? 26 : 56, R = dia / 2, coneGeo = new THREE.ConeGeometry(R * 0.07, R * 0.34, 8), ridgeGeo = new THREE.TorusGeometry(R * 0.045, R * 0.008, 4, 10);
+        const silver = new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false, transparent: true }), amber = new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false, transparent: true });
+        const items = [];
+        for (let i = 0; i < N; i++) {
+            const y = 1 - (i + 0.5) / N * 2, rr = Math.sqrt(1 - y * y), th = i * 2.399963, dir = new THREE.Vector3(Math.cos(th) * rr, y, Math.sin(th) * rr);
+            const h = new THREE.Group(); const c = new THREE.Mesh(coneGeo, silver); c.position.y = R * 0.17; h.add(c);
+            const t = new THREE.Mesh(ridgeGeo, amber); t.rotation.x = Math.PI / 2; t.position.y = R * 0.1; h.add(t);
+            h.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); h.userData.dir = dir; g.add(h); items.push(h);
+        }
+        g.position.copy(pos); g.position.z += 4; g.renderOrder = 8; this.scene.add(g);
+        this.timed.push({ obj: g, t: 0, dur: life, step: (u) => {
+            const out = Math.min(1, u / 0.25), e = 1 - Math.pow(1 - out, 3), fade = u > 0.7 ? 1 - (u - 0.7) / 0.3 : 1;
+            for (const h of items) { h.position.copy(h.userData.dir).multiplyScalar(R * 0.62 * e); h.scale.setScalar(0.4 + 0.6 * e); h.rotateY(0.5); }
+            silver.opacity = amber.opacity = fade;
+        }, free: () => { silver.dispose(); amber.dispose(); coneGeo.dispose(); ridgeGeo.dispose(); } });
+    }
+
     /** solid drill: silver cone with amber ridges and a soft amber glow; size is a multiplier on a ~110 px base */
     drillBit(pos, size, ang, life) {
         const g = new THREE.Group();
@@ -466,6 +485,7 @@ export class Effects {
     #consumeEvents() {
         // No Array.shift() — O(n²) drains caused late-match lag when events piled up
         const queue = fxEvents;
+        if (getNoFx()) { queue.length = 0; return; }
         if (queue.length > 28) {                                       // too many at once: drop the small stuff first, never the big set pieces (this used to swallow one of Ember's two pillars)
             const DROP = new Set(['hit', 'trail', 'burn', 'gust', 'ember', 'flame', 'spiral', 'lspiral', 'zigzag', 'heal', 'pickup', 'poolmove']);     // only these repeat so much that losing some is fine: shields, blocks, counters, KOs, explosions are never skipped
             for (let i = 0; i < queue.length && queue.length > 28; i++) if (DROP.has(queue[i].type)) { queue.splice(i, 1); i--; }
@@ -496,15 +516,18 @@ export class Effects {
                     this.ring(pos, 10, 260, 0.5, '#38bdf8', 'screen');
                     if (!lowGfx()) { this.star(pos, 120, '#7dd3fc', 0.46, 4); this.sparks(pos, '#e0f2fe', 36, 520, 0.6); }
                     break;
+                case 'drillball': {      // a = diameter: mini drills burst out of the Driller in a 3D ball (also toward / away from the screen)
+                    this.drillBall(pos, e.a || 600, 0.9); this.ring(pos, 10, (e.a || 600) * 0.5, 0.4, '#f59e0b', 'screen'); break;
+                }
                 case 'drillbit': {       // a = size multiplier, b = angle (rad): a solid silver drill with amber spiral ridges (the Driller's finisher)
                     this.drillBit(pos, e.a || 1, e.b || 0, e.c === 'life' ? 0.5 : 0.07); break;
                 }
                 case 'cross': {          // the finisher crosshair (red)
-                    this.ring(pos, 30, 30, 0.07, '#ef4444', 'screen'); this.ring(pos, 12, 12, 0.07, '#fecaca', 'screen'); this.star(pos, 46, '#ef4444', 0.07, 4); break;
+                    this.ring(pos, 90, 90, 0.07, '#ef4444', 'screen'); this.ring(pos, 56, 56, 0.07, '#ef4444', 'screen'); this.ring(pos, 22, 22, 0.07, '#fecaca', 'screen'); this.star(pos, 150, '#ef4444', 0.07, 4); break;
                 }
                 case 'orangetrail': {    // a = destination x, b = destination y: the orange streak a teleporting fighter leaves
                     const to = new THREE.Vector3(wx(e.a), wy(e.b), 0);
-                    for (let i = 0; i <= 14; i++) this.sparks(pos.clone().lerp(to, i / 14), i % 2 ? '#fb923c' : '#fde047', 3, 90, 0.9);
+                    for (let i = 0; i <= 40; i++) { const q = pos.clone().lerp(to, i / 40); this.ring(q, 10, 26, 0.9, i % 2 ? '#fb923c' : '#fde047', 'screen'); if (i % 2) this.sparks(q, '#fb923c', 3, 120, 0.9); }
                     this.ring(pos, 6, 90, 0.3, '#fb923c', 'screen'); this.ring(to, 6, 110, 0.3, '#fde047', 'screen'); break;
                 }
                 case 'stomp': {          // a = width of the shockwave, b = facing (0 = both ways)

@@ -3,7 +3,7 @@ import { charOf, getMyChar, brief } from './characters.js';
 import { S } from './gameCore.js';
 import { Guide } from './guide.js';
 import { getLayout, setMode, setLefty } from './layout.js';
-import { getGfx, setGfx, getHitboxes, setHitboxes, getZoom, setZoom, getReduceFlash, setReduceFlash } from './gfx.js';
+import { getGfx, setGfx, getHitboxes, setHitboxes, getZoom, setZoom, getReduceFlash, setReduceFlash, getNoImpact, setNoImpact, getNoFx, setNoFx } from './gfx.js';
 import { getNfToggle, setNfToggle, getNfBtn, setNfBtn } from './controls.js';
 import { touchMode } from './layout.js';
 import { audio } from './gameCore.js';
@@ -282,6 +282,10 @@ export class UI {
               <span class="lm-seg">${[[0, 'Off'], [1, 'On']].map(([m, t]) => `<button class="lm-segb${(getHitboxes() ? 1 : 0) === m ? ' on' : ''}" data-hb="${m}">${t}</button>`).join('')}</span></div>
             <div class="lm-row"><span>Reduce flashing lights<small class="lm-sub">Fewer full-screen flashes, dimmer lights and glow, and a smoother fade for final blows. Recommended if bright flashes bother you</small></span>
               <span class="lm-seg">${[[0, 'Off'], [1, 'On']].map(([m, t]) => `<button class="lm-segb${(getReduceFlash() ? 1 : 0) === m ? ' on' : ''}" data-rf="${m}">${t}</button>`).join('')}</span></div>
+            <div class="lm-row"><span>Turn off impact frames<small class="lm-sub">No black-and-white freeze on final blows and no rush impact frame.</small></span>
+              <span class="lm-seg">${[[0, 'Off'], [1, 'On']].map(([m, t]) => `<button class="lm-segb${(getNoImpact() ? 1 : 0) === m ? ' on' : ''}" data-ni="${m}">${t}</button>`).join('')}</span></div>
+            <div class="lm-row"><span>Turn off all effects<small class="lm-sub">No sparks, rings, trails or particles. Fighters and hits still show.</small></span>
+              <span class="lm-seg">${[[0, 'Off'], [1, 'On']].map(([m, t]) => `<button class="lm-segb${(getNoFx() ? 1 : 0) === m ? ' on' : ''}" data-nf="${m}">${t}</button>`).join('')}</span></div>
             <div class="lm-row"><span>Fullscreen<small class="lm-sub">${fsOk ? 'On / off. Also the corner button on phones' : 'This browser cannot do fullscreen (iPhone Safari): use Share, then Add to Home Screen'}</small></span>${fsOk ? `<span class="lm-seg"><button class="lm-segb${fsOn ? ' on' : ''}" data-fsset="1">On</button><button class="lm-segb${fsOn ? '' : ' on'}" data-fsset="0">Off</button></span>` : '<span class="lm-sub">not supported</span>'}</div>
             <h4 class="lm-group">PC controls (keyboard &amp; mouse)</h4>`;
         group = 'PC';
@@ -297,6 +301,8 @@ export class UI {
         rows.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => { setZoom(b.dataset.zoom); this.renderSettings(); }));
         rows.querySelectorAll('[data-nfbtn]').forEach(b => b.addEventListener('click', () => { setNfBtn(b.dataset.nfbtn === '1'); this.renderSettings(); }));
         rows.querySelectorAll('[data-nftoggle]').forEach(b => b.addEventListener('click', () => { setNfToggle(b.dataset.nftoggle === '1'); this.renderSettings(); }));
+        rows.querySelectorAll('[data-ni]').forEach(b => b.addEventListener('click', () => { setNoImpact(b.dataset.ni === '1'); this.renderSettings(); }));
+        rows.querySelectorAll('[data-nf]').forEach(b => b.addEventListener('click', () => { setNoFx(b.dataset.nf === '1'); this.renderSettings(); }));
         rows.querySelectorAll('[data-rf]').forEach(b => b.addEventListener('click', () => { setReduceFlash(b.dataset.rf === '1'); this.renderSettings(); }));
         rows.querySelectorAll('[data-hb]').forEach(b => b.addEventListener('click', () => { setHitboxes(b.dataset.hb === '1'); this.renderSettings(); }));
         rows.querySelectorAll('[data-vol]').forEach(inp => {

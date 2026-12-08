@@ -509,6 +509,10 @@ export class FighterModel {
         }
 
         // ---- special states, in the same priority the simulation uses
+        if (f.sprawl && f.clashStunTimer > 0) {               // Piercing the Heavens: knocked onto their back, arms and legs out, until they can get up
+            p.dy = -8; p.lean = -84; p.headX = -28; p.rSx = 70; p.lSx = 70; p.rE = 40; p.lE = 40; p.rSz = 46; p.lSz = 46; p.rK = 8; p.lK = 4; p.rHx = 14; p.lHx = -14; p.torsoX = -30;
+            return p;
+        }
         if (f.clashStunTimer > 0) {
             const sh = Math.sin(t * 60) * 2;
             p.dy = -2 + sh * 0.4; p.lean = 18; p.headX = 22; p.rSx = 120; p.lSx = 120; p.rE = 130; p.lE = 130; p.rSz = 20; p.lSz = 20;
@@ -1302,7 +1306,7 @@ export class FighterModel {
         if (opacity !== this._lastOp) { this._lastOp = opacity; const tr = opacity < 0.999; for (const m of this.mats) { m.opacity = opacity; m.transparent = tr; } }       // opaque materials sort and fill far cheaper than transparent ones
 
         // greyed while stunned / grabbed / dizzy
-        const grey = (f.hitstun > 0 || f.dizzyTimer > 0 || f.clashStunTimer > 0 || f.grabbedBy !== null) ? 1 : 0;
+        const grey = (f.hitstun > 0 || f.dizzyTimer > 0 || (f.clashStunTimer > 0 && !f.sprawl) || f.grabbedBy !== null) ? 1 : 0;
         this.greyAmt += (grey - this.greyAmt) * (1 - Math.exp(-dt * 30));
         const wantWhite = f.attackHeld ? clamp01(f.meleeCharge / 102) : 0;       // charging a melee: fade toward white
         this.whiteAmt += (wantWhite - this.whiteAmt) * (1 - Math.exp(-dt * 12));
@@ -1341,7 +1345,7 @@ export class FighterModel {
         if (this.grabBox.visible) this.grabBox.material.opacity = 0.2 + Math.sin(T * 12) * 0.05;
 
         this.lblHang.visible = f.isHanging;
-        this.lblStun.visible = f.clashStunTimer > 0;
+        this.lblStun.visible = f.clashStunTimer > 0 && !f.sprawl;
         // name tag: 3x size, black box, border + text in team/slot color
         {
             const show = f.active && !f.out;

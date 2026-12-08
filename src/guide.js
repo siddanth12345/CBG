@@ -240,6 +240,18 @@ const CHAR_STEPS = [
     mv('UG', () => `Aim <b>up</b>: an uppercut.`, 'Terra: uppercut', { only: 'terra' }),
     mv('DG', () => `On the ground, aim <b>down</b>: a stomp with a shockwave both ways.`, 'Terra: stomp', { only: 'terra' }),
     mv('DA', () => `Jump, then aim <b>down</b>: he turns to the screen, holds a rock overhead, flips and slams it down onto the foe.`, 'Terra: rock slam', { only: 'terra' }),
+    mv('H', () => `<b>The Driller's side melee</b> is a spinning drill forward, hit after hit (ground and air). Aim <b>side</b> the way you face.`, 'Driller: spinning drill', { only: 'driller' }),
+    mv('T', () => `Run, then aim side the way you run: repeated drill thrusts, hit after hit.`, 'Driller: drill thrusts', { only: 'driller' }),
+    mv('K', () => `Aim side <b>against</b> the way you face: a kick flurry (no drill).`, 'Driller: back kicks', { only: 'driller' }),
+    mv('UG', () => `On the ground, aim <b>up</b>: a drill uppercut that lands a few hits with pauses between.`, 'Driller: drill uppercut', { only: 'driller' }),
+    mv('DG', () => `On the ground, aim <b>down</b>: he drills the floor and a small wind pulls foes in toward him.`, 'Driller: floor wind', { only: 'driller' }),
+    mv('DA', () => `Jump, then aim <b>down</b>: the drill stabs straight down.`, 'Driller: drill stab', { only: 'driller' }),
+    {
+        title: 'Finisher meter',
+        text: (m) => `Hitting foes <b>and</b> getting hit fills the <b>finisher meter</b> under the screen. At 100 it reads READY: use the <b>neutral melee</b> (${m ? 'tap the red centre' : K('neutral') + ' + ' + K('attack')}) to fire it. For this lesson the meter is already full. ${p1.char === 'ember' ? '<br><br>Ember: he flies to the top of the arena (steer the red crosshair until he gets there), zigzags with an orange streak that launches anyone it touches downward and freezes them in a thick zone, then teleports onto the crosshair for a huge hit.' : p1.char === 'driller' ? '<br><br>The Driller: you get one second to pick a direction, then he dashes with a drill that grows to four times his size. One touch is a knockout.' : '<br><br>Everyone else is paused while it plays, and you cannot use one in a race or while another is running.'} <i>In training the menu has a Fill finisher button.</i>`,
+        init: () => { p1.fin = 100; return {}; },
+        check: () => !!(S.fin && S.fin.f === p1),
+    },
     mv('JAB', (m) => `Terra's <b>neutral melee</b> throws a rock. ${m ? 'Tap the red centre' : 'Hold ' + K('neutral') + ' and press ' + K('attack')}.`, 'Terra: rock throw', { only: 'terra' }),
     {
         only: 'tide', title: 'Tide: whirlpool ride',

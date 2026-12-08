@@ -6,7 +6,7 @@ import { BEARER, bondsOf, WHO_NAME, DRILLER } from './story/lore.js';
 import { drillerSVG } from './story/driller.js';
 import { playChapter } from './story/ui.js';
 
-const ACCENTS = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e' };
+const ACCENTS = { luminent: '#22d3ee', bulwark: '#60a5fa', zephyr: '#34d399', ember: '#fb923c', tide: '#38bdf8', volt: '#facc15', umbra: '#a78bfa', terra: '#a8a29e', driller: '#f59e0b' };
 
 export class CharUI {
     constructor({ root, openBtn, onTry, onSort }) {
@@ -54,13 +54,13 @@ export class CharUI {
                 </div>
                 ${this.open_.has(id) ? `<div class="ch-desc">
                     <div class="ch-intro"><p>${c.desc}</p><button type="button" class="lm-btn lm-mini ch-try" data-try="${id}">Try in tutorial</button></div>
-                    ${BEARER[id] ? `<div class="ch-story"><em>${BEARER[id].title}</em><p>${BEARER[id].story}</p><button type="button" class="lm-btn lm-mini lm-btn-ghost" data-story="${id}">Watch their story</button></div>` : ''}
+                    ${(BEARER[id] || (id === 'driller' ? DRILLER : null)) ? `<div class="ch-story"><em>${(BEARER[id] || DRILLER).title}</em><p>${(BEARER[id] || DRILLER).story}</p><button type="button" class="lm-btn lm-mini lm-btn-ghost" data-story="${id}">Watch their story</button></div>` : ''}
                     ${bondsOf(id).length ? `<div class="ch-bonds">${bondsOf(id).map((b) => { const o = b.a === id ? b.b : b.a; return `<div class="ch-bond"><b>${WHO_NAME[o]}</b> · ${b.kind}<br><i>+</i> ${b.pro}<br><u>−</u> ${b.con}</div>`; }).join('')}<button type="button" class="lm-btn lm-mini lm-btn-ghost" data-story="circle:${id}">Watch how they connect</button></div>` : ''}
                     <small>Walk ${spd}% · ${c.jumps} air jumps · takes ${Math.round(c.kb * 100)}% knockback</small>
                     <span class="ch-sp">${c.specials.map(s => `<b>${s.key}: ${s.name}</b> — ${s.desc}`).join('<br>')}</span>
                 </div>` : ''}
             </div>`;
-        }).join('') + `<div class="ch-sec">Coming soon</div>` + this.soonCard();
+        }).join('');
     }
     soonCard() {
         const on = this.open_.has('driller');

@@ -18,7 +18,7 @@ import { SoundEngine } from './audio.js';
 import { isDown, neutralForced } from './controls.js';
 import { ITEM_TYPES } from './items.js';
 import { SP, spec, SLOT_OF, lerpR, STYLE_OF } from './specials.js';
-import { getGfx, lowGfx } from './gfx.js';
+import { getGfx, lowGfx, getNoImpact, getNoFx } from './gfx.js';
 
 export const S = { fxClear: 0, screenShake: 0, gameMode: 'hard', gameState: 'start', online: null, train: null };   // online: null | 'host' | 'guest'; train: training menu prefs
 export const audio = new SoundEngine();
@@ -533,7 +533,7 @@ for (const id in SP) {
     if (!sp || (sp.kind !== 'tp' && sp.kind !== 'dash') || sp.swing === 'BLINK') continue;
     const ang = sp.ang !== undefined ? sp.ang : Math.PI / 5;
     SWING['SP_' + id + '_S'] = {
-        type: 'BLINK', a: 1, b: sp.kind === 'dash' ? sp.frames : 9, w: sp.w || 110, h: sp.h || 72, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, multi: !!sp.multi, stun: sp.stun || 0, flow: sp.flow ? sp.dist / sp.frames : 0,
+        type: 'BLINK', a: 1, b: sp.kind === 'dash' ? sp.frames : 9, w: sp.w || 110, h: sp.h || 72, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, multi: !!sp.multi, stun: sp.stun || 0, slam: sp.slam || 0, flow: sp.flow ? sp.dist / sp.frames : 0,
         path: sp.kind === 'dash' ? (k, f) => ({ x: f * (sp.w * 0.3), y: 0 }) : (k, f) => ({ x: f * (30 + 70 * k), y: 0 }),
         angle: (f) => f === 1 ? -ang : Math.PI + ang,
     };
@@ -556,7 +556,7 @@ function counters(defType, atkType) {
     }
 }
 /** 'hit' | 'shield' | 'countered' | 'clash' */
-const swungAtk = (a) => !!(a && (a._swing || a._swingG > 0));
+const swungAtk = (a) => !!(a && ((a._swing && !a._swing.nom) || a._swingG > 0));
 function interaction(atkType, defender, down = false, atkChar = null) {
     if (defender.riposteT > 0) return down ? 'downclash' : 'riposte';          // a counter beats everything but down moves, which clash and stun both
     if (atkChar === 'volt') {                                      // Volt's moves are the weakest in the game: ANY active move (or shield) of the target beats them
@@ -701,6 +701,7 @@ class Fighter {
         this.bsN = 0;                       // Umbra: backstabs in a row while the cloak held (synced for the x1.25 chain counter)
         this.vulnT = 0;                     // Umbra after a missed up-melee: takes 2x damage and knockback while this runs
         this.burnT = 0; this.burnDmg = 3; this.burnBy = null;     // burning (Ember's roll): damage ticks while it lasts
+        this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
         this.fin = 0;                        // finisher meter 0..100 (neutral melee at 100 fires the finisher)
         this.trapId = 0;                     // id of the bubble this fighter is trapped in (Tide's Bubble Trap)
         this.sx = null;                      // running character special: { k: 'burst'|'breath'|'pound'|'dash', t, ... }
@@ -929,6 +930,13 @@ class Fighter {
         }
         if (this.glide && (this.grounded || this.hitstun > 0 || this.isHanging || this.sx || this.activeMove || this.attackTimer > 0 || this.spiralT > 0 || this.diving || this.isShielding || this.isRolling || this.grabHolding || this.grabbedBy || this.freezeTimer > 0 || this.dizzyTimer > 0 || Math.abs(this.vx) < 2)) { this.glide = false; this.glideT = 0; }
         if (this.vulnT > 0) this.vulnT--;
+        if (this.slamT > 0 && --this.slamT === 0 && this.hitstun > 0) {                 // driven straight down
+            this.vx *= 0.15; this.vy = 26; this._slamD = 1; this.grounded = false; fx('hit', this.x, this.y, 18, Math.PI / 2); S.screenShake = Math.max(S.screenShake, 5);
+        }
+        if (this._sprawl && this.hitstun <= 0) {                                        // the knockback is over: sprawled on their back (0.5 s if they are under the map)
+            this._sprawl = 0; this.sprawl = 1; this.clashStunTimer = Math.max(this.clashStunTimer, this.y > STAGE.y + 30 ? 30 : 90 + Math.min(50, Math.max(0, Math.round((STAGE.y - this.y) / 24))));
+        }
+        if (this.sprawl && this.clashStunTimer <= 0) this.sprawl = 0;
         if (this.burnT > 0) {                                  // burning: 1 tick every 0.2 s (12 frames)
             this.burnT--;
             if (this.burnT % 12 === 0 && this.stocks > 0) {
@@ -1349,7 +1357,7 @@ class Fighter {
         this.activeHitbox = {
             x: this.x + p.x * reach, y: this.y + p.y * reach, w: sw.w * fl * (sw.type === 'J' ? 1.3 : 1), h: sw.h * (1 + (fl - 1) * 0.35) * (sw.type === 'J' ? 1.3 : 1),
             damage: dmg, bkb: sw.bkb * cm, kbg: sw.kbg * cm, angle: this.airDown ? Math.PI / 2 - 0.3 * this.facing : sw.angle(this.facing, this.grounded), radial: this.airDown ? false : !!sw.radial, type: sw.type,
-            cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
+            slam: sw.slam || 0, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
             fixed: sw.cmb ? { vx: 0, vy: 0, hitstun: 36 } : sw.flow ? { vx: this.facing * sw.flow, vy: -1, hitstun: 8 } : (st && sw0.stages.indexOf(st) < sw0.stages.length - 1 && !st.pull) ? { vx: sw0.d * 3, vy: -1.5, hitstun: 10 } : null,       // the opening hits of a chain just hold the foe in place for the next one
         };
         if (st && st.twin) { const W = this.width || 44, Hh = this.height || 68, o = W * 1.5, sd = this.swing.d || 1; this.activeHitbox.rects = [{ x: this.x - o, y: this.y, w: W, h: Hh }, { x: this.x + o, y: this.y, w: W, h: Hh }]; this.activeHitbox.w = W * 4; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = this.y; }
@@ -1384,7 +1392,8 @@ class Fighter {
                 this.activeHitbox = {
                     x: this.x, y: this.y - 8, w: sp.w, h: sp.h, type: 'SPIRAL', ttl: 5,
                     damage: last ? sp.lastDmg : sp.hitDmg, bkb: last ? sp.lastBkb : 0, kbg: last ? sp.lastKbg : 0,
-                    angle: -Math.PI / 2 + this.facing * 0.35,
+                    angle: last && sp.sideAng !== undefined ? (this.facing > 0 ? -sp.sideAng : Math.PI + sp.sideAng) : -Math.PI / 2 + this.facing * 0.35,
+                    sprawl: !!(last && sp.sprawl),
                     fixed: last ? null : { vx: this.facing * 1.5, vy: -sp.vy, hitstun: 14 },
                 };
                 fx('spiral', this.x, this.y);
@@ -1474,7 +1483,8 @@ class Fighter {
             if (sp.pillars && pt === 0) this.spawnPillars(sp.pillars);
             if (!sp.pillars && pt >= 0 && pt < n * ev && pt % ev === 0) {
                 const w = STAGE.width * sp.w, feet = this.y + this.height / 2;
-                const cx = x.tx !== null ? x.tx : this.x + (sp.centred ? 0 : f * (sp.off || 0)), cy = x.ty !== null ? x.ty : feet - sp.h / 2;
+                const cx = x.tx !== null ? x.tx : this.x + (sp.centred ? 0 : f * (sp.off || 0)), cy = x.ty !== null ? x.ty : sp.sphere ? this.y : feet - sp.h / 2;
+                if (sp.sphere) { fx('drillball', this.x, this.y, w, 0, 'drill'); S.screenShake = Math.max(S.screenShake, 8); }
                 this.swingHitSet = new Set();
                 if (sp.twister) {
                     { const T = { id: ++windId, x: this.x + f * 60, y: feet, vx: f * 5.2, r: 105, h: 300, life: 150, owner: this, caught: new Map(), age: 0 }; tornadoes.push(T); fx('twister', T.x, T.y, f * T.r, T.life, T.id); }
@@ -1496,7 +1506,7 @@ class Fighter {
                         fx('gust', cx, feet, R * 0.35, 0, 'water');
                     }
                 } else {
-                    this.activeHitbox = { x: cx, y: cy, w, h: sp.h, type: 'SPIRAL', ttl: 4, multi: true, mirror: true, radial: !!sp.radial, stun: sp.stun || 0,
+                    this.activeHitbox = { x: cx, y: cy, w, h: sp.sphere ? w : sp.h, type: 'SPIRAL', ttl: 4, multi: true, mirror: true, radial: !!sp.radial, stun: sp.stun || 0, slam: sp.slam || 0,
                         pull: sp.pull || 0, damage: sp.dmg, bkb: sp.bkb, kbg: sp.kbg, angle: sp.ang };
                     const st = STYLE_OF[this.char];
                     if (sp.h >= 150) fx('pillar', cx, cy + sp.h / 2, w, sp.h, st + '!@'); else fx('stomp', cx, cy + sp.h / 2, w, 0, st + '@');
@@ -1839,6 +1849,7 @@ class Fighter {
         this.activeMove = null; this.swordRide = false;
         const overStage = this.x > STAGE.x - 40 && this.x < STAGE.x + STAGE.width + 40 && this.y < STAGE.y;
         if (this.char === 'bulwark' && spec('bulwark', 'U').sword) { this.actionLock = Math.max(this.actionLock, 18); this.cd.SPIRAL = Math.max(this.cd.SPIRAL, 18); }      // Sword Lift: only 0.3 s of tiredness before any move (and Up) is ready again
+        else if (this.char === 'driller') { this.vy = -(spec('driller', 'U').bonusUp || 6); this.actionLock = Math.max(this.actionLock, 6); }       // Piercing the Heavens: no landing lag, a last push upward
         else if (!overStage) this.actionLock = Math.max(this.actionLock, 96);   // missed the stage -> extra lag
     }
 
@@ -1982,7 +1993,7 @@ class Fighter {
             d: lerpR(sp.dmg, charge), R: lerpR(sp.R, charge), bkb: lerpR(sp.bkb, charge), kbg: sp.kbg,
             grav: sp.grav || 0, curve: sp.curve || 0, wobble: sp.wobble || 0, pull: sp.pull || 0, age: 0, kind: sp.look || 0,
             // Terra Boulder (and any look:'boulder'): pierces / breaks shields on contact + AOE
-            pierce: sp.look === 'boulder' || sp.pierce === true,
+            pierce: sp.look === 'boulder' || sp.pierce === true, drill: !!sp.drill,
         });                                                   // flies straight along the aim (Umbra's curves a little, Terra's arcs)
         this.setMove('CORE', 24);
         if (this.char === 'luminent') this.actionLock = Math.max(this.actionLock, 12);          // Luminent: 0.2 s tired after the Core leaves his hand
@@ -2490,7 +2501,8 @@ class Fighter {
                 const goingUp = vy0 < -0.01 || prevTop >= platBottom - 2;
                 if (goingDown && overlapTop <= overlapBottom + 1) {
                     this.y = platTop - this.height / 2;
-                    if (bounce && vy0 > MIN_BOUNCE) {
+                    if (this._slamD) { this._slamD = 0; this.vx = 0; this.hitstun = Math.min(this.hitstun, 24); fx('hit', this.x, platTop, 20, -Math.PI / 2); S.screenShake = Math.max(S.screenShake, 10); }   // driven into the floor: no bounce
+                    else if (bounce && vy0 > MIN_BOUNCE) {
                         this.vy = -vy0 * BOUNCE;
                         this.vx = vx0 * TANGENT;
                         this.grounded = false;
@@ -2777,11 +2789,11 @@ class Fighter {
         }
         this.facing = dir; this.grounded = false; this.canGrab = false;
         this.rushT = 9; this.rushN = (this.rushN + 1) % 1000; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
-        this.invincibleTimer = Math.max(this.invincibleTimer, 12); this.actionLock = Math.max(this.actionLock, 8);
+        if (k === 'UP') this.invincibleTimer = Math.max(this.invincibleTimer, 12); this.actionLock = Math.max(this.actionLock, 8);
         const V = 52;
         if (k === 'UP') { this.vx = dir * 11; this.vy = -21; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
-        else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
-        this._swingG = 30; this.ffT = Math.max(this.ffT, 3);
+        else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1, nom: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
+        this._swingG = k === 'UP' ? 30 : 0; this.ffT = Math.max(this.ffT, 3);
         S.screenShake = Math.max(S.screenShake, 4); audio.playDash();
         createParticles(this.x, this.y, '#ffffff', 8);
         return true;
@@ -3513,6 +3525,7 @@ class AIBot extends Fighter {
         if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'roll') { const dd = target.x - this.x; if (Math.abs(dd) > 40) this.sx.d = dd > 0 ? 1 : -1; }   // steer the fireball roll at the foe
         if (this.suplexT > 0 || this.diving || this.isRolling || this.sx) return;
 
+        if ((this.fin || 0) >= 100 && !S.fin && this.grounded && target && Math.hypot(target.x - this.x, target.y - this.y) < 700 && this.actionTimer % 30 === 0 && Math.random() < 0.6 && this.attack('NEUTRAL')) return;     // bots use a full finisher meter
         const isOverVoid = this.x < STAGE.x || this.x > STAGE.x + STAGE.width;
         if (isOverVoid) {
             this.recover();
@@ -3894,6 +3907,7 @@ function dripBlood(x, y) {
     }
 }
 function createParticles(x, y, color, count = 10) {
+    if (getNoFx()) return;
     const lod = S.fxLod != null ? S.fxLod : 1;
     if (lod < 0.08) return;                                    // near-zero FX budget: skip entirely
     count = Math.ceil(Math.min(count, 12) * lod);
@@ -4614,7 +4628,7 @@ function applyKillCam(ai, di) {
     S.kcT = KC_DUR; S.kcDur = KC_DUR; S.kcDef = di; S.kcAtt = ai; S.kcVis = Math.round(KC_DUR * 60); S.screenShake = 0;       // kcVis: frames of the final-blow look on the two involved screens (on every client, guests included)
     { const d = fighters[di], h = S.kcHold && S.kcHold.f === d ? S.kcHold : d; S.kcVx = h ? h.vx || 0 : 0; S.kcVy = h ? h.vy || 0 : 0; }       // the way the victim is about to fly (the impact rings point along it)
     const me = S.demo ? -1 : (S.match ? S.mySlot : 0);
-    S.kcFull = !S.demo && (S.race && S.match && S.match.race ? me === di : (me === ai || me === di));      // race: only the one who got hit sees the final blow
+    S.kcFull = !getNoImpact() && !S.demo && (S.race && S.match && S.match.race ? me === di : (me === ai || me === di));      // race: only the one who got hit sees the final blow
 }
 function startKillCam(att, def, force) {
     if (S.race && S.match && S.match.race) return;                                  // races: no final-blow freeze
@@ -4740,7 +4754,7 @@ function launch(attacker, defender, hb) {
     if (attacker && defender && attacker !== defender && hb.damage > 0 && !hb.finisher) { attacker.fin = Math.min(100, (attacker.fin || 0) + hb.damage * 0.7); defender.fin = Math.min(100, (defender.fin || 0) + hb.damage * 0.35); }
     if (attacker && defender && attacker !== defender && hb.damage > 0 && !S.race && !hb.noMult) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * DMG_BOOST };
     if (S.chaosKb && S.chaosKb !== 1 && attacker && attacker !== defender && hb.bkb !== undefined) hb = { ...hb, bkb: (hb.bkb || 0) * S.chaosKb };
-    const swingHit = !!(attacker && attacker !== defender && (attacker._swing || attacker._swingG > 0) && (attacker.attackTimer > 0 || attacker.swing || attacker.activeHitbox || attacker.activeMove) && hb.damage > 0);
+    const swingHit = !!(attacker && attacker !== defender && ((attacker._swing && !attacker._swing.nom) || attacker._swingG > 0) && (attacker.attackTimer > 0 || attacker.swing || attacker.activeHitbox || attacker.activeMove) && hb.damage > 0);
     if (swingHit) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * 3, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0 && !(swungAtk(attacker) && defender.isRolling)) return; // protected fighters cannot take damage (a swung melee goes through a roll)
@@ -4794,6 +4808,8 @@ function launch(attacker, defender, hb) {
         createParticles(defender.x, defender.y, '#38bdf8', 10); fx('block', defender.x, defender.y);
         return;
     }
+    if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
+    if (hb.sprawl && defender && attacker !== defender) defender._sprawl = 1;                     // ...or left lying on their backs once the knockback ends
     if (hb.phoenix && attacker !== defender) { defender.invincibleTimer = Math.max(defender.invincibleTimer, 60); defender.ghostT = 60; }   // hit by the rockets / the last 5 frames of the dash: 1 s of invincibility
     if (attacker && attacker.aiMove && !attacker.aiMove.hit && attacker !== defender) { attacker.aiMove.hit = true; const e = aiStats[attacker.level] && aiStats[attacker.level][attacker.char + ':' + attacker.aiMove.slot]; if (e) e.hit += (attacker.char === 'ember' && attacker.aiMove.slot === 'S') ? 1.5 : 1; }
     if (hb.radial || hb.mirror) {                           // area hits push away from their centre / mirror to the victim's side
@@ -5088,7 +5104,7 @@ function updateDrops() {
 /** Ember's twin fire pillars: a direct hit deals damage and sets you on fire; standing in the flames only burns */
 /** Volt's lightning trail: whoever touches it is stunned 0.7 s and has inverted controls for 2 s after */
 /** count a Volt stun on this foe; true when it is the 3rd within 10 s (that one must be a knockback, and the count starts over) */
-const DMG_MULT = { terra: 1.05, bulwark: 1.1, umbra: 1.0, ember: 1.3, zephyr: 1.0, volt: 1.05, tide: 1.3, luminent: 0.95 };      // outgoing damage tuning per character (checked with a bot tournament)
+const DMG_MULT = { driller: 1.0, terra: 1.05, bulwark: 1.1, umbra: 1.0, ember: 1.3, zephyr: 1.0, volt: 1.05, tide: 1.3, luminent: 0.95 };      // outgoing damage tuning per character (checked with a bot tournament)
 function zapGate(f) {
     f.zapN++; f.zapT = 600;
     if (f.zapN >= 3) { f.zapN = 0; f.zapT = 0; return true; }
@@ -5574,6 +5590,7 @@ function updateOrbs() {
                     hitOrb = true;
                     break;
                 }
+                if (o.drill && t.isShielding) { t.damage += o.d; t.lastHitBy = o.owner; t.lastHitT = 0; fx('hit', o.x, o.y, 14, 0); audio.playHit(false); createParticles(o.x, o.y, '#fbbf24', 8); dropOrb(o); hitOrb = true; break; }       // the Spiral Bullet passes through a shield: damage only, no knockback, the shield stays
                 const res = interaction('CORE', t);
                 dropOrb(o);
                 if (res === 'hit') explodeOrb(o);
@@ -5877,7 +5894,7 @@ export function assignTagNames() {
 }
 
 /** The start menu's live showcase: two hard bots fight on a random map (the camera work and the cuts live in render/showcase.js). Silent, no HUD. */
-export const DEMO_CHARS = ['luminent', 'bulwark', 'zephyr', 'ember', 'tide', 'volt', 'umbra', 'terra'];
+export const DEMO_CHARS = ['luminent', 'bulwark', 'zephyr', 'ember', 'tide', 'volt', 'umbra', 'terra', 'driller'];
 export function startDemo(map, chars) {
     if (S.gameState !== 'start' && !S.demo) return null;
     S.demo = true; S.gameMode = 'demo'; S.online = null; audio.muted = true;
@@ -7126,20 +7143,28 @@ function endFinisher() {
 function finFoes(f) { return foesOf(f).filter(x => isAlive(x) || x.hitstun > 0 || true).filter(x => x.active && x.stocks > 0 && !x.out); }
 function segDist(px, py, a) { const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - a.x1) * dx + (py - a.y1) * dy) / L)); return Math.hypot(px - (a.x1 + dx * t), py - (a.y1 + dy * t)); }
 function finHit(f, foe, o) { launch(f, foe, { x: f.x, y: f.y, w: 10, h: 10, type: 'J', multi: false, finisher: true, noMult: true, damage: o.dmg, bkb: o.bkb, kbg: o.kbg, angle: o.ang, radial: !!o.radial, stun: 0 }); }
+/** the finisher crosshair: the mouse on PC; on phones a separate drag (no joystick, no buttons) moves it from the middle of the playfield, clamped to the stage area */
+function finCross(F, f) {
+    if (!mouse.touchMode || f.isAI) return aimOf(f);
+    const cx = STAGE.x + STAGE.width / 2;
+    if (!F.ptr) F.ptr = { x: cx, y: STAGE.y - 180 };
+    const d = S.finDrag; if (d) { F.ptr.x = Math.max(STAGE.x - 100, Math.min(STAGE.x + STAGE.width + 100, F.ptr.x + d.dx * 2.4)); F.ptr.y = Math.max(STAGE.y - 700, Math.min(STAGE.y + 120, F.ptr.y + d.dy * 2.4)); S.finDrag = null; }
+    return { x: F.ptr.x, y: F.ptr.y };
+}
 function tickFinisher() {
     const F = S.fin, f = F.f; F.t++;
     if (!f.active || f.stocks <= 0 || f.out) { endFinisher(); return; }
     f.invincibleTimer = Math.max(f.invincibleTimer, 5); f.actionLock = 9999;
     const cx = STAGE.x + STAGE.width / 2, foes = finFoes(f);
     if (F.ph === 'speak') {                                         // the camera pushes in on him while he speaks; he floats up a little
-        f.vx = 0; f.vy = 0; f.grounded = false; f.y -= 0.35; F.hold.y = f.y;
+        f.vx = 0; f.vy = 0; f.grounded = false;
         if (F.t % 10 === 0) fx('explosion', f.x, f.y, 34, 0.2, STYLE_OF[f.char]);
         if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind === 'burst') F.pause = true; }
         return;
     }
     if (F.kind === 'blitz') {
         if (F.ph === 'rise') {                                      // up to the top-middle peak; the crosshair follows the aim until he gets there
-            const pk = { x: cx, y: STAGE.y - 560 }; F.cross = aimOf(f);
+            const pk = { x: cx, y: STAGE.y - 560 }; F.cross = finCross(F, f);
             const k = 0.14; const nx = f.x + (pk.x - f.x) * k, ny = f.y + (pk.y - f.y) * k;
             f.x = nx; f.y = ny; f.vx = f.vy = 0; f.grounded = false;
             fx('cross', F.cross.x, F.cross.y);
@@ -7149,7 +7174,10 @@ function tickFinisher() {
         fx('cross', F.cross.x, F.cross.y);
         if (F.ph === 'zig') {
             const OFF = [-560, 500, -430, 360, -290, 220, -150, 80], DY = [90, 70, 40, 20, -10, -25, -40, -50];
-            if (F.t % 12 === 1) {
+            if (F.t % 30 === 16 && F.i > 0) {       // during each 0.5 s wait: one cluster bubble at the nearest foe, automatically
+                const nf = nearestOf(f, foes); if (nf) { const a = Math.atan2(nf.y - f.y, nf.x - f.x); orbs.push({ x: f.x + Math.cos(a) * 60, y: f.y + Math.sin(a) * 60, vx: Math.cos(a) * 14, vy: Math.sin(a) * 14, r: f.height * 0.65 * 1.2, charge: 0.3, owner: f, life: 180, color: '#fb923c', id: ++orbSerial, d: 2, R: f.height * 1.75 * 1.25, bkb: 9.6 * 0.3, kbg: 0.72 * 0.3, grav: 0, curve: 0, wobble: 0, pull: 0, age: 0, kind: 'bomb', stuck: false, flat: true }); audio.playThrow(); }
+            }
+            if (F.t % 30 === 1) {
                 if (F.i >= OFF.length) { F.ph = 'strike'; F.t = 0; return; }
                 const a = { x1: f.x, y1: f.y, x2: cx + OFF[F.i], y2: F.peak.y + 260 + DY[F.i], t0: F.t };
                 a.x2 = Math.max(WORLD.minX || 0, Math.min(WORLD.width - 20, a.x2));
@@ -7227,7 +7255,7 @@ export function step() {
         const live = fighters.filter(isAlive);
         flushBuffered();
         for (const f of live) {
-            if (!f._upd || frz(f)) continue;
+            if (!f._upd || frz(f) || (S.fin && S.fin.f === f)) continue;
             if (f.isAI) { const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; botTech(f, foe); if (!f._gp && !(f._gpHold > 0)) { f.updateAI(seen || null); aiWalk(f); } f.update(); continue; }
             drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') } : (remote.helds[f.slot] || NOHELD));
             f.update();
@@ -7247,13 +7275,13 @@ export function step() {
     } else if (S.gameState === 'playing') {
         flushBuffered();
         drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') });
-        if (p1._upd && !frz(p1)) p1.update();
+        if (p1._upd && !frz(p1) && !(S.fin && S.fin.f === p1)) p1.update();
         if (S.online === 'host') drive(p2, remote.helds[1] || NOHELD);   // the guest's fighter, steered by their inputs
         else {
             const staticBot = S.gameMode === 'training' && (!S.train || !S.train.botType || (S.train.botType === 'static' || S.train.botType === 'frozen'));
             if (!staticBot) { const seen = aiSeen(p2, p1); botTech(p2, p1); if (!p2._gp && !(p2._gpHold > 0)) { p2.updateAI(seen || null); aiWalk(p2); } }
         }
-        if (p2._upd && !frz(p2)) p2.update();
+        if (p2._upd && !frz(p2) && !(S.fin && S.fin.f === p2)) p2.update();
 
         updateWhirlpools(); updateTornadoes(); updateWinds(); updateHazards();
         updateOrbs(); updateDrops(); updatePillars(); updateZapTrails();

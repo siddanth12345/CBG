@@ -3,6 +3,7 @@
 // They live on their own transparent canvas above the black-and-white game canvas, so they keep their colours and only people watching the impact frame see them.
 import * as THREE from 'three';
 import { S, fighters, viewerFighter } from '../gameCore.js';
+import { getNoImpact } from '../gfx.js';
 
 const COLS = ['#fb923c', '#fde047', '#ef4444', '#3b82f6'].map(c => new THREE.Color(c));
 const AX = new THREE.Vector3(0, 0, 1);
@@ -58,7 +59,7 @@ export class ImpactRings {
         const f = viewerFighter(), m = f && models.find(q => q.f === f);
         const live = !!(m && (f.rushT > 0 || f._rush || f._swing && f.rushK > 0 && this.pts.length > 0 && now - this.rt0 < 1400));
         if (m && f.rushN !== this.seenN && now - (this.lastFx || 0) < 700) this.seenN = f.rushN;      // at most one flash per 0.7 s
-        if (m && f.rushN !== this.seenN) { this.lastFx = now; const first = this.seenN === undefined; this.seenN = f.rushN; if (first && !f.rushT) { /* nothing to show on the first look */ } else { this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; } }
+        if (m && f.rushN !== this.seenN) { this.lastFx = now; const first = this.seenN === undefined; this.seenN = f.rushN; if (first && !f.rushT) { /* nothing to show on the first look */ } else { if (!getNoImpact()) this.#flash(); this.lastRush = now; this.rt0 = now; this.pts = []; this.rdir = new THREE.Vector3(f.vx || f.facing || 1, -(f.vy || 0), 0); if (this.rdir.lengthSq() < 1) this.rdir.set(f.facing || 1, 0, 0); this.rdir.normalize(); this.rpos = m.root.position.clone(); this.rpos.y += (f.height || 70) * 0.5; } }
         const age = (now - this.rt0) / 1000;
         for (const r of this.rr) r.visible = false;
         if (this.rt0 > 0 && age < 0.6 && this.rpos) {

@@ -252,23 +252,41 @@ export const BONDS = [
       lines: [['umbra', 'Pick a card.'], ['tide', 'The sea doesn\'t play cards.'], ['umbra', 'Neither do I.{p} Pick.']],
       wa: [['umbra', 'And that is the trick.'], ['tide', 'Lovely.{p} I enjoyed that.']], wb: [['tide', 'The sea keeps its secrets.'], ['umbra', 'So do I.{p} Mostly.']] },
 ];
-export const bondOf = (x, y) => BONDS.find((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x)) || null;
-export const bondsOf = (id) => BONDS.filter((b) => b.a === id || b.b === id);
+export const EXTRA_BONDS = [
+    { a: 'driller', b: 'ember', kind: 'Two loud engines',
+      lore: 'Ember saw the Driller climb out of a hole that should not have been there and decided, on the spot, that he was a rival. The Driller had not noticed there was a contest. Ember has been explaining the contest to him ever since, at volume.',
+      pro: 'Ember\'s fury gives the Driller something to push against. The Driller\'s calm drives Ember to practise harder than he ever has.', con: 'Ember wants a fight about everything. The Driller keeps asking what the fight is for.',
+      lines: [['ember', 'YOU!{p} DIGGER!{p} I\'m going to be the FINAL BOSS!'], ['driller', 'Of what?'], ['ember', 'OF EVERYTHING!{p}\nDON\'T ASK ME WHAT!']],
+      wa: [['driller', 'Straight through.{p} Sorry.'], ['ember', 'DON\'T BE SORRY!{p} BE BETTER!']], wb: [['ember', 'WHO\'S THE HOTTEST NOW?!'], ['driller', 'You.{p} Congratulations.{p}\nWas that the contest?']] },
+    { a: 'driller', b: 'terra', kind: 'Above and below',
+      lore: 'Terra has stood still on the same ground for longer than anyone remembers. The Driller spends his life under it. They met when the Driller\'s tunnel came up underneath Terra\'s feet. Terra said nothing for a full minute. Then he asked, quietly, if the ground was all right.',
+      pro: 'Terra respects anyone who takes the ground seriously. The Driller finally has someone who never asks him to hurry.', con: 'Terra does not like it when the floor is full of holes. The Driller cannot not dig.',
+      lines: [['driller', 'Hey, Terra.{p} I think I found a seam under you.'], ['terra', '...{p}Do not.'], ['driller', 'Just looking.']],
+      wa: [['driller', 'Thanks for standing still.'], ['terra', '...{p}I always do.']], wb: [['terra', '...{p}Hm.{p} Good.'], ['driller', 'You held the floor.{p} Better than anyone.']] },
+    { a: 'driller', b: 'umbra', kind: 'Things that appear',
+      lore: 'Umbra appears out of nowhere. The Driller appears out of the floor. They have each tried to startle the other and failed every time, because neither is ever surprised by a thing arriving from the wrong direction.',
+      pro: 'Each is the only person who does not flinch when the other shows up.', con: 'Neither can ever tell who got there first.',
+      lines: [['umbra', 'Boo.'], ['driller', 'Hi, Umbra.'], ['umbra', '...You could at least pretend.']],
+      wa: [['driller', 'Was that the trick?{p} Good trick.'], ['umbra', 'It was meant to be a different one.']], wb: [['umbra', 'And for my next trick:{p} victory.'], ['driller', 'Where did you come out?{p} I want to dig there.']] },
+];
+const ALL_BONDS = () => BONDS.concat(EXTRA_BONDS);
+export const bondOf = (x, y) => ALL_BONDS().find((b) => (b.a === x && b.b === y) || (b.a === y && b.b === x)) || null;
+export const bondsOf = (id) => ALL_BONDS().filter((b) => b.a === id || b.b === id);
 
 // what a character says when nobody in the match has a bond with them, when they win, and when they lose
 export const TAUNT = {
     luminent: 'Good luck!{p} Truly!', bulwark: 'Come when you are ready.{p} I will be.', zephyr: 'Catch me if you can!{p} Or don\'t.',
     ember: 'HEY!{p} Yeah, you!{p} Don\'t blink!', tide: 'Take your time.{p} I will.', volt: 'Ready?{p200} Ready?{p200} GO!',
-    umbra: 'A lovely evening for a mistake.', terra: '...{p}I am here.',
+    umbra: 'A lovely evening for a mistake.', terra: '...{p}I am here.', driller: 'Wall?{p} Floor?{p} Ceiling?{p}\nDoesn\'t matter.',
 };
 export const WIN = {
     luminent: 'That was fun!{p} Again?', bulwark: 'Well fought.{p} Rest.', zephyr: 'Too slow!{p} ...Kidding.{p} Mostly.',
-    ember: 'WHO\'S THE HOTTEST NOW?!', tide: 'The sea always comes back.', volt: 'Did I win?{p} I won!{p}\nDid I-', umbra: 'And for my next trick:{p} victory.', terra: '...{p}Hm.{p} Good.',
+    ember: 'WHO\'S THE HOTTEST NOW?!', tide: 'The sea always comes back.', volt: 'Did I win?{p} I won!{p}\nDid I-', umbra: 'And for my next trick:{p} victory.', terra: '...{p}Hm.{p} Good.', driller: 'Straight through.{p} Same as always.',
 };
 export const LOSE = {
     luminent: 'Oh!{p} You were wonderful.', bulwark: 'I was not ready.{p} I will be.', zephyr: 'Rematch!{p} Now!{p} Right now!',
     ember: '...Tch.{p} One more.{p} ONE more.', tide: 'The tide goes out.{p} It also comes in.', volt: 'How-{p} when did-{p} again!',
-    umbra: 'Hm.{p} A card I missed.', terra: '...{p}I will think about this.{p} For a while.',
+    umbra: 'Hm.{p} A card I missed.', terra: '...{p}I will think about this.{p} For a while.', driller: 'Huh.{p} That one did not give.{p}\nI will dig around it.',
 };
 // lines for the start of a match / after a win, between two characters
 export function startLines(x, y) { const b = bondOf(x, y); return b ? b.lines.map(([who, t]) => ({ who, t })) : [{ who: x, t: TAUNT[x] }, { who: y, t: TAUNT[y] }]; }
@@ -283,19 +301,26 @@ export function winLines(winner, loser) {
 const circleChapter = (only) => {
     const list = only ? bondsOf(only) : BONDS, out = [];
     if (!only) out.push(B('circle', 'ring', null, 'Eight shards, and they did not land far apart.\nOver time they settled into a circle.'), B('circle', 'ring', null, 'A ring of eight bonds, and a few ropes across it.\nHere is how each one tied.'));
+    else if (only === 'driller') out.push(B('bearer', 'story', null, '*The Driller* is tied to ' + list.length + ' others, but not to the ring. He is the only one who did not fall into it.', { ch: 'driller' }));
     else out.push(B('circle', 'ring', null, '*' + WHO_NAME[only] + '* is tied to ' + list.length + ' others.\nHere is how.', { pair: null, focus: only }));
     for (const b of list) {
+        if (b.a === 'driller' || b.b === 'driller') {                    // the ring has eight nodes: the Driller\'s ties are told on his own scene
+            out.push(B('bearer', 'story', null, '*' + WHO_NAME[b.a] + '  &  ' + WHO_NAME[b.b] + '*  ·  ' + b.kind + '\n' + b.lore, { ch: 'driller' }), B('bearer', 'story', null, '*Gets from it:* ' + b.pro + '\n*Grinds on:* ' + b.con, { ch: 'driller' }));
+            for (const [who, t] of b.lines) out.push(B('bearer', 'talk', who, t, { ch: 'driller' }));
+            continue;
+        }
         out.push(B('circle', 'pair', null, '*' + WHO_NAME[b.a] + '  &  ' + WHO_NAME[b.b] + '*  ·  ' + b.kind + '\n' + b.lore, { pair: [b.a, b.b] }));
         out.push(B('circle', 'pair', null, '*Gets from it:* ' + b.pro + '\n*Grinds on:* ' + b.con, { pair: [b.a, b.b] }));
         for (const [who, t] of b.lines) out.push(B('circle', 'pair', who, t, { pair: [b.a, b.b] }));
     }
-    out.push(B('circle', 'ring', 'voice', only ? 'THAT IS ' + WHO_NAME[only].toUpperCase() + '\'S CIRCLE.{p} DO NOT STAND IN THE MIDDLE.' : 'THAT IS THE CIRCLE.{p} DO NOT STAND IN THE MIDDLE.', { pair: null }));
+    if (only === 'driller') out.push(B('bearer', 'talk', 'voice', 'THAT IS THE DRILLER\'S CIRCLE.{p} IT IS NOT A CIRCLE.{p} IT IS A TUNNEL.', { ch: 'driller' }));
+    else out.push(B('circle', 'ring', 'voice', only ? 'THAT IS ' + WHO_NAME[only].toUpperCase() + '\'S CIRCLE.{p} DO NOT STAND IN THE MIDDLE.' : 'THAT IS THE CIRCLE.{p} DO NOT STAND IN THE MIDDLE.', { pair: null }));
     return out;
 };
 CHAPTERS.splice(9, 0, { id: 'circle', title: 'The Circle', sub: 'Who is tied to whom', beats: () => circleChapter(null) });
 export const circleBeats = circleChapter;
 
-// ---------------------------------------------------------------- coming soon: the driller (an original character)
+// ---------------------------------------------------------------- the driller (an original character, the only human who took the power)
 export const DRILLER = {
     title: 'The Driller', shard: 'NONE: HE DUG',
     intro: 'The eighth shard had a pair of hands waiting. The ninth never fell. *Somebody went down to get it.*',
@@ -304,9 +329,9 @@ export const DRILLER = {
     bond: 'He is the only human here who was *not* chosen. The eight do not know whether to envy him or worry about him. He has not decided either.',
     quirk: 'Digs a hole under every stage before the match, in case it is needed. It never is. He does it anyway.'
 };
-CHAPTERS.push({ id: 'driller', title: 'The Driller (upcoming)', sub: 'The driller', beats: () => [
+CHAPTERS.push({ id: 'driller', title: 'The Driller', sub: 'The only one who took it', beats: () => [
     B('bearer', 'in', null, DRILLER.intro, { ch: 'driller' }), B('bearer', 'talk', 'driller', DRILLER.line, { ch: 'driller' }),
     B('bearer', 'story', null, DRILLER.story, { ch: 'driller' }), B('bearer', 'story', null, DRILLER.bond, { ch: 'driller' }),
     B('bearer', 'story', null, 'Habit: ' + DRILLER.quirk, { ch: 'driller' }),
-    B('bearer', 'talk', 'voice', 'DRILLER IS NOT READY YET.{p} THE VOICE WOULD LIKE TO REMIND HIM THAT HE IS NOT LATE.{p}\nTHE DRILL DOES NOT KNOW WHAT LATE MEANS.', { ch: 'driller' }),
+    B('bearer', 'talk', 'voice', 'THE VOICE HAS NOT SEEN ANYONE ARRIVE BY DIGGING BEFORE.{p}\nTHE VOICE HAS NOTED IT.{p} THE VOICE HAS NOT COMPLAINED.', { ch: 'driller' }),
 ] });

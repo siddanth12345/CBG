@@ -66,6 +66,14 @@ export const SP = {
         DG: { kind: 'pound', name: 'Void Pit', desc: 'Marks the foe\'s spot (or in front of you): after a clear delay a pillar of shadow erupts (12).', cd: 150, windup: 32, w: 0.07, h: 200, dmg: 12, bkb: 9, kbg: 0.9, ang: -1.35, stun: 0, lock: 24, hits: 1, atTarget: true },
         DA: { kind: 'dive', name: 'Dagger Plunge', desc: 'A steep stab-dive with a sharp impact (10).', cd: 120, vy: 27, hitDmg: 0, every: 99, impactDmg: 10, impactW: 0.07, stun: false, bkb: 8, kbg: 0.9, ang: -1.1, lock: 18 },
     },
+    driller: {
+        N: { kind: 'orb', look: 'drill', drill: true, name: 'Spiral Bullet', desc: 'A golden drill-bit bullet, twice as fast as a core. Charging only adds damage (5 to 20). Light knockback, and it passes straight through shields doing damage, without knockback and without breaking the shield.', cd: 150,
+             speed: [31.5, 29.6], r: [9, 15], dmg: [5, 20], R: [0, 0], bkb: [2.5, 2.5], kbg: 0.25, life: 130 },
+        S: { kind: 'dash', name: 'Drill Break', desc: 'A forward dash with the drill out. Foes it hits float up a little (7), then are driven straight down (8).', cd: 150, dist: 400, frames: 16, dmg: 7, bkb: 3, kbg: 0.15, w: 130, h: 96, ang: Math.PI / 2, lock: 26, slam: 22, ghost: '#fbbf24' },
+        U: { kind: 'rise', name: 'Piercing the Heavens', desc: 'An uppercut that launches you up, with no landing lag if it misses. Everyone it hits is dragged upward with you (2 each), then knocked to the side and left sprawled on their backs: they can get up after 1.5 s (0.5 s under the map).', cd: 170, frames: 40, vy: 13, every: 8, hitDmg: 2, lastDmg: 8, lastBkb: 12, lastKbg: 1.0, w: 170, h: 180, sideAng: 0.5, sprawl: true, bonusUp: 7 },
+        DG: { kind: 'pound', name: 'Drill Storm', desc: 'A 1 s wind-up (he cannot act), then mini drills burst out of his body in a ball a quarter of the stage wide. Foes inside are slammed to the floor.', cd: 220, windup: 60, w: 0.25, h: 0, sphere: true, dmg: 14, bkb: 5, kbg: 0.3, ang: -1.2, stun: 0, lock: 40, hits: 1, centred: true, slam: 14 },
+        DA: { kind: 'dive', name: 'Underground', desc: 'Spin the drill straight down: small hits on the way (2 each) and a final impact (9) with no knockback, so you can follow up.', cd: 90, vy: 22, vx: 0, hitDmg: 2, every: 5, impactDmg: 9, impactW: 0.1, stun: false, bkb: 0, kbg: 0, ang: -1.5, lock: 14 },
+    },
     terra: {
         N: { kind: 'orb', look: 'boulder', pierce: true, name: 'Boulder', desc: 'A heavy boulder thrown in an arc: up to 22 damage. Breaks shields and knocks back normally (contact + AOE). Slow and loud.', cd: 170,
              speed: [9.5, 8.5], r: [32, 56], dmg: [10, 22], R: [110, 190], bkb: [7, 12], kbg: 0.65, life: 220, grav: 0.3 },
@@ -76,7 +84,7 @@ export const SP = {
     },
 };
 
-export const STYLE_OF = { luminent: 'core', bulwark: 'iron', zephyr: 'wind', ember: 'fire', tide: 'water', volt: 'volt', umbra: 'dark', terra: 'rock' };
+export const STYLE_OF = { luminent: 'core', bulwark: 'iron', zephyr: 'wind', ember: 'fire', tide: 'water', volt: 'volt', umbra: 'dark', terra: 'rock', driller: 'drill' };
 export const spec = (id, slot) => (SP[id] || SP.luminent)[slot];
 export const SLOT_OF = { CORE: 'N', BLINK: 'S', SPIRAL: 'U', SUPLEX: 'DG', HEADBUTT: 'DA' };
 export const lerpR = (r, c) => r[0] + (r[1] - r[0]) * c;

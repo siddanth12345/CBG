@@ -33,3 +33,8 @@ const ZKEY = 'cbg.zoom';
 export const ZOOM_MODES = ['all', 'stage', 'player', 'full'];
 export const getZoom = () => { try { const v = localStorage.getItem(ZKEY); return ZOOM_MODES.includes(v) ? v : 'all'; } catch (e) { return 'all'; } };
 export function setZoom(v) { try { localStorage.setItem(ZKEY, v); } catch (e) { /* blocked */ } window.dispatchEvent(new CustomEvent('cbg-zoom')); }
+
+// Turn off impact frames (final-blow black-and-white freeze, rush impact frame) / turn off ALL effects (sparks, rings, particles). Remembered on this device.
+const mk = (key) => { let on = false; try { on = localStorage.getItem(key) === '1'; } catch (e) { /* blocked */ } return [() => on, (v) => { on = !!v; try { localStorage.setItem(key, v ? '1' : '0'); } catch (e) { /* blocked */ } window.dispatchEvent(new CustomEvent('cbg-rf')); }]; };
+export const [getNoImpact, setNoImpact] = mk('cbg.noImpact');
+export const [getNoFx, setNoFx] = mk('cbg.noFx');
