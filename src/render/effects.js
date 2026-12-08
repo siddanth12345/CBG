@@ -373,15 +373,26 @@ export class Effects {
     }
 
     /** solid drill: silver cone with amber ridges and a soft amber glow; size is a multiplier on a ~110 px base */
-    drillBit(pos, size, ang, life) {
+    drillBit(pos, size, ang, life, fin) {
         const g = new THREE.Group();
         const cone = new THREE.Mesh(new THREE.ConeGeometry(34, 110, 18, 1), new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false }));
         cone.rotation.z = -Math.PI / 2; g.add(cone);
         for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(30 - k * 6, 3.2, 6, 20), new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false })); t.rotation.y = Math.PI / 2; t.position.x = -30 + k * 24; t.scale.setScalar(1); g.add(t); }
         const glow = new THREE.Mesh(new THREE.ConeGeometry(48, 130, 14, 1), new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.28, blending: ADD, depthWrite: false, toneMapped: false })); glow.rotation.z = -Math.PI / 2; g.add(glow);
+        if (fin) {                                             // the finisher drill: blue, and the bigger it is the faster it spins; winds of four colours swirl round it in a helix
+            const blue = new THREE.Color('#38bdf8');
+            g.children.forEach((c, i) => { if (c.material && i > 0) c.material.color.copy(blue); });
+            cone.material.color.set('#bfdbfe');
+            const cols = ['#a855f7', '#fb923c', '#ec4899', '#ef4444'], wind = [];
+            for (let w = 0; w < 4; w++) {
+                const pts = []; for (let i = 0; i <= 40; i++) { const k = i / 40, a = k * Math.PI * 6 + w * Math.PI / 2, r = 46 - k * 28; pts.push(new THREE.Vector3(-40 + k * 120, Math.cos(a) * r, Math.sin(a) * r)); }
+                const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 2.4 + w * 0.2, 5, false), new THREE.MeshBasicMaterial({ color: cols[w], transparent: true, opacity: 0.8, blending: ADD, depthWrite: false, toneMapped: false })); g.add(tube); wind.push(tube);
+            }
+            g.userData.wind = wind;
+        }
         g.position.copy(pos); g.position.z += 10; g.rotation.z = ang; g.scale.setScalar(size); g.renderOrder = 8;
         this.scene.add(g);
-        this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { g.children[0].rotation.x += 0.6; }, free: () => { g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); } });
+        this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { const sp = fin ? 0.5 + size * 0.5 : 0.6; g.children[0].rotation.x += sp; if (g.userData.wind) g.userData.wind.forEach((w, i) => { w.rotation.x += sp * (1 + i * 0.12); }); }, free: () => { g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); } });
     }
 
     /** a bright flash star billboard */
@@ -516,11 +527,38 @@ export class Effects {
                     this.ring(pos, 10, 260, 0.5, '#38bdf8', 'screen');
                     if (!lowGfx()) { this.star(pos, 120, '#7dd3fc', 0.46, 4); this.sparks(pos, '#e0f2fe', 36, 520, 0.6); }
                     break;
+                case 'drillstorm': {     // a = reach (px), b = life frames: thin black drills grow out of the Driller (the wait), fully extend, then go soft and whip down (the slam)
+                    const R = Math.max(70, (e.a || 200) * 0.9), dur = Math.max(0.6, (e.b || 54) / 60), N = lowGfx() ? 8 : 14, SEG = 7, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6;
+                    const blk = new THREE.MeshBasicMaterial({ color: 0x050507, toneMapped: false }), segGeo = new THREE.CylinderGeometry(1.5, 1.5, 1, 5), tipGeo = new THREE.ConeGeometry(5, 20, 6);
+                    const rim = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false, transparent: true, opacity: 0.9 });
+                    const ch = [], up = new THREE.Vector3(0, 1, 0);
+                    for (let i = 0; i < N; i++) {
+                        const y = 1 - (i + 0.5) / N * 2, rr = Math.sqrt(1 - y * y), th = i * 2.399963, d = new THREE.Vector3(Math.cos(th) * rr, y, Math.sin(th) * rr * 0.5).normalize();
+                        const segs = []; for (let k = 0; k < SEG; k++) { const m = new THREE.Mesh(segGeo, blk); g.add(m); segs.push(m); }
+                        const tip = new THREE.Mesh(tipGeo, blk); g.add(tip); const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.7, 4, 10), rim); g.add(ring);
+                        ch.push({ d, segs, tip, ring, ph: Math.random() * 6, perp: new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 0, 1)).normalize() });
+                    }
+                    this.scene.add(g); this.ring(pos, 6, R * 0.8, 0.3, '#fbbf24', 'screen');
+                    const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, pts = Array.from({ length: SEG + 1 }, () => new THREE.Vector3()), a = new THREE.Vector3(), q = new THREE.Quaternion();
+                    this.timed.push({ obj: g, t: 0, dur, step: (u) => {
+                        const tt = u * dur, ext = sm(tt / 0.3), soft = sm((tt - 0.3) / 0.25), slam = sm((tt - 0.5) / 0.15), fade = tt > 0.7 ? Math.max(0, 1 - (tt - 0.7) / (dur - 0.7)) : 1;
+                        for (const c of ch) {
+                            for (let k = 0; k <= SEG; k++) {
+                                const f = k / SEG, w = Math.sin(tt * 16 + f * 7 + c.ph) * soft * R * 0.16 * f;
+                                pts[k].copy(c.d).multiplyScalar(R * 1.15 * ext * f).addScaledVector(c.perp, w); pts[k].y -= slam * f * f * R * 1.1;
+                            }
+                            for (let k = 0; k < SEG; k++) { const m = c.segs[k]; a.subVectors(pts[k + 1], pts[k]); const L = a.length() || 0.01; m.position.copy(pts[k]).addScaledVector(a, 0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(up, a.normalize()); }
+                            a.subVectors(pts[SEG], pts[SEG - 1]).normalize(); c.tip.position.copy(pts[SEG]); c.tip.quaternion.setFromUnitVectors(up, a); c.ring.position.copy(pts[SEG]).addScaledVector(a, -9); c.ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), a); c.tip.visible = c.ring.visible = ext > 0.05;
+                        }
+                        g.scale.setScalar(fade > 0.05 ? 1 : 0.001); rim.opacity = 0.9 * fade;
+                    }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); blk.dispose(); rim.dispose(); } });
+                    break;
+                }
                 case 'drillball': {      // a = diameter: mini drills burst out of the Driller in a 3D ball (also toward / away from the screen)
                     this.drillBall(pos, e.a || 600, 0.9); this.ring(pos, 10, (e.a || 600) * 0.5, 0.4, '#f59e0b', 'screen'); break;
                 }
                 case 'drillbit': {       // a = size multiplier, b = angle (rad): a solid silver drill with amber spiral ridges (the Driller's finisher)
-                    this.drillBit(pos, e.a || 1, e.b || 0, e.c === 'life' ? 0.5 : 0.07); break;
+                    this.drillBit(pos, e.a || 1, e.b || 0, e.c === 'life' ? 0.5 : 0.07, e.c === 'fin'); break;
                 }
                 case 'cross': {          // the finisher crosshair (red)
                     this.ring(pos, 90, 90, 0.07, '#ef4444', 'screen'); this.ring(pos, 56, 56, 0.07, '#ef4444', 'screen'); this.ring(pos, 22, 22, 0.07, '#fecaca', 'screen'); this.star(pos, 150, '#ef4444', 0.07, 4); break;
@@ -752,16 +790,16 @@ export class Effects {
                 case 'meteorend': { const en = this._byId && this._byId.get('mt' + e.c); if (en) en.dur = en.t; break; }
                 case 'poolmove': { const en = this._byId && this._byId.get('pl' + e.c); if (en) en.obj.userData.px = pos.x; break; }
                 case 'poolend': { const en = this._byId && this._byId.get('pl' + e.c); if (en) en.dur = Math.min(en.dur, en.t + 0.3); break; }
-                case 'twister': case 'rtwister': case 'ktwister': {         // Zephyr's Roaming Twister: a = +/- radius (sign = travel direction), b = life frames, c = id. A visible spinning funnel with debris.
-                    const kt = e.type === 'ktwister', red = e.type !== 'twister', dirx = (e.a || 1) < 0 ? -1 : 1, R = Math.max(50, Math.abs(e.a || 100)), H = red ? 170 : 300, dur = Math.max(0.3, (e.b || 150) / 60);
+                case 'twister': case 'rtwister': case 'ktwister': case 'gtwister': {         // Zephyr's Roaming Twister: a = +/- radius (sign = travel direction), b = life frames, c = id. A visible spinning funnel with debris.
+                    const kt = e.type === 'ktwister', gold = e.type === 'gtwister', red = e.type !== 'twister', dirx = (e.a || 1) < 0 ? -1 : 1, R = Math.max(50, Math.abs(e.a || 100)), H = gold ? 44 : red ? 170 : 300, dur = Math.max(0.3, (e.b || 150) / 60);
                     const g = new THREE.Group(); g.position.copy(pos); if (kt) g.rotation.z = -dirx * Math.PI / 4;       // Ember's spin kick: the twister is tilted 45 degrees toward his back and follows him
                     const rings = [], N = kt && lowGfx() ? 8 : 16;
                     for (let i = 0; i < N; i++) {
                         const k = i / (N - 1), rr = R * (0.22 + 0.9 * k);
-                        const m = new THREE.Mesh(new THREE.TorusGeometry(rr, Math.max(2, 3 + k * 3), 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(red ? (i % 2 ? '#ea580c' : '#b91c1c') : (i % 2 ? '#e0f2fe' : '#bae6fd')).multiplyScalar(red ? 1.1 : 1.5), transparent: true, opacity: 0.8 - k * 0.3, blending: ADD, depthWrite: false, toneMapped: false }));
+                        const m = new THREE.Mesh(new THREE.TorusGeometry(rr, Math.max(2, 3 + k * 3), 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(gold ? (i % 2 ? '#fbbf24' : '#fde68a') : red ? (i % 2 ? '#ea580c' : '#b91c1c') : (i % 2 ? '#e0f2fe' : '#bae6fd')).multiplyScalar(red ? 1.1 : 1.5), transparent: true, opacity: 0.8 - k * 0.3, blending: ADD, depthWrite: false, toneMapped: false }));
                         m.rotation.x = Math.PI / 2; m.position.y = 6 + k * H; g.add(m); rings.push({ m, rr, k });
                     }
-                    const cone = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.12, R * 0.22, H, 20, 1, true), new THREE.MeshBasicMaterial({ color: red ? 0xff3b1a : 0xcfeaff, transparent: true, opacity: 0.16, blending: ADD, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+                    const cone = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.12, R * 0.22, H, 20, 1, true), new THREE.MeshBasicMaterial({ color: gold ? 0xfbbf24 : red ? 0xff3b1a : 0xcfeaff, transparent: true, opacity: 0.16, blending: ADD, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
                     cone.position.y = H / 2 + 6; g.add(cone);
                     const deb = [];                                              // flying debris orbiting up the funnel
                     for (let i = 0; i < (kt && lowGfx() ? 7 : 22); i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 7), new THREE.MeshBasicMaterial({ color: i % 3 ? (red ? 0xfb923c : 0xe0f2fe) : (red ? 0x7f1d1d : 0x94a3b8), toneMapped: false })); g.add(d); deb.push({ d, ph: Math.random() * 6.28, k: Math.random(), sp: 1.5 + Math.random() * 2 }); }

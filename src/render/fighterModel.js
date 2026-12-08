@@ -489,9 +489,14 @@ export class FighterModel {
         const playing = S.gameState === 'playing' || S.gameState === 'countdown' || !!S.demo || !!S.replay;      // a replay plays every animation as if live
         this.visFacing = f.facing;
         this.pose_special = null;
-        if (this.decor && this.decor.drill) {                                  // the Driller's drill: 2x by default, 4x at the end of Drill Break
-            const big = f.char === 'driller' && f.sx && f.sx.k === 'dash' && f.sx.t > 9 ? 2 : 1;
-            this._dsc = this._dsc || 1; this._dsc += (big - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
+        if (this.decor && this.decor.drill) {                                  // the Driller's drill: 2x by default, 4x at the end of Drill Break; Side-F charging grows it to 3x that, spins it faster and turns it blue
+            const sx = f.char === 'driller' ? f.sx : null, ch = sx && (sx.k === 'dcharge' || sx.k === 'dash') ? (sx.c || 0) : 0, end = sx && sx.k === 'dash' && sx.t > 9 ? 2 : 1;
+            const want = Math.max(1 + 2 * ch, end);
+            this._dsc = this._dsc || 1; this._dsc += (want - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
+            const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = 9 + 70 * ch;
+            const blue = ch >= 0.95, wv = this.decor.wind;
+            if (wv) { wv.visible = ch > 0.05; wv.rotation.y += dt * (6 + 60 * ch); this.decor.windMat.opacity = Math.min(1, ch * 1.4); }
+            if (this.decor.drillTint) for (const mt of this.decor.drillTint) mt.color.set(blue ? '#38bdf8' : '#fbbf24');
         }
 
         // ---- non-playing screens: hover idle (menu only, not the live showcase)
@@ -616,6 +621,11 @@ export class FighterModel {
             p.rK = 26; p.lK = 40; p.rHx = -8; p.lHx = -12; p.headX = 6; p.lean = 10 + Math.sin(t * 22) * 2; p.aura = 1;
             return p;
         }
+        if (f.char === 'driller' && f.sx && f.sx.k === 'dcharge') {      // charging Drill Break: braced, the drill held out in front and shaking
+            const c = f.sx.c || 0;
+            p.dy = -6 - 3 * c; p.rSx = 92; p.rSz = 4; p.rE = 6; p.lSx = 30; p.lSz = 30; p.lE = 80; p.lean = 16 + 6 * c; p.rK = 34; p.lK = 18; p.twist = Math.sin(performance.now() / 18) * 4 * c; p.aura = 0.5 + 0.5 * c;
+            return p;
+        }
         if (f.char === 'driller' && f.sx && f.sx.k === 'dash') {      // Drill Break: the drill out in front, then an uppercut at the end
             const e = ((x) => x * x * (3 - 2 * x))(Math.max(0, Math.min(1, (f.sx.t - 8) / 5)));
             p.dy = -2; p.rSx = 95 + 80 * e; p.rSz = 4; p.rE = 4; p.lSx = 25; p.lSz = 30; p.lE = 70; p.lean = 16 - 28 * e; p.headX = -6 * e; p.rK = 30; p.lK = 12; p.aura = 0.6;
@@ -696,6 +706,10 @@ export class FighterModel {
         if (f.backT > 0) {                              // knocked flat on the back (Bulwark's stab): falls over, lies still, then gets up (1 s)
             const u = 1 - f.backT / 60, down = smooth(seg(u, 0, 0.25)), up = smooth(seg(u, 0.8, 1)), lay = down * (1 - up);
             p.pitch = 90 * lay; p.dy = -9 * lay; p.rSx = 20 + 60 * lay; p.lSx = 20 + 60 * lay; p.rSz = 40 * lay; p.lSz = 40 * lay; p.rE = 20; p.lE = 20; p.rK = 10 * lay; p.lK = 10 * lay; p.headX = -10 * lay; p.lean = 0;
+            return p;
+        }
+        if (f._sprawl && f.hitstun > 0) {                // knocked by Piercing the Heavens: no spinning, they fly (and fall) with their back toward the ground
+            p.pitch = 78; p.dy = -8; p.rSx = 90; p.lSx = 90; p.rSz = 46; p.lSz = 46; p.rE = 30; p.lE = 30; p.rK = 12; p.lK = 6; p.headX = -24; p.rHx = 14; p.lHx = -14; p.tumbleRate = 0;
             return p;
         }
         if (f.hitstun > 0) {
@@ -1217,6 +1231,11 @@ export class FighterModel {
         }
 
         if (this.bwSw) this.#bwPose(atk, pose, dt);
+        if (f.char === 'driller' && atk && f.zv === 'DG' && f.grounded) {      // Drill into the floor: crouched, the arm straight down so the drill is planted in the ground and spins hard
+            const k = Math.min(1, (f.atkN ? (f.atkN - f.attackTimer) / 6 : 1));
+            pose.dy = -12 * k; pose.lean = 24 * k; pose.rSx = 6; pose.rSz = 4; pose.rE = 0; pose.lSx = 60; pose.lSz = 30; pose.lE = 80; pose.rK = 46 * k; pose.lK = 40 * k; pose.rHx = 24 * k; pose.lHx = -12 * k; pose.headX = 10 * k;
+            pose.torsoY = Math.sin(performance.now() / 25) * 3;
+        }
         if (atk && this.hopT < 0.4) {                       // a jump inside a move: legs bend like a hop, whatever the move's own pose is
             const b = Math.sin(Math.PI * this.hopT / 0.4);
             pose.rK = Math.max(pose.rK, 16 + 80 * b); pose.lK = Math.max(pose.lK, 16 + 80 * b); pose.rHx = Math.max(pose.rHx, 38 * b); pose.lHx = Math.max(pose.lHx, 22 * b);

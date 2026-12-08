@@ -61,7 +61,7 @@ export function tickExtras(S, fighters, me) {
     readout.style.display = train ? 'block' : 'none';
     if (!train) return;
     const h = S.lastHit;
-    if (h && h.def && h.age < 8) { if (h.age >= 1 && h.age <= 3) { h.spd = Math.max(h.spd || 0, Math.hypot(h.def.vx, h.def.vy)); if (h.age === 2 && S.willKO) { try { h.ko = !!S.willKO(h.def); } catch (e) { h.ko = false; } } } h.stunMax = Math.max(h.stunMax, h.def.hitstun || 0, h.def.clashStunTimer || 0); h.age++; if (h.age === 8 && h.stat) h.stat.stun += h.stunMax; }
+    if (h && h.def && h.age < 26) { if (h.age >= 1 && h.age <= 3 || (h.def._hp && h.age < 24)) { { const hp = h.def._hp; h.spd = Math.max(h.spd || 0, hp ? Math.hypot(hp.vx, hp.vy) : Math.hypot(h.def.vx, h.def.vy)); } if (h.age === 2 && S.willKO) { try { h.ko = !!S.willKO(h.def); } catch (e) { h.ko = false; } } } h.stunMax = Math.max(h.stunMax, h.def.hitstun || 0, h.def.clashStunTimer || 0); h.age++; if (h.age === 8 && h.stat) h.stat.stun += h.stunMax; }
     const rows = [];
     if (h) rows.push(`<div style="font-weight:800;color:#fff">Last hit: ${h.char} ${h.move}</div><div>damage <b>${h.dmg.toFixed(1)}</b> · stun <b>${h.stunMax}f</b> (${(h.stunMax / 60).toFixed(2)} s) · knockback speed <b>${(h.spd || 0).toFixed(1)}</b> · <b style="color:${h.ko ? '#f87171' : '#4ade80'}">${h.ko ? 'would KO' : 'no KO'}</b> · combo <b>${h.combo}</b></div>`);
     else rows.push('<div style="color:#94a3b8">Hit the dummy to see numbers</div>');

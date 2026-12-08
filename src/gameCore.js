@@ -701,8 +701,8 @@ class Fighter {
         this.bsN = 0;                       // Umbra: backstabs in a row while the cloak held (synced for the x1.25 chain counter)
         this.vulnT = 0;                     // Umbra after a missed up-melee: takes 2x damage and knockback while this runs
         this.burnT = 0; this.burnDmg = 3; this.burnBy = null;     // burning (Ember's roll): damage ticks while it lasts
-        this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
-        this.fin = 0;                        // finisher meter 0..100 (neutral melee at 100 fires the finisher)
+        this._drCarry = null; this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
+        this.fin = this.fin || 0;                        // finisher meter 0..100 (neutral melee at 100 fires the finisher)
         this.trapId = 0;                     // id of the bubble this fighter is trapped in (Tide's Bubble Trap)
         this.sx = null;                      // running character special: { k: 'burst'|'breath'|'pound'|'dash', t, ... }
         this.armorT = 0;                     // frames of armour (damage, but no flinch / knockback)
@@ -786,7 +786,7 @@ class Fighter {
         return this.actionLock > 0 || this.hitstun > 0 || this.dizzyTimer > 0 || this.clashStunTimer > 0 ||
             this.freezeTimer > 0 || this.isRolling || this.isHanging || !!this.grabbedBy || !!this.grabHolding ||
             this.isShielding || this.fActive || this.spiralT > 0 || this.suplexT > 0 || this.diving || !!this.sx ||
-            this.haltT > 0 || this.zSlide > 0;   // Ember post-roll / melee follow-through: no attacks
+            this.haltT > 0 || this.zSlide > 0 || !!(S.fin && S.fin.walkOnly && S.fin.f !== this);   // Ember post-roll / melee follow-through: no attacks
     }
     canShield() {
         return this.actionLock <= 0 && !this.attackHeld && !this.fActive && this.spiralT === 0 && this.suplexT === 0 && !this.diving && !this.sx &&
@@ -930,6 +930,16 @@ class Fighter {
         }
         if (this.glide && (this.grounded || this.hitstun > 0 || this.isHanging || this.sx || this.activeMove || this.attackTimer > 0 || this.spiralT > 0 || this.diving || this.isShielding || this.isRolling || this.grabHolding || this.grabbedBy || this.freezeTimer > 0 || this.dizzyTimer > 0 || Math.abs(this.vx) < 2)) { this.glide = false; this.glideT = 0; }
         if (this.vulnT > 0) this.vulnT--;
+        if (this.char === 'driller' && this.zv === 'DG' && this.attackTimer > 0 && this._dgS !== this.attackSerial) {      // Drill into the floor: red twisters wind up round the spinning drill, a bigger one halfway through
+            this._dgS = this.attackSerial; const gx = this.x + (this.facing || 1) * 62, gy = this.y + this.height / 2;
+            fx('gtwister', gx, gy, 66, 36, 40 + idxOf(this)); fx('explosion', gx, gy, 40, 0.3, 'drill'); S.screenShake = Math.max(S.screenShake, 3);
+        }
+        if (this._drCarry) {                                                               // Driller: caught on the spinning drill; rides it (and falls with it) until the melee ends
+            const c = this._drCarry, a = c.by;
+            if (a && a.active && !a.out && a.swing && a.attackTimer > 0 && a.stocks > 0 && !this.out) {
+                this.x = a.x + (a.facing || 1) * (a.swing.kindUp ? 0 : 62); this.y = a.y + (c.up ? -70 : c.down ? 70 : 0); this.vx = a.vx; this.vy = a.vy; this.grounded = false; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false;
+            } else this._drCarry = null;
+        }
         if (this.slamT > 0 && --this.slamT === 0 && this.hitstun > 0) {                 // driven straight down
             this.vx *= 0.15; this.vy = 26; this._slamD = 1; this.grounded = false; fx('hit', this.x, this.y, 18, Math.PI / 2); S.screenShake = Math.max(S.screenShake, 5);
         }
@@ -1342,7 +1352,8 @@ class Fighter {
         const cm = 1 + MELEE_CHARGE_BONUS * (this.meleeCharge / MELEE_CHARGE_MAX);          // charged swing: up to +30%
         const fl = this.heldItem && this.heldItem.type === 'FIRESTICK' ? this.heldItem.len : 1;   // firestick: longer reach
         const reach = 1 + (fl - 1) * 0.6;
-        let dmg = sw.damage * cm;
+        const dc = this.char === 'driller' && this.sx && this.sx.k === 'dash' ? (this.sx.c || 0) : 0;      // a fully charged Drill Break: 1.2x damage, 1.3x knockback
+        let dmg = sw.damage * cm * (1 + 0.2 * dc);
         let burn = null;
         if (this.char === 'ember') {
             // Ember melee: base 2 (uncharged) / 3 (full); main damage is burn ticks
@@ -1356,8 +1367,8 @@ class Fighter {
         }
         this.activeHitbox = {
             x: this.x + p.x * reach, y: this.y + p.y * reach, w: sw.w * fl * (sw.type === 'J' ? 1.3 : 1), h: sw.h * (1 + (fl - 1) * 0.35) * (sw.type === 'J' ? 1.3 : 1),
-            damage: dmg, bkb: sw.bkb * cm, kbg: sw.kbg * cm, angle: this.airDown ? Math.PI / 2 - 0.3 * this.facing : sw.angle(this.facing, this.grounded), radial: this.airDown ? false : !!sw.radial, type: sw.type,
-            slam: sw.slam || 0, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
+            damage: dmg, bkb: sw.bkb * cm * (1 + 0.3 * dc), kbg: sw.kbg * cm * (1 + 0.3 * dc), angle: this.airDown ? Math.PI / 2 - 0.3 * this.facing : sw.angle(this.facing, this.grounded), radial: this.airDown ? false : !!sw.radial, type: sw.type,
+            carry: this.char === 'driller' && !this.grounded && !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), slam: sw.slam || 0, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
             fixed: sw.cmb ? { vx: 0, vy: 0, hitstun: 36 } : sw.flow ? { vx: this.facing * sw.flow, vy: -1, hitstun: 8 } : (st && sw0.stages.indexOf(st) < sw0.stages.length - 1 && !st.pull) ? { vx: sw0.d * 3, vy: -1.5, hitstun: 10 } : null,       // the opening hits of a chain just hold the foe in place for the next one
         };
         if (st && st.twin) { const W = this.width || 44, Hh = this.height || 68, o = W * 1.5, sd = this.swing.d || 1; this.activeHitbox.rects = [{ x: this.x - o, y: this.y, w: W, h: Hh }, { x: this.x + o, y: this.y, w: W, h: Hh }]; this.activeHitbox.w = W * 4; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = this.y; }
@@ -1371,6 +1382,10 @@ class Fighter {
         if (this.fActive && !this.sx && spec(this.char, 'S').kind === 'roll' && this.cd.BLINK <= 0 && this.canRollStart()) {
             const dr = this === p1 && !(S.online === 'guest') ? mouse.direction : this.fDirPress;
             if (dr === 'SIDE_LEFT' || dr === 'SIDE_RIGHT') { if (!this.grounded) this.airSpecials++; this.startRollCharge(dr === 'SIDE_LEFT' ? -1 : 1); }
+        }
+        if (this.fActive && !this.sx && !this.isAI && spec(this.char, 'S').charge && this.cd.BLINK <= 0 && this.canRollStart()) {      // Driller: hold Side-F and the spinning drill charges
+            const dr = this === p1 && !(S.online === 'guest') ? mouse.direction : this.fDirPress;
+            if (dr === 'SIDE_LEFT' || dr === 'SIDE_RIGHT') { if (!this.grounded) this.airSpecials++; this.startDCharge(dr === 'SIDE_LEFT' ? -1 : 1); }
         }
         // hard lock: while Side-F is on cooldown, never start / charge a roll
         if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge' && this.cd.BLINK > 0) {
@@ -1480,11 +1495,12 @@ class Fighter {
             this.activeMove = { type: 'SPIRAL', t: 3 };
             this.vx = 0;
             const pt = x.t - sp.windup, n = sp.hits || 1, ev = sp.every || 6;
+            if (sp.sphere && x.t === 1) fx('drillstorm', this.x, this.y, STAGE.width * sp.w, 54, idxOf(this));          // thin black drills visibly grow out of him during the wait
             if (sp.pillars && pt === 0) this.spawnPillars(sp.pillars);
             if (!sp.pillars && pt >= 0 && pt < n * ev && pt % ev === 0) {
                 const w = STAGE.width * sp.w, feet = this.y + this.height / 2;
                 const cx = x.tx !== null ? x.tx : this.x + (sp.centred ? 0 : f * (sp.off || 0)), cy = x.ty !== null ? x.ty : sp.sphere ? this.y : feet - sp.h / 2;
-                if (sp.sphere) { fx('drillball', this.x, this.y, w, 0, 'drill'); S.screenShake = Math.max(S.screenShake, 8); }
+                if (sp.sphere) S.screenShake = Math.max(S.screenShake, 8);
                 this.swingHitSet = new Set();
                 if (sp.twister) {
                     { const T = { id: ++windId, x: this.x + f * 60, y: feet, vx: f * 5.2, r: 105, h: 300, life: 150, owner: this, caught: new Map(), age: 0 }; tornadoes.push(T); fx('twister', T.x, T.y, f * T.r, T.life, T.id); }
@@ -1675,10 +1691,17 @@ class Fighter {
                     this.glideT = 42;                          // 0.7 s of boost drift, then normal air control
                 }
             }
+        } else if (x.k === 'dcharge') {               // Driller Side-F charging: the drill spins up (3x size, blue at the top); his momentum carries on, gravity as normal
+            const sp = spec(this.char, 'S');
+            x.c = Math.min(1, x.t / sp.charge); this.activeMove = null; this.facing = x.d;
+            if (x.c >= 1) { x.fullT = (x.fullT || 0) + 1; if (x.fullT >= 70) { this.launchDCharge(); return; } } else x.fullT = 0;
+            if (x.t % 3 === 0) createParticles(this.x, this.y, x.c >= 0.95 ? '#38bdf8' : '#fbbf24', 2);
+            if (!this.fActive) this.launchDCharge();
+            else if (this === p1 && mouse.touchMode && S.online !== 'guest' && mouse.direction !== (x.d > 0 ? 'SIDE_RIGHT' : 'SIDE_LEFT')) this.launchDCharge();
         } else if (x.k === 'dash') {
             const sp = spec(this.char, 'S');
             if (x.t <= sp.frames) {
-                this.x = Math.min(WORLD.width - 20, Math.max(20, this.x + x.d * sp.dist / sp.frames));
+                this.x = Math.min(WORLD.width - 20, Math.max(20, this.x + x.d * sp.dist * (1 + 2 * (x.c || 0)) / sp.frames));
                 this.vx = 0; this.vy = Math.min(this.vy, 0.5);
                 this.ghosts.push({ x: this.x, y: this.y, alpha: 0.6, color: sp.ghost || '#fde68a' });
                 if (x.t % 2 === 0) fx('trail', this.x, this.y, x.d > 0 ? 0 : Math.PI, 1, STYLE_OF[this.char]);
@@ -1897,10 +1920,11 @@ class Fighter {
         this.aiChargeGoal = 0;
         return true;
     }
-    cancelF() { this.fActive = false; this.chargeFrames = 0; this.aiChargeGoal = 0; if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') this.sx = null; }
+    cancelF() { this.fActive = false; this.chargeFrames = 0; this.aiChargeGoal = 0; if (this.sx && (this.sx.k === 'dcharge' || (this.sx.k === 'roll' && this.sx.ph === 'charge'))) this.sx = null; }
     /** F released: held >= 0.5 s (or neutral aim) -> CBG Core, otherwise the directional variant */
     fRelease(dir, tx, ty, force) {
         if (!this.fActive) return false;
+        if (this.sx && this.sx.k === 'dcharge') { this.launchDCharge(); return true; }
         if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge') { this.fActive = false; this.chargeFrames = 0; this.launchRoll(); return true; }
         const held = this.chargeFrames, neutral = this.fNeutral, dp = this.fDirPress;
         this.cancelF();
@@ -1926,7 +1950,7 @@ class Fighter {
         }
         if (this.actionBlocked()) return false;
         if (this.cd[kind] > 0) return false;
-        if (kind === 'BLINK' && this.sx && this.sx.k === 'roll') return false;       // already charging / rolling
+        if (kind === 'BLINK' && this.sx && (this.sx.k === 'roll' || this.sx.k === 'dcharge')) return false;       // already charging / rolling
         if (kind === 'SUPLEX' && !this.grounded) return false;
         if (kind === 'SUPLEX' && this.char === 'ember' && this.bombShots <= 0 && this.bombLockT <= 0 && !orbs.some(o => o && o.owner === this && o.kind === 'bomb')) {   // Ember's Down-F first PRIMES the cluster bomb (neutral melee throws it); once primed or while bombs live it is the fire pillars
             this.bombShots = 2; this.bombPrimed = true; this.cd.SUPLEX = 24; this.actionLock = Math.max(this.actionLock, lk(this, 16));
@@ -1947,7 +1971,7 @@ class Fighter {
             case 'BLINK': {
                 const d = tx >= this.x ? 1 : -1;
                 if (sp.kind === 'roll') { this.cd.BLINK = 0; this.actionLock = 0; this.startRollCharge(d); if (this.isAI) this._rollGoal = Math.max(0.12, charge || 0); else this.launchRoll(charge); }   // bots really charge it (they let go at the charge they picked); the generic cooldown above must not cancel the charge
-                else if (sp.kind === 'dash') this.startDash(d, sp); else if (sp.kind === 'bubble') this.startBubble(d, sp); else this.startBlink(d, sp);
+                else if (sp.kind === 'dash') this.startDash(d, sp, sp.charge ? Math.min(1, charge || 0) : 0); else if (sp.kind === 'bubble') this.startBubble(d, sp); else this.startBlink(d, sp);
                 break;
             }
             case 'SPIRAL': if (sp.kind === 'rocket') this.startRocket(sp); else if (sp.kind === 'erupt') this.startErupt(sp); else if (sp.kind === 'bolt') this.startBolt(sp); else this.startSpiral(tx); break;
@@ -2182,9 +2206,17 @@ class Fighter {
         fx('pillar', this.x, this.y + this.height / 2, STAGE.width * sp.w, sp.h * 0.25, STYLE_OF[this.char] + '@');     // the warning swell under his feet
     }
 
-    startDash(d, sp) {
+    startDCharge(d) {
+        this.facing = d; this.sx = { k: 'dcharge', t: 0, c: 0, d, fullT: 0 }; this.activeMove = null; this.specialKind = null; this.specialDur = 0; audio.playDash();
+    }
+    launchDCharge() {
+        const x = this.sx; if (!x || x.k !== 'dcharge') return; const sp = spec(this.char, 'S'), c = x.c;
+        this.sx = null; this.fActive = false; this.chargeFrames = 0; this.cd.BLINK = sp.cd; this.sideT = sp.frames + 22; this.actionLock = Math.max(this.actionLock, lk(this, sp.lock !== undefined ? sp.lock : 0));
+        this.startDash(x.d, sp, c);
+    }
+    startDash(d, sp, c = 0) {
         this.facing = d;
-        this.startSx('dash', 0, { d });
+        this.startSx('dash', 0, { d, c });
         this.setMove('BLINK', sp.frames + 3);
         if (sp.armor) this.armorT = sp.frames + 6;
         this.attackKind = d > 0 ? 'SIDE_RIGHT' : 'SIDE_LEFT';
@@ -2680,6 +2712,7 @@ class Fighter {
         } else { this._clingOn = false; if (this.vy > 3) this.vy = 3; }       // not holding: a gentle slide
     }
     jump() {
+        if (this.sx && this.sx.k === 'dcharge') { this.sx = null; this.fActive = false; this.chargeFrames = 0; }          // a jump cancels the Side-F charge (and the jump happens only if you still have one)
         if (this.buryT > 0) { this._wantOut = true; return false; }          // jumping while buried in a whirlpool = getting out of it
         if (this.hitstun > 0 || this.isShielding || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.grabHolding || this.isRolling) return false;
         if (this.freezeTimer > 0 || this.suplexT > 0 || this.diving || this.spiralT > 0) return false;
@@ -4057,6 +4090,7 @@ export function spawnTrainItem(type) { if (type === 'CLEAR') { for (const it of 
 /** 0.3 inside any active clock bubble (a held clock's half-size bubble follows its holder), 1 elsewhere. Slows EVERY projectile and item; fighters are never slowed. */
 /** an enemy of the clock's owner standing in a bubble moves at 0.3x (the owner and their team are never slowed) */
 function clockSlowFor(f) {
+    if (S.fin && S.fin.slow && f !== S.fin.f) return CLOCK_SLOW;          // the Driller's finisher: everyone else moves as if inside a clock bubble
     for (const it of items) {
         if (it.type !== 'CLOCK' || !it.act || Math.hypot(it.x - f.x, it.y - f.y) >= clockR(it)) continue;
         const c = it.owner;
@@ -4808,6 +4842,7 @@ function launch(attacker, defender, hb) {
         createParticles(defender.x, defender.y, '#38bdf8', 10); fx('block', defender.x, defender.y);
         return;
     }
+    if (hb.carry && defender && attacker !== defender && !defender._drCarry) defender._drCarry = { by: attacker, up: hb.angle < -1.2 && hb.angle > -1.9, down: hb.angle > 1.2 && hb.angle < 1.9 };      // Driller (in the air): the foe stays on the drill
     if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
     if (hb.sprawl && defender && attacker !== defender) defender._sprawl = 1;                     // ...or left lying on their backs once the knockback ends
     if (hb.phoenix && attacker !== defender) { defender.invincibleTimer = Math.max(defender.invincibleTimer, 60); defender.ghostT = 60; }   // hit by the rockets / the last 5 frames of the dash: 1 s of invincibility
@@ -5909,7 +5944,7 @@ export function startDemo(map, chars) {
         f.char = charOf(cs[i]).id; f.active = true; f.name = ''; f.tagName = ''; f.isAI = true; f.diff = 'hard'; f.shieldHold = 0;
         f.color = ['#06b6d4', '#f43f5e'][i]; f.superColor = null; f.stocks = 99; f.kills = 0;
         f.startX = STAGE.x + STAGE.width * (0.3 + 0.4 * i); f.startY = STAGE.y - 120;
-        f.reset(true); f.shieldHold = 0; f.remoteAim = null; f.maxJumps = charOf(f.char).jumps; f.jumpsLeft = f.maxJumps;
+        f.reset(true); f.fin = 0; f.shieldHold = 0; f.remoteAim = null; f.maxJumps = charOf(f.char).jumps; f.jumpsLeft = f.maxJumps;
     });
     orbs.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0; whirlpools.length = 0; tornadoes.length = 0; winds.length = 0; items.length = 0;
     return { map: m, chars: cs };
@@ -5983,7 +6018,7 @@ function startMatchSequence(mode, cfg) {
             f.superColor = null;
             f.startX = S.match.race ? STAGE.x + 220 : STAGE.x + STAGE.width * 0.15 + (n > 1 ? span * i / (n - 1) : span / 2);      // race: everyone starts on the same spot
             f.startY = STAGE.y - 120;
-            f.reset(true); f.shieldHold = 0; f.remoteAim = null; f._cp = null; f._rp = 0; f._finT = 0;
+            f.reset(true); f.fin = 0; f.shieldHold = 0; f.remoteAim = null; f._cp = null; f._rp = 0; f._finT = 0;
         });
         if (S.match.mode === 'sudden') {
             S.sudden = true; S.sdNoDmg = true; S.sdT = 0;
@@ -5994,8 +6029,8 @@ function startMatchSequence(mode, cfg) {
     } else {
     p1.char = getMyChar();
     p2.char = S.online === 'host' ? (S.peerChar || DEFAULT_CHAR) : S.online === 'guest' ? DEFAULT_CHAR : getMyChar();   // bots wear the character you have equipped
-    p1.reset(true);
-    p2.reset(true);
+    p1.reset(true); p1.fin = 0;
+    p2.reset(true); p2.fin = 0;
     p2.shieldHold = 0;
     p2.isAI = !S.online;                                   // online: p2 is a person
     }
@@ -6680,7 +6715,7 @@ export function applyRemote(ev, slot = 1) {
     }
 }
 
-const FKEYS = Object.keys(new Fighter(0, 0, '#000', 'k')).filter(k => !['color', 'name', 'isAI', 'startX', 'width', 'height', 'home', 'heldItem', 'lastHitBy', 'burnBy', 'swingHitSet', 'swingHit', 'zLeap', 'zLock', 'zLockN', 'airDown', 'aiChargeGoal', '_acc', '_since', '_slowK', '_upd', 'px', 'py'].includes(k));
+const FKEYS = Object.keys(new Fighter(0, 0, '#000', 'k')).filter(k => !['color', 'name', 'isAI', 'startX', 'width', 'height', 'home', 'heldItem', 'lastHitBy', 'burnBy', 'swingHitSet', 'swingHit', '_drCarry', 'zLeap', 'zLock', 'zLockN', 'airDown', 'aiChargeGoal', '_acc', '_since', '_slowK', '_upd', 'px', 'py'].includes(k));
 const REFS = ['grabHolding', 'grabbedBy', 'grabVictim', 'suplexTarget', 'bombBy'];
 const SWING_NAMES = Object.keys(SWING);
 const r2 = (v) => typeof v === 'number' ? Math.round(v * 100) / 100 : v;
@@ -7148,7 +7183,7 @@ function startFinisher(f) {
 }
 function endFinisher() {
     const F = S.fin; if (!F) return;
-    F.f.actionLock = 18; F.f.invincibleTimer = 90; F.f.vx = 0; F.f.vy = 0;
+    F.f.actionLock = 18; F.f.invincibleTimer = 150; F.f.vx = 0; F.f.vy = 0; F.f.jumpsLeft = F.f.maxJumps; F.f.airSpecials = 0;
     S.fin = null; finUI({ type: 'end' });
 }
 function finFoes(f) { return foesOf(f).filter(x => isAlive(x) || x.hitstun > 0 || true).filter(x => x.active && x.stocks > 0 && !x.out); }
@@ -7162,6 +7197,53 @@ function finCross(F, f) {
     const d = S.finDrag; if (d) { F.ptr.x = Math.max(BLAST_ZONES.left, Math.min(BLAST_ZONES.right, F.ptr.x + d.dx * 2.4)); F.ptr.y = Math.max(BLAST_ZONES.top, Math.min(BLAST_ZONES.bottom, F.ptr.y + d.dy * 2.4)); S.finDrag = null; }
     return { x: F.ptr.x, y: F.ptr.y };
 }
+const FIN_NEAR = (foes, f, r) => foes.filter(t => !t.cloakT && Math.hypot(t.x - f.x, t.y - f.y) < r);
+const FIN_BURST = {
+    luminent(F, f, foes) {                                        // Supernova: the core swells and drags everyone in, then goes off
+        const t = F.t;
+        if (t < 50) { F.cam = true; if (t % 5 === 0) fx('explosion', f.x, f.y, 30 + t * 1.6, 0.2, 'core'); for (const x of foes) if (Math.hypot(f.x - x.x, f.y - x.y) > 130) { x.x += (f.x - x.x) * 0.05; x.y += (f.y - x.y) * 0.05; } return false; }
+        if (t === 50) { F.cam = false; fx('explosion', f.x, f.y, 300, 0.9, 'core'); for (const x of FIN_NEAR(foes, f, 1500)) finHit(f, x, { dmg: 26, bkb: 34, kbg: 3, ang: -0.6, radial: true }); }
+        return t >= 80;
+    },
+    zephyr(F, f, foes) {                                          // Tempest Run: he blows through every foe, over and over, then a gale throws them all
+        const t = F.t, n = 9; F.cam = false;
+        if (t % 8 === 1 && t < n * 8 && foes.length) { const x = foes[Math.floor(t / 8) % foes.length], d = (Math.floor(t / 8) % 2) ? 1 : -1; fx('orangetrail', f.x, f.y, x.x + d * 70, x.y); f.x = x.x + d * 70; f.y = x.y; f.facing = -d; fx('explosion', x.x, x.y, 50, 0.3, 'wind'); finHit(f, x, { dmg: 4, bkb: 2, kbg: 0, ang: -1.2 }); }
+        if (t === n * 8 + 12) { fx('explosion', f.x, f.y, 280, 0.9, 'wind'); for (const x of FIN_NEAR(foes, f, 1500)) finHit(f, x, { dmg: 14, bkb: 34, kbg: 2.8, ang: -0.5, radial: true }); }
+        return t >= n * 8 + 34;
+    },
+    bulwark(F, f, foes) {                                         // Sword Rain: giant blades crash down all over the stage
+        const t = F.t; F.cam = false;
+        if (t % 4 === 1 && t < 76) { const sx = STAGE.x + Math.random() * STAGE.width; fx('stomp', sx, STAGE.y, 200, 0, 'iron'); fx('explosion', sx, STAGE.y - 120, 50, 0.2, 'iron'); for (const x of foes) if (Math.abs(x.x - sx) < 120 && x.y < STAGE.y + 60) finHit(f, x, { dmg: 7, bkb: 9, kbg: 0.5, ang: -1.45 }); }
+        if (t === 84) { fx('stomp', f.x, STAGE.y, 700, 0, 'iron'); for (const x of FIN_NEAR(foes, f, 1400)) finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: -0.7, radial: true }); }
+        return t >= 108;
+    },
+    terra(F, f, foes) {                                           // Fault Line: the ground splits out both ways, throwing up whoever is on it
+        const r = F.t * 38; F.cam = false; F.hit = F.hit || new Set();
+        if (F.t % 2 === 0) for (const d of [-1, 1]) fx('stomp', f.x + d * r, STAGE.y, 150, 0, 'rock');
+        for (const x of foes) if (!F.hit.has(x) && x.y > STAGE.y - 300 && Math.abs(Math.abs(x.x - f.x) - r) < 100) { F.hit.add(x); finHit(f, x, { dmg: 22, bkb: 32, kbg: 2.6, ang: -1.35 }); }
+        return r > STAGE.width + 500;
+    },
+    tide(F, f, foes, cx) {                                        // Tidal Surge: one huge wave sweeps the whole stage and carries everyone off the far side
+        F.cam = false; F.dir = F.dir || (f.x < cx ? 1 : -1); F.hit = F.hit || new Set();
+        const d = F.dir, xw = (d > 0 ? STAGE.x - 250 : STAGE.x + STAGE.width + 250) + d * F.t * 34;
+        if (F.t % 2 === 0) { fx('stomp', xw, STAGE.y, 260, 0, 'water'); fx('explosion', xw, STAGE.y - 90 - Math.random() * 120, 60, 0.3, 'water'); }
+        for (const x of foes) if (F.hit.has(x) || Math.abs(x.x - xw) < 170) { F.hit.add(x); x.x += d * 34; x.y = Math.min(x.y, STAGE.y - 40); }
+        if (F.t === Math.ceil((STAGE.width + 500) / 34) + 6) { for (const x of F.hit) finHit(f, x, { dmg: 22, bkb: 34, kbg: 2.8, ang: d > 0 ? -0.5 : Math.PI + 0.5 }); return true; }
+        return false;
+    },
+    umbra(F, f, foes) {                                           // Death Mark: every foe is marked, and the marks all go off together
+        const t = F.t; F.cam = false;
+        if (t % 12 === 1 && t < 84) for (const x of foes) fx('explosion', x.x, x.y, 30 + t * 0.9, 0.2, 'dark');
+        if (t === 90) { for (const x of foes) { fx('explosion', x.x, x.y, 150, 0.7, 'dark'); finHit(f, x, { dmg: 24, bkb: 33, kbg: 2.8, ang: -1.45 }); } }
+        return t >= 112;
+    },
+    volt(F, f, foes) {                                            // Blackout: three volleys of lightning on every foe, then one final thunderclap
+        const t = F.t; F.cam = false;
+        if (t % 20 === 10 && t < 70) for (const x of foes) { for (let k = 0; k < 4; k++) fx('explosion', x.x + (Math.random() - 0.5) * 30, x.y - k * 130, 46, 0.25, 'volt'); finHit(f, x, { dmg: 7, bkb: 3, kbg: 0, ang: -1.4 }); }
+        if (t === 84) { for (const x of foes) { fx('explosion', x.x, x.y, 200, 0.8, 'volt'); finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: -1.4 }); } }
+        return t >= 108;
+    },
+};
 function tickFinisher() {
     const F = S.fin, f = F.f; F.t++;
     if (!f.active || f.stocks <= 0 || f.out) { endFinisher(); return; }
@@ -7170,7 +7252,7 @@ function tickFinisher() {
     if (F.ph === 'speak') {                                         // the camera pushes in on him while he speaks; he floats up a little
         f.vx = 0; f.vy = 0; f.grounded = false;
         if (F.t % 10 === 0) fx('explosion', f.x, f.y, 34, 0.2, STYLE_OF[f.char]);
-        if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind === 'burst') F.pause = true; if (F.kind === 'drill') F.paper = true; }
+        if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind !== 'burst') F.pause = false; if (F.kind === 'drill') { F.paper = true; F.slow = true; F.walkOnly = true; } }
         return;
     }
     if (F.kind === 'blitz') {
@@ -7213,13 +7295,13 @@ function tickFinisher() {
     }
     if (F.kind === 'drill') {
         const BZ = BLAST_ZONES, M = 160, lo = { x: BZ.left + M, y: BZ.top + M }, hi = { x: BZ.right - M, y: BZ.bottom - M };
-        if (F.ph === 'free') {                                      // one second of free movement toward the aim (everyone else is paused); the direction he faces at the end is the dash
+        if (F.ph === 'free') {                                      // two seconds standing still while the drill grows and spins up; turning the aim still works, that is the dash direction
             const aim = finCross(F, f), dx = aim.x - f.x, dy = aim.y - f.y, d = Math.hypot(dx, dy);
-            if (d > 24) { const v = Math.min(15, d * 0.25); f.x += dx / d * v; f.y += dy / d * v; F.ang = Math.atan2(dy, dx); }
-            else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
-            f.x = Math.max(lo.x, Math.min(hi.x, f.x)); f.y = Math.max(lo.y, Math.min(hi.y, f.y)); f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
-            fx('drillbit', f.x + Math.cos(F.ang) * 70, f.y + Math.sin(F.ang) * 70, 1.4, F.ang);
-            if (F.t >= 60) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
+            if (d > 24) F.ang = Math.atan2(dy, dx); else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
+            f.x = F.hold.x; f.y = F.hold.y; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
+            const k = Math.min(1, F.t / 120);
+            fx('drillbit', f.x + Math.cos(F.ang) * 60 * (1 + 5 * k), f.y + Math.sin(F.ang) * 60 * (1 + 5 * k), 1 + 5 * k, F.ang, 'fin');
+            if (F.t >= 120) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
             return;
         }
         if (F.ph === 'dash') {                                      // three times as fast as before; the drill grows to four times his size as he goes; one touch is a knockout
@@ -7230,17 +7312,19 @@ function tickFinisher() {
                 const nx = f.x + Math.cos(F.ang) * 26, ny = f.y + Math.sin(F.ang) * 26;
                 if (nx < lo.x || nx > hi.x || ny < lo.y || ny > hi.y) { stop = true; break; }    // stops right there, short of the kill barrier
                 f.x = nx; f.y = ny;
-                const size = 1.4 + Math.min(1.6, F.d / 24) * 1.7, R = 40 + size * 55, tx = f.x + Math.cos(F.ang) * 70 * size, ty = f.y + Math.sin(F.ang) * 70 * size;
+                const size = 6, R = 60 + size * 34, tx = f.x + Math.cos(F.ang) * 50 * size, ty = f.y + Math.sin(F.ang) * 50 * size;
                 for (const t of foes) if (!F.frozen.has(t) && Math.hypot(t.x - tx, t.y - ty) < R) { F.frozen.add(t); finHit(f, t, { dmg: 400, bkb: 140, kbg: 8, ang: F.ang }); fx('explosion', t.x, t.y, 60, 0.4, 'fire'); startKillCam(f, t, true); }
             }
             f.vx = f.vy = 0; f.grounded = false;
-            const size = 1.4 + Math.min(1.6, F.d / 24) * 1.7;
-            fx('drillbit', f.x + Math.cos(F.ang) * 70 * size, f.y + Math.sin(F.ang) * 70 * size, size, F.ang);
+            fx('drillbit', f.x + Math.cos(F.ang) * 50 * 6, f.y + Math.sin(F.ang) * 50 * 6, 6, F.ang, 'fin');
             if (stop || F.d >= 40) { F.frozen.clear(); F.paper = false; endFinisher(); }
             return;
         }
     }
-    if (F.ph === 'burst') {                                         // everyone else's finisher: a huge burst around them
+    if (F.ph === 'burst') {                                         // everyone else's finisher: one per character (FIN_BURST); anything without one gets a plain burst
+        const fn = FIN_BURST[f.char];
+        if (fn) { if (fn(F, f, foes, cx)) endFinisher(); return; }
+
         if (F.t === 1) { fx('explosion', f.x, f.y, 90, 0.5, STYLE_OF[f.char]); for (const t of foes) if (!t.cloakT && Math.hypot(t.x - f.x, t.y - f.y) < 460) finHit(f, t, { dmg: 20, bkb: 30, kbg: 2.6, ang: -0.6, radial: true }); }
         if (F.t >= 36) endFinisher();
     }
@@ -7257,7 +7341,7 @@ export function step() {
     const frz = (f) => (!!held && (f === held[0] || f === held[1])) || (!!S.fin && ((S.fin.pause && f !== S.fin.f) || (S.fin.frozen && S.fin.frozen.has(f))));
     if (S.sudden && S.online !== 'guest' && (S.gameState === 'playing' || S.gameState === 'countdown')) { S.sdT = (S.sdT || 0) + 1; applySuddenBlast(S.sdT); }
     if (S.gameState === 'playing' && !S.demo && S.gameMode !== 'training') { recordFrame(); if (S.stats) { S.stats.frames++; if (viewerFighter()) S.stats.maxDmg = Math.max(S.stats.maxDmg, viewerFighter().damage || 0); } }
-    const bubble = S.online !== 'guest' && items.length > 0;       // the clock bubble slows every projectile, item and ENEMY fighter inside it (not its owner or their team)
+    const bubble = S.online !== 'guest' && (items.length > 0 || !!(S.fin && S.fin.slow));       // the clock bubble slows every projectile, item and ENEMY fighter inside it (not its owner or their team)
     for (const f of fighters) {
         if (!f.active) continue;
         if (bubble) {                                       // clock bubble: fighters inside only advance 3 of every 10 frames

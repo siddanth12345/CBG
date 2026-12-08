@@ -140,11 +140,15 @@ const BUILD = {
         m.halo.visible = false;
         const hairM = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.55, metalness: 0.05 });
         const hairHi = new THREE.MeshStandardMaterial({ color: '#60a5fa', roughness: 0.5 });
-        const cap = c.M(new THREE.SphereGeometry(10.4, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairM); cap.position.set(0, 12.2, -0.6); m.head.add(cap);      // a close hair cap...
-        for (let i = 0; i < 9; i++) {                                                                                       // ...with sharp swept-back spikes
-            const a = (i - 4) / 4, sp = c.M(new THREE.ConeGeometry(2.8 - Math.abs(a) * 0.7, 19 - Math.abs(a) * 4, 5), i % 3 === 1 ? hairHi : hairM);
-            const g = c.G(m.head, a * 7.6, 18.4 - Math.abs(a) * 2.6, -1.2 - Math.abs(a) * 1.4); g.rotation.set(-0.95 - Math.abs(a) * 0.2, 0, -a * 0.7); sp.position.y = 6.5; g.add(sp);
+        const hairD = new THREE.MeshStandardMaterial({ color: '#1e40af', roughness: 0.6, metalness: 0.05 });
+        const cap = c.M(new THREE.SphereGeometry(10.5, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM); cap.position.set(0, 12.0, -0.8); m.head.add(cap);       // a close hair cap...
+        const lock = (x, y, z, rx, rz, w, len, mat) => { const g = c.G(m.head, x, y, z); g.rotation.set(rx, 0, rz); const k = c.M(new THREE.ConeGeometry(w, len, 6), mat); k.position.y = len / 2; g.add(k); return g; };
+        for (let i = 0; i < 7; i++) { const a = (i - 3) / 3; lock(a * 7.5, 20.5 - Math.abs(a) * 2.5, -3.2 - Math.abs(a) * 1.2, -0.62 - Math.abs(a) * 0.18, -a * 0.55, 3.2 - Math.abs(a) * 0.5, 25 - Math.abs(a) * 4, i % 2 ? hairHi : hairM); }     // ...a crown of tall swept-back spikes...
+        for (let i = 0; i < 8; i++) { const a = (i - 3.5) / 3.5; lock(a * 8.6, 16.5 - Math.abs(a) * 3, -7.5, -1.25 - Math.abs(a) * 0.1, -a * 0.35, 2.7, 17 - Math.abs(a) * 3, hairD); }                           // ...a lower row streaming out behind...
+        for (const sd of [-1, 1]) {
+            lock(sd * 9.6, 11.5, 1.2, 0.18, sd * -0.12, 2.2, 13, hairM); lock(sd * 10.2, 9, -1.4, 0.05, sd * -0.22, 1.9, 10, hairD);                                                    // ...side locks framing the face...
         }
+        lock(-4.6, 19.6, 8.2, 2.7, 0.18, 2.1, 11, hairM); lock(1.2, 20.2, 8.8, 2.9, -0.08, 2.3, 12, hairHi); lock(6.4, 19.2, 8.0, 2.7, -0.3, 2.0, 10, hairM);                                      // ...and a fringe of three sharp locks over the forehead
         const lens = c.M(new THREE.CylinderGeometry(4.6, 4.6, 0.9, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color('#f97316').multiplyScalar(1.5), toneMapped: false })); lens.rotation.x = Math.PI / 2; lens.position.set(0.8, 11, 9.9); m.head.add(lens);   // one hexagonal orange lens, no frame
         const glint = c.M(new THREE.BoxGeometry(3.2, 0.7, 0.4), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); glint.position.set(-0.8, 12.6, 10.5); glint.rotation.z = 0.25; m.head.add(glint);
         // the jacket (in the player's team colour): sharp, dramatic and streaming backward
@@ -159,8 +163,13 @@ const BUILD = {
         const dr = c.G(m.armR.wr, 0, -4, 0); dr.rotation.x = Math.PI;
         const silver = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.85, roughness: 0.28 });
         const bit = c.M(new THREE.ConeGeometry(5.2, 26, 12), silver); bit.position.y = 13; dr.add(bit);
-        for (let i = 0; i < 4; i++) { const rg = c.M(new THREE.TorusGeometry(4.6 - i * 1.0, 0.65, 5, 14), glowMat('#fbbf24', 1.6, 0.95)); rg.rotation.x = Math.PI / 2; rg.position.y = 4 + i * 5.2; dr.add(rg); }
-        const aura = new THREE.Mesh(new THREE.ConeGeometry(7.4, 30, 12), glowMat('#f59e0b', 1.2, 0.22)); aura.position.y = 14; dr.add(aura);
+        const tint = [];                                                                                                     // materials that turn blue when the Side-F charge is full
+        for (let i = 0; i < 4; i++) { const rg = c.M(new THREE.TorusGeometry(4.6 - i * 1.0, 0.65, 5, 14), glowMat('#fbbf24', 1.6, 0.95)); rg.rotation.x = Math.PI / 2; rg.position.y = 4 + i * 5.2; dr.add(rg); tint.push(rg.material); }
+        const aura = new THREE.Mesh(new THREE.ConeGeometry(7.4, 30, 12), glowMat('#f59e0b', 1.2, 0.22)); aura.position.y = 14; dr.add(aura); tint.push(aura.material);
+        const wind = new THREE.Group(); dr.add(wind);                                                                          // one wind that winds round the bit in a helix; it speeds up as the charge grows
+        { const pts = []; for (let i = 0; i <= 36; i++) { const k = i / 36, a = k * Math.PI * 5, r = 8.4 - k * 6; pts.push(new THREE.Vector3(Math.cos(a) * r, 2 + k * 25, Math.sin(a) * r)); }
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.55, 5, false), glowMat('#fde68a', 1.8, 0.0)); wind.add(tube); tint.push(tube.material); wind.visible = false; m.decor.wind = wind; m.decor.windMat = tube.material; }
+        m.decor.drillTint = tint;
         dr.scale.setScalar(2); m.decor.drill = dr;      // twice the size by default (twice again at the end of his Side-F uppercut)
         m.decor.spin.push({ g: dr, ax: 'y', sp: 9 });
         m.decor.emit = { rate: 7, move: 1.0, n: [1, 2], cols: ['#fbbf24', '#fde68a', '#e2e8f0'], geo: 'streak', size: [1, 2.6], life: [0.15, 0.3], up: 0, back: 8, spread: 12, y: [-8, 22], grav: 0, jitter: 60 };

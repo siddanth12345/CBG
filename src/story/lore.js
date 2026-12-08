@@ -133,6 +133,8 @@ export const PROLOGUE = [
         B('bearer', 'in', null, BEARER[id].intro, { ch: id }),
         B('bearer', 'talk', id, BEARER[id].line, { ch: id }),
     ]),
+    B('bearer', 'in', null, 'The eighth shard had a pair of hands waiting.{p} The ninth never fell.\n*Somebody went down to get it.*', { ch: 'driller' }),
+    B('bearer', 'talk', 'driller', 'Everybody else got handed a piece.{p}\nI went and *dug*.', { ch: 'driller' }),
     B('pull', 'far', null, 'A shard cannot sit quietly near another shard.\nEach one remembers being whole, and each one wants the rest.'),
     B('pull', 'thread', null, 'When two bearers meet, the light between them *pulls*.\nStand too close and it throws you.'),
     B('pull', 'clash', null, 'The elders named it the Great Sundering Tournament.'),
