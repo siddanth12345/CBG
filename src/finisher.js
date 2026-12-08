@@ -1,8 +1,11 @@
 // Finisher UI: the meter under the screen, and the cinematic overlay (dark bars, red x-ray veins, the typed line) while a finisher starts.
 import { S, viewerFighter, p1, mouse } from './gameCore.js';
+import { WIN, LOSE } from './story/lore.js';
 
 const css = `
 body.fin-hide #gameHud,body.fin-hide #aimMatrixHud,body.fin-hide #rosterHud,body.fin-hide .tz-hud,body.fin-hide #finHud{visibility:hidden!important}
+#winCap{position:fixed;left:6%;right:6%;bottom:19%;z-index:46;pointer-events:none;text-align:center;font:800 clamp(20px,4.6vw,44px)/1.15 system-ui,sans-serif;color:#fff;text-shadow:0 0 14px var(--c,#fde047),0 2px 0 #000;opacity:0;transition:opacity .3s;white-space:pre-line}
+#winCap.on{opacity:1}
 #finDrag{position:fixed;inset:0;z-index:55;touch-action:none;display:none}
 #finDrag.on{display:block}
 #finDrag span{position:absolute;left:0;right:0;bottom:8%;text-align:center;font:700 12px system-ui,sans-serif;color:#fff;opacity:.7;letter-spacing:.2em;pointer-events:none}
@@ -43,8 +46,19 @@ function mount() {
     const up = (e) => { if (e.pointerId === dragId) dragId = null; }; drag.addEventListener('pointerup', up); drag.addEventListener('pointercancel', up);
     cine = document.createElement('div'); cine.id = 'finCine'; cine.innerHTML = '<div class="vg"></div><div class="bar t"></div><div class="bar b"></div><div class="nm"></div><div class="tx"></div>'; document.body.appendChild(cine);
 }
+const clean = (t) => String(t || '').replace(/\{p\d*\}/g, ' ').replace(/\*/g, '').replace(/ +\n/g, '\n');
+let wcap, wT = [];
+function winSay(d) {
+    if (!wcap) { wcap = document.createElement('div'); wcap.id = 'winCap'; document.body.appendChild(wcap); }
+    wT.forEach(clearTimeout); wT = [];
+    const say = (ms, text, hold) => { wT.push(setTimeout(() => { wcap.textContent = clean(text); wcap.classList.add('on'); }, ms)); wT.push(setTimeout(() => wcap.classList.remove('on'), ms + hold)); };
+    if (d.char === 'ember') say(1900, 'Darn it.', 1500);          // everyone's win line is already the dialogue box; this is only Ember's fall
+    wT.push(setTimeout(() => { if (S.gameState !== 'gameover') wcap.classList.remove('on'); }, 200));
+}
 export function initFinisher() {
     mount();
+    window.addEventListener('cbg-win', (e) => winSay(e.detail || {}));
+    window.addEventListener('cbg-newmatch', () => { wT.forEach(clearTimeout); if (wcap) wcap.classList.remove('on'); });
     window.addEventListener('cbg-fin', (e) => {
         const d = e.detail || {};
         if (d.type === 'start') {

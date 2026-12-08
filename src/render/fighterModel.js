@@ -500,6 +500,19 @@ export class FighterModel {
         if (S.gameState === 'gameover' && !S.replay) {
             const won = S.winnerSlots && S.winnerSlots.length ? S.winnerSlots.includes(f.slot) : f.stocks > 0;
             if (!won && S.vic) { const b = Math.sin(t * 1.6); p.dy = -5 + b * 0.8; p.lean = 20; p.headX = 26; p.rSx = 8; p.lSx = 8; p.rSz = 14; p.lSz = 14; p.rE = 18; p.lE = 18; p.rK = 34; p.lK = 34; p.rHx = 0; p.lHx = 0; return p; }
+            const vt = S.vic ? (performance.now() - S.vic.t0) / 1000 : 99, sm = (x) => Math.max(0, Math.min(1, x)), ez = (x) => sm(x) * sm(x) * (3 - 2 * sm(x));
+            if (won && f.char === 'ember' && S.vic) {      // tries to stand holding up a hand, wobbles, falls on his back, and lies there with the fist still up
+                const up = ez(vt / 0.9), fall = ez((vt - 1.4) / 0.5);
+                p.rSx = 172 * up; p.rSz = 10; p.rE = 6; p.lSx = 14; p.lSz = 26; p.lE = 20;
+                p.dy = 10 * (1 - up) - 20 * fall; p.lean = -Math.sin(vt * 9) * 6 * (1 - fall) * up - 84 * fall; p.headX = -10 * fall; p.rK = 30 - 22 * fall; p.lK = 24 - 18 * fall; p.torsoX = -30 * fall;
+                if (fall > 0.95) { p.rSx = 172; p.rSz = 8 + Math.sin(vt * 3) * 2; p.rE = 4; p.lSx = 40; p.lSz = 40; p.lE = 30; }
+                return p;
+            }
+            if (won && f.char === 'driller' && S.vic) {     // one arm straight up, finger pointing at the sky, the other hand on his hip
+                const up = ez(vt / 0.5), b = Math.sin(vt * 2.2);
+                p.rSx = 178 * up; p.rSz = 4; p.rE = 2; p.lSx = 30; p.lSz = 34; p.lE = 100; p.lean = -6 * up; p.headX = -22 * up; p.dy = b * 0.8; p.rHx = 4; p.lHx = -4; p.rK = 6; p.lK = 6;
+                return p;
+            }
             if (won) { // victory pose
                 const b = Math.sin(t * 7);
                 p.dy = Math.abs(b) * 2.5; p.rSx = 172 + b * 6; p.lSx = 150 - b * 8; p.rSz = 18; p.lSz = 28; p.rE = 12; p.lE = 40;

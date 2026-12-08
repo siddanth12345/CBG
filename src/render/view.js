@@ -450,7 +450,7 @@ export class View {
         if (this.debugCam) { target.copy(this.debugCam.target); dist = this.debugCam.dist; }
         this.zoomDist = dist;
         if (vic) {
-            const ph = PITCH * 0.7; this.basePos.set(target.x + Math.sin(orbit) * Math.cos(ph) * dist, target.y + Math.sin(ph) * dist, Math.cos(orbit) * Math.cos(ph) * dist);
+            let ph = PITCH * 0.7; if (S.vic.ch === 'ember') { const vt = (performance.now() - S.vic.t0) / 1000, sm = (x) => Math.max(0, Math.min(1, x)), a = sm((vt - 1.9) / 1), bk = sm((vt - 5.2) / 1); ph = ph + (1.3 - ph) * (a * a * (3 - 2 * a)) * (1 - bk * bk * (3 - 2 * bk)); } this.basePos.set(target.x + Math.sin(orbit) * Math.cos(ph) * dist, target.y + Math.sin(ph) * dist, Math.cos(orbit) * Math.cos(ph) * dist);
             this.camera.position.copy(this.basePos); target.x -= shiftX * Math.cos(orbit); target.z -= shiftX * Math.sin(orbit) * 0; this.camera.position.x -= shiftX * Math.cos(orbit); this.camera.lookAt(target);
         } else {
         this.basePos.set(target.x, target.y + Math.sin(PITCH) * dist, Math.cos(PITCH) * dist);

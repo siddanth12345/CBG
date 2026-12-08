@@ -3038,11 +3038,11 @@ class Fighter {
             if (S.online === 'host') {                       // human vs human: the other fighter wins
                 const winner = this === p1 ? p2 : p1;
                 triggerDramaticZoom(winner);
-                S.iWon = S.online === 'host' ? winner === p1 : winner === p2;
+                S.iWon = S.online === 'host' ? winner === p1 : winner === p2; S.winnerSlots = [winner.slot];
                 endGame(winner === p1 ? 'YOU WIN!' : 'YOU LOSE!', winner === p1 ? 'host' : 'guest');
                 return;
             }
-            triggerDramaticZoom(this.isAI ? p1 : p2);
+            triggerDramaticZoom(this.isAI ? p1 : p2); S.winnerSlots = [(this.isAI ? p1 : p2).slot];
             endGame(this.isAI ? "PLAYER 1 WINS!" : "AI BOT WINS!");
         } else {
             this.reset(false);
@@ -5964,6 +5964,7 @@ function startMatchSequence(mode, cfg) {
         placeDuel(false);
     }
     document.getElementById('startScreen').classList.add('hidden');
+    try { window.dispatchEvent(new CustomEvent('cbg-newmatch')); } catch (e) { /* no DOM */ }
     document.getElementById('gameOverModal').classList.add('hidden');
     dramaticZoom.active = false;
     orbs.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0;
@@ -6149,8 +6150,8 @@ let endHook = null, raceEndHook = null;
 export const VICTORY_MS = 5600;
 function beginVictory() {
     S.vic = null;
-    if (!S.match || S.demo || S.gameMode === 'training' || S.replay) return false;
-    const ws = S.winnerSlots || [], win = fighters.filter(f => f.active && ws.includes(f.slot)), rest = fighters.filter(f => f.active && !ws.includes(f.slot) && f.stocks > 0 && !f.out);
+    if (S.demo || S.gameMode === 'training' || S.replay) return false;
+    const ws = S.winnerSlots || [], win = fighters.filter(f => f.active && ws.includes(f.slot)), rest = fighters.filter(f => f.active && !ws.includes(f.slot) && (S.match ? f.stocks > 0 && !f.out : true));
     if (!win.length) return false;
     const cx = STAGE.x + STAGE.width / 2, place = (list, base, dir) => list.forEach((f, i) => {
         f.interrupt && f.interrupt(); f.x = base + dir * i * 150; f.y = STAGE.y - f.height / 2 - 1; f.px = f.x; f.py = f.y; f.vx = f.vy = 0; f.hitstun = 0; f.grounded = true; f.facing = dir || 1; f.damage = 0; f.invincibleTimer = 9999;
@@ -6159,7 +6160,8 @@ function beginVictory() {
     const side = Math.min(rest.length, 4); rest.slice(0, 4).forEach((f, i) => { f.interrupt && f.interrupt(); f.x = cx + 320 + i * 140 + (win.length > 1 ? off : 0); f.y = STAGE.y - f.height / 2 - 1; f.px = f.x; f.py = f.y; f.vx = f.vy = 0; f.hitstun = 0; f.grounded = true; f.facing = -1; f.damage = 0; f.invincibleTimer = 9999; });
     for (const f of rest.slice(4)) f.out = true;
     fxClearAll();
-    S.vic = { t0: performance.now(), x: cx, y: STAGE.y, n: win.length };
+    S.vic = { t0: performance.now(), x: cx, y: STAGE.y, n: win.length, ch: win[0].char, dur: win[0].char === 'ember' ? 7200 : win[0].char === 'driller' ? 5600 : VICTORY_MS };
+    try { window.dispatchEvent(new CustomEvent('cbg-win', { detail: { char: win[0].char, loser: rest[0] ? rest[0].char : win[0].char, n: win.length } })); } catch (e) { /* no DOM */ }
     return true;
 }
 function fxClearAll() { S.fxClear++; S.kcT = 0; S.kcFull = false; }
@@ -6194,7 +6196,7 @@ function endGame(winnerText, winnerRole = null) {
         const show = () => { if (S.gameState === 'gameover') gameOverModal.classList.remove('hidden'); };
         if (S.race && S.raceRes && raceEndHook && S.online !== 'guest') raceEndHook(show);
         else if (endHook && !S.demo && S.gameMode !== 'training' && S.online !== 'guest' && S.ms) endHook(show); else show();       // the match stats come first, then the win / lose screen
-    }, vic ? VICTORY_MS : 800);
+    }, vic ? S.vic.dur : 800);
 }
 
 // ---------------------------------------------------------------------------
@@ -6725,6 +6727,7 @@ export function snapshot() {
         md: S.md ? { it: S.md.it, w: S.md.who, sc: S.md.sc } : undefined,
         rb: S.race && S.race.obs && S.match && S.match.race ? [S.race.t, S.race.nextV == null ? -1 : S.race.nextV, ...S.race.obs.dyn.map(d => d.p.y > 1e5 ? 99999 : Math.round(d.p.y - d.p.by)), ...fighters.map(f => f._finT || 0)] : undefined,
         sp: SPL.cuts.length ? [SPL.t, ...SPL.cuts] : 0, sd: S.sudden ? 1 : 0, sdt: S.sdT || 0, cd: S.sudden ? (S.cdN == null ? -1 : S.cdN) : -1,
+        fn: S.fin ? { i: idxOf(S.fin.f), k: S.fin.kind, l: S.fin.line, c: S.fin.col, ph: S.fin.ph, p: S.fin.pause ? 1 : 0, cam: S.fin.cam ? 1 : 0, z: S.fin.z || 0 } : undefined,
         ev: ev.length ? ev : undefined,
     };
 }
@@ -6813,6 +6816,14 @@ export function applySnapshot(s) {
             if (buf.length > 24) buf.shift();
         }
     });
+    // finisher in progress on the host: mirror just enough for the cinematic, the camera push-in and the hidden HUD (the host runs the move itself)
+    if (s.fn) {
+        const gi = guestFlip(s.fn.i), ff = gi < 0 ? null : fighters[gi];
+        if (ff) {
+            if (!S.fin) { S.fin = { f: ff, guest: true, frozen: new Set() }; finUI({ type: 'start', line: s.fn.l, col: s.fn.c, who: ff.name || ff.char, kind: s.fn.k }); }
+            Object.assign(S.fin, { f: ff, kind: s.fn.k, ph: s.fn.ph, pause: !!s.fn.p, cam: !!s.fn.cam });
+        }
+    } else if (S.fin && S.fin.guest) { S.fin = null; finUI({ type: 'end' }); }
     // orbs, matched by id so the renderer keeps one object per projectile
     const seen = new Set();
     for (const o of (s.o || [])) {
@@ -6866,7 +6877,7 @@ export function applySnapshot(s) {
             triggerDramaticZoom(fighters[S.winnerSlots[0]] || fighters[S.mySlot] || p1);
             endGame(S.winnerLabel === 'DRAW' ? 'DRAW!' : S.iWon ? 'YOU WIN!' : `${S.winnerLabel} WINS!`, 'lobby');
         } else if (S.gameState !== 'gameover') {
-            const winner = s.win === 'host' ? p2 : p1;
+            const winner = s.win === 'host' ? p2 : p1; S.winnerSlots = [winner.slot];
             triggerDramaticZoom(winner);
             endGame(s.win === 'guest' ? 'YOU WIN!' : 'YOU LOSE!', s.win);
         }
@@ -7145,7 +7156,7 @@ function segDist(px, py, a) { const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx *
 function finHit(f, foe, o) { launch(f, foe, { x: f.x, y: f.y, w: 10, h: 10, type: 'J', multi: false, finisher: true, noMult: true, damage: o.dmg, bkb: o.bkb, kbg: o.kbg, angle: o.ang, radial: !!o.radial, stun: 0 }); }
 /** the finisher crosshair: the mouse on PC; on phones a separate drag (no joystick, no buttons) moves it from the middle of the playfield, clamped to the stage area */
 function finCross(F, f) {
-    if (!mouse.touchMode || f.isAI) return aimOf(f);
+    if (!mouse.touchMode || f.isAI || f !== p1) return aimOf(f);
     const cx = STAGE.x + STAGE.width / 2;
     if (!F.ptr) F.ptr = { x: cx, y: STAGE.y - 180 };
     const d = S.finDrag; if (d) { F.ptr.x = Math.max(STAGE.x - 100, Math.min(STAGE.x + STAGE.width + 100, F.ptr.x + d.dx * 2.4)); F.ptr.y = Math.max(STAGE.y - 700, Math.min(STAGE.y + 120, F.ptr.y + d.dy * 2.4)); S.finDrag = null; }
@@ -7247,7 +7258,7 @@ export function step() {
         if (f.throwFxT > 0 && f._upd) f.throwFxT--;
     }
 
-    if (S.fin) { if (S.gameState !== 'playing' || S.online === 'guest') endFinisher(); else tickFinisher(); }
+    if (S.fin) { if (S.online === 'guest') { if (S.gameState !== 'playing' || !S.fin.guest) endFinisher(); } else if (S.gameState !== 'playing') endFinisher(); else tickFinisher(); }
     if (S.gameState === 'countdown') for (const f of fighters) if (f.entry) f.tickEntry();      // the entrance runs during the countdown
     if (S.online === 'guest') {
         guestSmooth();                                      // the host simulates; we only show what it sends
