@@ -161,6 +161,7 @@ const BUILD = {
         const bit = c.M(new THREE.ConeGeometry(5.2, 26, 12), silver); bit.position.y = 13; dr.add(bit);
         for (let i = 0; i < 4; i++) { const rg = c.M(new THREE.TorusGeometry(4.6 - i * 1.0, 0.65, 5, 14), glowMat('#fbbf24', 1.6, 0.95)); rg.rotation.x = Math.PI / 2; rg.position.y = 4 + i * 5.2; dr.add(rg); }
         const aura = new THREE.Mesh(new THREE.ConeGeometry(7.4, 30, 12), glowMat('#f59e0b', 1.2, 0.22)); aura.position.y = 14; dr.add(aura);
+        dr.scale.setScalar(2); m.decor.drill = dr;      // twice the size by default (twice again at the end of his Side-F uppercut)
         m.decor.spin.push({ g: dr, ax: 'y', sp: 9 });
         m.decor.emit = { rate: 7, move: 1.0, n: [1, 2], cols: ['#fbbf24', '#fde68a', '#e2e8f0'], geo: 'streak', size: [1, 2.6], life: [0.15, 0.3], up: 0, back: 8, spread: 12, y: [-8, 22], grav: 0, jitter: 60 };
     },

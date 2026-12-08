@@ -68,12 +68,12 @@ export function initFinisher() {
             const tx = cine.querySelector('.tx'); tx.textContent = ''; cine.classList.add('on'); document.body.classList.add('fin-hide'); clearTimeout(cineT);
             clearInterval(typing); let i = 0; const line = d.line || '';
             typing = setInterval(() => { tx.textContent = line.slice(0, ++i); if (i >= line.length) clearInterval(typing); }, 38);
-            cineT = setTimeout(() => { cine.classList.remove('on'); if (!(S.fin && S.fin.kind === 'blitz')) document.body.classList.remove('fin-hide'); }, 1900);                  // the cinematic is over when the speaking is
+            cineT = setTimeout(() => { cine.classList.remove('on'); if (!(S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill'))) document.body.classList.remove('fin-hide'); }, 1900);                  // the cinematic is over when the speaking is
         } else { clearInterval(typing); clearTimeout(cineT); cine.classList.remove('on'); document.body.classList.remove('fin-hide'); drag.classList.remove('on'); S.finDrag = null; }
     });
     const loop = () => {
-        const mine = S.fin && S.fin.kind === 'blitz' && S.fin.f === (viewerFighter() || p1) && mouse.touchMode && !S.fin.f.isAI;
-        if (S.fin && S.fin.kind === 'blitz') document.body.classList.add('fin-hide');
+        const mine = S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill') && S.fin.f === (viewerFighter() || p1) && mouse.touchMode && !S.fin.f.isAI;
+        if (S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill')) document.body.classList.add('fin-hide');
         drag.classList.toggle('on', !!mine && S.fin.ph !== 'speak');
         const f = viewerFighter() || p1, show = f && S.gameState === 'playing' && !S.demo && !S.race && !S.intro && !S.fin;
         hud.style.display = show ? 'block' : 'none';

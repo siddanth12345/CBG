@@ -6,7 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, WORLD, STAGE, p1, p2, fighters, mouse, dramaticZoom, updateAimMatrix } from '../gameCore.js';
+import { S, WORLD, STAGE, BLAST_ZONES, p1, p2, fighters, mouse, dramaticZoom, updateAimMatrix } from '../gameCore.js';
 import { CX, CY, wx, wy, lerp, smooth, clamp01, syncSpace } from './space.js';
 import { buildStage } from './stage.js';
 import { FighterModel } from './fighterModel.js';
@@ -460,6 +460,35 @@ export class View {
         this.camera.updateMatrixWorld(true);
     }
 
+    /** The Driller's finisher: the whole world becomes a flat warm paper-tone void with one flat ground running out to both side kill barriers, drawn with heavy ink outlines */
+    syncPaper() {
+        const on = !!(S.fin && S.fin.paper) && S.gameState === 'playing';
+        if (on === !!this._paperOn) { if (on && !this.dark && this._pc) { this.scene.background = this._pc; this.scene.fog = null; this.stage.root.visible = false; } return; }
+        this._paperOn = on;
+        if (on) {
+            if (!this._paperG) {
+                const g = new THREE.Group(), W = BLAST_ZONES.right - BLAST_ZONES.left, top = wy(STAGE.y), cx = wx((BLAST_ZONES.left + BLAST_ZONES.right) / 2), ink = new THREE.LineBasicMaterial({ color: 0x1b1410 });
+                const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 400, 520), new THREE.MeshBasicMaterial({ color: 0xe9d3b4 })); slab.position.set(cx, top - 200, 0); g.add(slab);
+                const edges = new THREE.LineSegments(new THREE.EdgesGeometry(slab.geometry), ink); edges.position.copy(slab.position); g.add(edges);
+                for (let i = 0; i < 90; i++) {                                              // loose ink strokes on the ground and a few across the void
+                    const x = cx + (Math.random() - 0.5) * W, z = (Math.random() - 0.5) * 460, l = 40 + Math.random() * 160;
+                    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, top + 0.5, z), new THREE.Vector3(x + l, top + 0.5, z + (Math.random() - 0.5) * 12)]), ink));
+                }
+                for (let i = 0; i < 40; i++) {
+                    const x = cx + (Math.random() - 0.5) * W, y = top + 200 + Math.random() * 3200, l = 120 + Math.random() * 500, a = (Math.random() - 0.5) * 0.25;
+                    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, y, -300), new THREE.Vector3(x + Math.cos(a) * l, y + Math.sin(a) * l, -300)]), new THREE.LineBasicMaterial({ color: 0x8b6b4a, transparent: true, opacity: 0.45 })));
+                }
+                this._paperG = g; this.scene.add(g);
+            }
+            this._paperG.visible = true;
+            this._pBg = this.scene.background; this._pFog = this.scene.fog; this._pStage = this.stage.root.visible;
+            this._pc = new THREE.Color(0xf3e4cc); this.scene.background = this._pc; this.scene.fog = null; this.stage.root.visible = false;
+        } else {
+            if (this._paperG) { this.scene.remove(this._paperG); this._paperG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this._paperG = null; }
+            this._pc = null; this.applyTheme(); this.stage.root.visible = true; if (false) { this.scene.fog = this._pFog; } this.stage.root.visible = this._pStage !== false;
+        }
+    }
+
     /** Convert the last known pointer position to world coordinates on the z = 0 play plane. */
     setPointer(clientX, clientY) { this.clientX = clientX; this.clientY = clientY; this.updateAim(); }
 
@@ -543,7 +572,7 @@ export class View {
         } else this.fx.clearEvents();
 
         // keep the shadow frustum centred on the action
-        this.impactDark();
+        this.impactDark(); this.syncPaper();
         // hidden top-level groups skip the per-frame matrix walk (three still traverses invisible objects)
         for (const c of this.scene.children) c.matrixWorldAutoUpdate = c.visible;
         this.composer.render(dt);

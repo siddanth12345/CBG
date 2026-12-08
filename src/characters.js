@@ -56,7 +56,7 @@ export const CHARS = {
         art: { skin: '#a8a29e', feature: 'rocks' },
     },
     driller: {
-        id: 'driller', name: 'The Driller', role: 'Bruiser', walk: 1.0, orb: 1.0, blink: 1.0, scale: 1.0,
+        id: 'driller', name: 'The Driller', role: 'Bruiser', walk: 1.3, orb: 1.0, blink: 1.0, scale: 1.0,
         desc: 'A human who took the break\'s power for himself. Spiky blue hair, one orange hexagonal lens, a long sharp jacket in his team colour streaming out behind him, and a silver drill for a right arm. Every melee is a string of hits; his specials pierce, pin and slam.',
         look: { suit: 0x1f2937, trim: 0xcbd5e1, head: 'none', weapon: 'fist', anim: 'palm', extra: 'none' },
         art: { skin: '#f6dfcd', feature: 'goggle' },

@@ -1161,10 +1161,21 @@ export class Effects {
             g.visible = true;
             const pulse = 1 + Math.sin(this.chargeT * 18 + i) * 0.07;
             g.position.set(wx(o.x), wy(o.y), 0);
-            const kind = o.kind || 0, u = g.userData, alt = kind === 'boulder' || kind === 'void' || kind === 'bubble' || kind === 'bomb' || kind === 'firerocket' || kind === 'thunder';
+            const kind = o.kind || 0, u = g.userData, alt = kind === 'boulder' || kind === 'void' || kind === 'bubble' || kind === 'bomb' || kind === 'firerocket' || kind === 'thunder' || kind === 'drill';
             u.core.visible = u.mid.visible = u.halo.visible = !alt;
             u.rock.visible = kind === 'boulder'; u.voidG.visible = kind === 'void'; u.bub.visible = kind === 'bubble' || kind === 'bomb'; u.rk.visible = kind === 'firerocket'; u.th.visible = kind === 'thunder'; u.chips.visible = u.fw.visible = false;
-            if (kind === 'water') { this.#paintOrb(g, o.r * pulse, '#38bdf8', 1); if (Math.random() < 0.7) this.sparks(g.position.clone(), '#bae6fd', 1, 60, 0.3, 'down'); }
+            if (u.dr) u.dr.visible = kind === 'drill';
+            if (kind === 'drill') {                                       // the Driller's Spiral Bullet: a real golden drill bit, tip first, spinning
+                if (!u.dr) {
+                    const gold = new THREE.MeshStandardMaterial({ color: '#fbbf24', metalness: 0.9, roughness: 0.25, emissive: new THREE.Color('#f59e0b'), emissiveIntensity: 0.55 });
+                    const dg = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.6, 10), gold); cone.rotation.z = -Math.PI / 2; cone.position.x = 0.5; dg.add(cone);
+                    for (let q = 0; q < 4; q++) { const rg = new THREE.Mesh(new THREE.TorusGeometry(0.56 - q * 0.12, 0.07, 5, 12), gold); rg.rotation.y = Math.PI / 2; rg.position.x = -0.5 + q * 0.5; dg.add(rg); }
+                    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 10), gold); base.rotation.z = Math.PI / 2; base.position.x = -1.1; dg.add(base);
+                    u.dr = new THREE.Group(); u.drSpin = dg; u.dr.add(dg); g.add(u.dr);
+                }
+                u.dr.visible = true; g.scale.setScalar(Math.max(10, o.r) * 1.7); u.dr.rotation.z = Math.atan2(-o.vy, o.vx); u.drSpin.rotation.x += dt * 30;
+                if (Math.random() < 0.8) this.sparks(g.position.clone(), Math.random() < 0.5 ? '#fde68a' : '#fbbf24', 1, 70, 0.25);
+            } else if (kind === 'water') { this.#paintOrb(g, o.r * pulse, '#38bdf8', 1); if (Math.random() < 0.7) this.sparks(g.position.clone(), '#bae6fd', 1, 60, 0.3, 'down'); }
             else if (kind === 'firerocket') {
                 g.scale.setScalar(o.r * 1.9); u.rk.rotation.z = Math.atan2(-o.vy, o.vx);
                 const f = 1 + Math.sin(this.chargeT * 40 + i) * 0.25; u.rflame.scale.set(1 * f, 1, 1); u.rflame2.scale.set(0.55 * f, 0.65, 0.55);

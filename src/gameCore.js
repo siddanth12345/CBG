@@ -6727,7 +6727,7 @@ export function snapshot() {
         md: S.md ? { it: S.md.it, w: S.md.who, sc: S.md.sc } : undefined,
         rb: S.race && S.race.obs && S.match && S.match.race ? [S.race.t, S.race.nextV == null ? -1 : S.race.nextV, ...S.race.obs.dyn.map(d => d.p.y > 1e5 ? 99999 : Math.round(d.p.y - d.p.by)), ...fighters.map(f => f._finT || 0)] : undefined,
         sp: SPL.cuts.length ? [SPL.t, ...SPL.cuts] : 0, sd: S.sudden ? 1 : 0, sdt: S.sdT || 0, cd: S.sudden ? (S.cdN == null ? -1 : S.cdN) : -1,
-        fn: S.fin ? { i: idxOf(S.fin.f), k: S.fin.kind, l: S.fin.line, c: S.fin.col, ph: S.fin.ph, p: S.fin.pause ? 1 : 0, cam: S.fin.cam ? 1 : 0, z: S.fin.z || 0 } : undefined,
+        fn: S.fin ? { i: idxOf(S.fin.f), k: S.fin.kind, l: S.fin.line, c: S.fin.col, ph: S.fin.ph, p: S.fin.pause ? 1 : 0, cam: S.fin.cam ? 1 : 0, pp: S.fin.paper ? 1 : 0 } : undefined,
         ev: ev.length ? ev : undefined,
     };
 }
@@ -6821,7 +6821,7 @@ export function applySnapshot(s) {
         const gi = guestFlip(s.fn.i), ff = gi < 0 ? null : fighters[gi];
         if (ff) {
             if (!S.fin) { S.fin = { f: ff, guest: true, frozen: new Set() }; finUI({ type: 'start', line: s.fn.l, col: s.fn.c, who: ff.name || ff.char, kind: s.fn.k }); }
-            Object.assign(S.fin, { f: ff, kind: s.fn.k, ph: s.fn.ph, pause: !!s.fn.p, cam: !!s.fn.cam });
+            Object.assign(S.fin, { f: ff, kind: s.fn.k, ph: s.fn.ph, pause: !!s.fn.p, cam: !!s.fn.cam, paper: !!s.fn.pp });
         }
     } else if (S.fin && S.fin.guest) { S.fin = null; finUI({ type: 'end' }); }
     // orbs, matched by id so the renderer keeps one object per projectile
@@ -7158,8 +7158,8 @@ function finHit(f, foe, o) { launch(f, foe, { x: f.x, y: f.y, w: 10, h: 10, type
 function finCross(F, f) {
     if (!mouse.touchMode || f.isAI || f !== p1) return aimOf(f);
     const cx = STAGE.x + STAGE.width / 2;
-    if (!F.ptr) F.ptr = { x: cx, y: STAGE.y - 180 };
-    const d = S.finDrag; if (d) { F.ptr.x = Math.max(STAGE.x - 100, Math.min(STAGE.x + STAGE.width + 100, F.ptr.x + d.dx * 2.4)); F.ptr.y = Math.max(STAGE.y - 700, Math.min(STAGE.y + 120, F.ptr.y + d.dy * 2.4)); S.finDrag = null; }
+    if (!F.ptr) F.ptr = F.kind === 'drill' ? { x: f.x + (f.facing || 1) * 300, y: f.y } : { x: cx, y: STAGE.y - 180 };
+    const d = S.finDrag; if (d) { F.ptr.x = Math.max(BLAST_ZONES.left, Math.min(BLAST_ZONES.right, F.ptr.x + d.dx * 2.4)); F.ptr.y = Math.max(BLAST_ZONES.top, Math.min(BLAST_ZONES.bottom, F.ptr.y + d.dy * 2.4)); S.finDrag = null; }
     return { x: F.ptr.x, y: F.ptr.y };
 }
 function tickFinisher() {
@@ -7170,7 +7170,7 @@ function tickFinisher() {
     if (F.ph === 'speak') {                                         // the camera pushes in on him while he speaks; he floats up a little
         f.vx = 0; f.vy = 0; f.grounded = false;
         if (F.t % 10 === 0) fx('explosion', f.x, f.y, 34, 0.2, STYLE_OF[f.char]);
-        if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind === 'burst') F.pause = true; }
+        if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind === 'burst') F.pause = true; if (F.kind === 'drill') F.paper = true; }
         return;
     }
     if (F.kind === 'blitz') {
@@ -7182,7 +7182,9 @@ function tickFinisher() {
             if (Math.hypot(pk.x - f.x, pk.y - f.y) < 14) { f.x = pk.x; f.y = pk.y; F.ph = 'zig'; F.t = 0; F.i = 0; F.peak = pk; F.cross = { ...F.cross }; }
             return;
         }
+        if (F.ph === 'zig') F.cross = finCross(F, f);
         fx('cross', F.cross.x, F.cross.y);
+        if (F.ph === 'zig' || F.ph === 'strike') if (F.t % 5 === 0) for (const a of F.segs) if (F.t - a.t0 < 120 || F.ph === 'strike' && F.t < 24) fx('orangetrail', a.x1, a.y1, a.x2, a.y2);   // the tracks stay for 2 s
         if (F.ph === 'zig') {
             const OFF = [-560, 500, -430, 360, -290, 220, -150, 80], DY = [90, 70, 40, 20, -10, -25, -40, -50];
             if (F.t % 30 === 16 && F.i > 0) {       // during each 0.5 s wait: one cluster bubble at the nearest foe, automatically
@@ -7210,21 +7212,31 @@ function tickFinisher() {
         }
     }
     if (F.kind === 'drill') {
-        const aim = aimOf(f);
-        if (F.ph === 'free') {                                      // one second to pick the direction (everyone else is paused)
-            F.ang = Math.atan2(aim.y - f.y, aim.x - f.x); f.facing = Math.cos(F.ang) >= 0 ? 1 : -1;
-            f.x += Math.cos(F.ang) * 3; f.y += Math.sin(F.ang) * 3; f.vx = f.vy = 0;
-            fx('drillbit', f.x + Math.cos(F.ang) * 70, f.y + Math.sin(F.ang) * 70, 1, F.ang);
-            if (F.t >= 60) { F.ph = 'dash'; F.t = 0; F.cam = false; }
+        const BZ = BLAST_ZONES, M = 160, lo = { x: BZ.left + M, y: BZ.top + M }, hi = { x: BZ.right - M, y: BZ.bottom - M };
+        if (F.ph === 'free') {                                      // one second of free movement toward the aim (everyone else is paused); the direction he faces at the end is the dash
+            const aim = finCross(F, f), dx = aim.x - f.x, dy = aim.y - f.y, d = Math.hypot(dx, dy);
+            if (d > 24) { const v = Math.min(15, d * 0.25); f.x += dx / d * v; f.y += dy / d * v; F.ang = Math.atan2(dy, dx); }
+            else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
+            f.x = Math.max(lo.x, Math.min(hi.x, f.x)); f.y = Math.max(lo.y, Math.min(hi.y, f.y)); f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
+            fx('drillbit', f.x + Math.cos(F.ang) * 70, f.y + Math.sin(F.ang) * 70, 1.4, F.ang);
+            if (F.t >= 60) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
             return;
         }
-        if (F.ph === 'dash') {                                      // the drill grows to four times his size as he goes; one touch is a knockout
-            const size = 1 + Math.min(1, F.t / 40) * 1.7, spd = 26;
-            f.x += Math.cos(F.ang) * spd; f.y += Math.sin(F.ang) * spd; f.vx = f.vy = 0; f.grounded = false;
+        if (F.ph === 'dash') {                                      // three times as fast as before; the drill grows to four times his size as he goes; one touch is a knockout
+            if (S.kcPause > 0) return;                              // the impact frame holds everything for a moment
+            F.d = (F.d || 0) + 1;
+            let stop = false;
+            for (let sub = 0; sub < 3 && !stop; sub++) {
+                const nx = f.x + Math.cos(F.ang) * 26, ny = f.y + Math.sin(F.ang) * 26;
+                if (nx < lo.x || nx > hi.x || ny < lo.y || ny > hi.y) { stop = true; break; }    // stops right there, short of the kill barrier
+                f.x = nx; f.y = ny;
+                const size = 1.4 + Math.min(1.6, F.d / 24) * 1.7, R = 40 + size * 55, tx = f.x + Math.cos(F.ang) * 70 * size, ty = f.y + Math.sin(F.ang) * 70 * size;
+                for (const t of foes) if (!F.frozen.has(t) && Math.hypot(t.x - tx, t.y - ty) < R) { F.frozen.add(t); finHit(f, t, { dmg: 400, bkb: 140, kbg: 8, ang: F.ang }); fx('explosion', t.x, t.y, 60, 0.4, 'fire'); startKillCam(f, t, true); }
+            }
+            f.vx = f.vy = 0; f.grounded = false;
+            const size = 1.4 + Math.min(1.6, F.d / 24) * 1.7;
             fx('drillbit', f.x + Math.cos(F.ang) * 70 * size, f.y + Math.sin(F.ang) * 70 * size, size, F.ang);
-            const R = 40 + size * 55, tx = f.x + Math.cos(F.ang) * 70 * size, ty = f.y + Math.sin(F.ang) * 70 * size;
-            for (const t of foes) if (!F.frozen.has(t) && Math.hypot(t.x - tx, t.y - ty) < R) { F.frozen.add(t); finHit(f, t, { dmg: 400, bkb: 140, kbg: 8, ang: F.ang }); fx('explosion', t.x, t.y, 60, 0.4, 'fire'); }
-            if (F.t >= 75 || f.x < -300 || f.x > WORLD.width + 300 || f.y < -900 || f.y > STAGE.y + 900) { f.x = Math.max(STAGE.x + 60, Math.min(STAGE.x + STAGE.width - 60, f.x)); f.y = Math.min(f.y, STAGE.y - 120); f.vx = f.vy = 0; F.frozen.clear(); endFinisher(); }
+            if (stop || F.d >= 40) { F.frozen.clear(); F.paper = false; endFinisher(); }
             return;
         }
     }

@@ -489,6 +489,10 @@ export class FighterModel {
         const playing = S.gameState === 'playing' || S.gameState === 'countdown' || !!S.demo || !!S.replay;      // a replay plays every animation as if live
         this.visFacing = f.facing;
         this.pose_special = null;
+        if (this.decor && this.decor.drill) {                                  // the Driller's drill: 2x by default, 4x at the end of Drill Break
+            const big = f.char === 'driller' && f.sx && f.sx.k === 'dash' && f.sx.t > 9 ? 2 : 1;
+            this._dsc = this._dsc || 1; this._dsc += (big - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
+        }
 
         // ---- non-playing screens: hover idle (menu only, not the live showcase)
         if (!playing && S.gameState !== 'gameover') {
@@ -610,6 +614,16 @@ export class FighterModel {
             this.visFacing = f.facing;
             p.dy = -3 + Math.sin(t * 30) * 1.2; p.rSx = -24; p.lSx = -30; p.rSz = 14; p.lSz = 14; p.rE = 10; p.lE = 14;
             p.rK = 26; p.lK = 40; p.rHx = -8; p.lHx = -12; p.headX = 6; p.lean = 10 + Math.sin(t * 22) * 2; p.aura = 1;
+            return p;
+        }
+        if (f.char === 'driller' && f.sx && f.sx.k === 'dash') {      // Drill Break: the drill out in front, then an uppercut at the end
+            const e = ((x) => x * x * (3 - 2 * x))(Math.max(0, Math.min(1, (f.sx.t - 8) / 5)));
+            p.dy = -2; p.rSx = 95 + 80 * e; p.rSz = 4; p.rE = 4; p.lSx = 25; p.lSz = 30; p.lE = 70; p.lean = 16 - 28 * e; p.headX = -6 * e; p.rK = 30; p.lK = 12; p.aura = 0.6;
+            return p;
+        }
+        if (f.char === 'driller' && f.specialKind === 'SPIRAL') {         // Piercing the Heavens: a rising uppercut, the drill straight up
+            const e = Math.min(1, f.specialT / 7);
+            p.dy = -3; p.rSx = 50 + 125 * e; p.rSz = 4; p.rE = 4; p.lSx = 40; p.lSz = 34; p.lE = 80; p.lean = 8 - 22 * e; p.headX = -12 * e; p.rK = 10; p.lK = 24; p.aura = 0.8;
             return p;
         }
         if (f.specialKind === 'SPIRAL' && f.swordRide) {              // Bulwark's Up-F: riding the sword, no spinning
