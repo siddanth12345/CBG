@@ -523,6 +523,33 @@ export class FighterModel {
                 p.rSx = 178 * up; p.rSz = 4; p.rE = 2; p.lSx = 30; p.lSz = 34; p.lE = 100; p.lean = -6 * up; p.headX = -22 * up; p.dy = b * 0.8; p.rHx = 4; p.lHx = -4; p.rK = 6; p.lK = 6;
                 return p;
             }
+            if (won && S.vic && ['luminent', 'zephyr', 'bulwark', 'terra', 'tide', 'umbra', 'volt'].includes(f.char)) {      // one victory animation each
+                const e1 = ez(vt / 0.45), b = Math.sin(vt * 7), w = Math.sin(vt * 2.2);
+                switch (f.char) {
+                    case 'luminent': {          // a happy hop with both arms up, waving
+                        const hop = Math.abs(Math.sin(vt * 5)); p.dy = hop * 9; p.rSx = 172 * e1 + b * 6; p.lSx = 172 * e1 - b * 6; p.rSz = 22; p.lSz = 22; p.rE = 10; p.lE = 10; p.rK = 10 + 26 * (1 - hop); p.lK = 10 + 26 * (1 - hop); p.headX = -10; p.lean = -4; p.torsoY = Math.sin(vt * 3) * 12; break;
+                    }
+                    case 'zephyr': {            // leaning back, one hand behind his head, a foot tapping
+                        p.rSx = 170 * e1; p.rSz = 28; p.rE = 150 * e1; p.lSx = 20; p.lSz = 20; p.lE = 20; p.lean = -14 * e1; p.headX = -16 * e1; p.dy = 2; p.rK = 4; p.lK = 10 + Math.max(0, Math.sin(vt * 9)) * 26; p.torsoY = 10 * e1; break;
+                    }
+                    case 'bulwark': {           // a knight's salute: a fist to the chest, standing tall, a slow nod
+                        p.rSx = 120 * e1; p.rSz = 4; p.rE = 140 * e1; p.lSx = 12; p.lSz = 10; p.lE = 8; p.lean = -2; p.headX = -6 + 8 * Math.max(0, Math.sin(vt * 1.6)) * e1; p.dy = 0; p.rK = 2; p.lK = 2; break;
+                    }
+                    case 'terra': {             // arms crossed over a wide, planted stance
+                        p.rSx = 64 * e1; p.lSx = 64 * e1; p.rSz = 26; p.lSz = 26; p.rE = 128 * e1; p.lE = 128 * e1; p.rHx = 8; p.lHx = -8; p.rK = 6; p.lK = 6; p.lean = -3; p.headX = -4; p.dy = -1; break;
+                    }
+                    case 'tide': {              // arms out wide, swaying like a wave
+                        p.rSx = 96 * e1; p.lSx = 96 * e1; p.rSz = 80 + w * 14; p.lSz = 80 - w * 14; p.rE = 6; p.lE = 6; p.lean = w * 10; p.roll = w * 6; p.headX = -8; p.dy = Math.sin(vt * 2.2) * 2; p.rK = 8; p.lK = 8; break;
+                    }
+                    case 'umbra': {             // a deep theatrical bow with a flourish, then up with the arm still sweeping
+                        const bow = 1 - ez((vt - 1.6) / 0.5); p.lean = (46 * ez(vt / 0.5)) * bow; p.headX = 20 * bow; p.rSx = 110 * e1; p.rSz = 60; p.rE = 20; p.lSx = 10; p.lSz = 8; p.lE = 90; p.rK = 4; p.lK = 4; p.dy = 0; break;
+                    }
+                    case 'volt': {              // fists pumping, bouncing on the spot
+                        p.dy = Math.abs(Math.sin(vt * 11)) * 5; p.rSx = 140 + Math.sin(vt * 11) * 34; p.lSx = 140 - Math.sin(vt * 11) * 34; p.rSz = 14; p.lSz = 14; p.rE = 90; p.lE = 90; p.rK = 18; p.lK = 18; p.headX = -6; p.torsoY = Math.sin(vt * 5.5) * 8; break;
+                    }
+                }
+                return p;
+            }
             if (won) { // victory pose
                 const b = Math.sin(t * 7);
                 p.dy = Math.abs(b) * 2.5; p.rSx = 172 + b * 6; p.lSx = 150 - b * 8; p.rSz = 18; p.lSz = 28; p.rE = 12; p.lE = 40;

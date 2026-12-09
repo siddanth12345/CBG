@@ -7254,48 +7254,58 @@ function finCross(F, f) {
 }
 const FIN_NEAR = (foes, f, r) => foes.filter(t => !t.cloakT && Math.hypot(t.x - f.x, t.y - f.y) < r);
 const FIN_BURST = {
-    luminent(F, f, foes) {                                        // Supernova: the core swells and drags everyone in, then goes off
-        const t = F.t;
-        if (t < 50) { F.cam = true; if (t % 5 === 0) fx('explosion', f.x, f.y, 30 + t * 1.6, 0.2, 'core'); for (const x of foes) if (Math.hypot(f.x - x.x, f.y - x.y) > 130) { x.x += (f.x - x.x) * 0.05; x.y += (f.y - x.y) * 0.05; } return false; }
-        if (t === 50) { F.cam = false; fx('explosion', f.x, f.y, 300, 0.9, 'core'); for (const x of FIN_NEAR(foes, f, 1500)) finHit(f, x, { dmg: 26, bkb: 34, kbg: 3, ang: -0.6, radial: true }); }
-        return t >= 80;
+    luminent(F, f, foes) {                                        // Core Beam: light gathers into the core, then ONE colossal beam sweeps the whole stage from side to side, carrying everything it touches away
+        const t = F.t; F.cam = false; F.hit = F.hit || new Set(); f.vx = f.vy = 0; f.grounded = false;
+        if (t < 44) { for (let k = 0; k < 3; k++) fx('beam', f.x, f.y, 40 + (44 - t) * 4, t * 0.35 + k * 2.1, 5); if (t % 6 === 0) fx('gust', f.x, f.y, 150 - t * 2, 1, 'core'); }
+        else if (t < 104) {
+            const a = Math.PI * 0.97 - ((t - 44) / 60) * Math.PI * 0.94;                                   // from the far left, down through the floor, to the far right
+            fx('beam', f.x, f.y, 3400, a, 170 + Math.sin(t) * 12); if (t % 5 === 0) S.screenShake = Math.max(S.screenShake, 3);
+            for (const x of foes) { const ang = Math.atan2(x.y - f.y, x.x - f.x), d = Math.hypot(x.x - f.x, x.y - f.y); let dd = Math.abs(ang - a); if (dd > Math.PI) dd = Math.PI * 2 - dd; if (!F.hit.has(x) && dd < 0.1 + 70 / Math.max(80, d)) { F.hit.add(x); finHit(f, x, { dmg: 26, bkb: 34, kbg: 3, ang: a > Math.PI / 2 ? -0.5 : Math.PI + 0.5 }); } }
+        }
+        return t >= 124;
     },
-    zephyr(F, f, foes) {                                          // Tempest Run: he blows through every foe, over and over, then a gale throws them all
-        const t = F.t, n = 9; F.cam = false;
-        if (t % 8 === 1 && t < n * 8 && foes.length) { const x = foes[Math.floor(t / 8) % foes.length], d = (Math.floor(t / 8) % 2) ? 1 : -1; fx('orangetrail', f.x, f.y, x.x + d * 70, x.y); f.x = x.x + d * 70; f.y = x.y; f.facing = -d; fx('explosion', x.x, x.y, 50, 0.3, 'wind'); finHit(f, x, { dmg: 4, bkb: 2, kbg: 0, ang: -1.2 }); }
-        if (t === n * 8 + 12) { fx('explosion', f.x, f.y, 280, 0.9, 'wind'); for (const x of FIN_NEAR(foes, f, 1500)) finHit(f, x, { dmg: 14, bkb: 34, kbg: 2.8, ang: -0.5, radial: true }); }
-        return t >= n * 8 + 34;
+    zephyr(F, f, foes) {                                          // Tempest Run: he cuts through every foe, over and over, then the wind he tore up lifts them all into a twister and flings them
+        const t = F.t, n = 9; F.cam = false; F.hit = F.hit || new Set();
+        if (t % 8 === 1 && t < n * 8 && foes.length) { const x = foes[Math.floor(t / 8) % foes.length], d = (Math.floor(t / 8) % 2) ? 1 : -1; fx('orangetrail', f.x, f.y, x.x + d * 70, x.y); fx('gust', x.x, x.y, 80, 0, 'wind'); f.x = x.x + d * 70; f.y = x.y; finHit(f, x, { dmg: 3, bkb: 2, kbg: 0.05, ang: -1.2 }); }
+        const T0 = n * 8 + 6;
+        if (t === T0) { fx('twister', f.x, f.y + 30, 190, 80, 90 + idxOf(f)); }
+        if (t > T0 && t < T0 + 54) for (const x of foes) { if (Math.hypot(x.x - f.x, x.y - f.y) < 360 || F.hit.has(x)) { F.hit.add(x); const a = (t - T0) * 0.45 + foes.indexOf(x) * 2, r = 110 + (t - T0) * 1.2; x.x += (f.x + Math.cos(a) * r - x.x) * 0.25; x.y += (f.y - 40 - (t - T0) * 3 + Math.sin(a) * 40 - x.y) * 0.25; x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 8); } }
+        if (t === T0 + 56) { for (const x of F.hit) finHit(f, x, { dmg: 16, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.5 : Math.PI + 0.5 }); }
+        return t >= T0 + 70;
     },
-    bulwark(F, f, foes) {                                         // Sword Rain: giant blades crash down all over the stage
-        const t = F.t; F.cam = false;
-        if (t % 4 === 1 && t < 76) { const sx = STAGE.x + Math.random() * STAGE.width; fx('stomp', sx, STAGE.y, 200, 0, 'iron'); fx('explosion', sx, STAGE.y - 120, 50, 0.2, 'iron'); for (const x of foes) if (Math.abs(x.x - sx) < 120 && x.y < STAGE.y + 60) finHit(f, x, { dmg: 7, bkb: 9, kbg: 0.5, ang: -1.45 }); }
-        if (t === 84) { fx('stomp', f.x, STAGE.y, 700, 0, 'iron'); for (const x of FIN_NEAR(foes, f, 1400)) finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: -0.7, radial: true }); }
-        return t >= 108;
+    bulwark(F, f, foes) {                                         // Sword Rain: colossal blades fall from the sky onto every foe and all over the stage, pinning whoever they land on
+        const t = F.t; F.cam = false; F.hit = F.hit || new Set();
+        if (t % 5 === 1 && t < 80) { const tgt = foes.length && (t / 5) % 2 < 1 ? foes[Math.floor(t / 5) % foes.length] : null, sx = tgt ? tgt.x : STAGE.x + Math.random() * STAGE.width; fx('giantsword', sx, STAGE.y, 1.5 + Math.random() * 0.4); for (const x of foes) if (Math.abs(x.x - sx) < 80 && x.y < STAGE.y + 40) finHit(f, x, { dmg: 4, bkb: 1, kbg: 0.05, ang: Math.PI / 2 }); }
+        if (t === 90) { fx('stomp', f.x, STAGE.y, 800, 0, 'iron'); S.screenShake = Math.max(S.screenShake, 8); for (const x of FIN_NEAR(foes, f, 1500)) finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.6 : Math.PI + 0.6 }); }
+        return t >= 112;
     },
-    terra(F, f, foes) {                                           // Fault Line: the ground splits out both ways, throwing up whoever is on it
+    terra(F, f, foes) {                                           // Fault Line: the ground splits open both ways and jagged spires of rock thrust up along the crack, throwing everyone on it
         const r = F.t * 38; F.cam = false; F.hit = F.hit || new Set();
-        if (F.t % 2 === 0) for (const d of [-1, 1]) fx('stomp', f.x + d * r, STAGE.y, 150, 0, 'rock');
+        if (F.t % 2 === 0) for (const d of [-1, 1]) fx('rockspire', f.x + d * r, STAGE.y, 150 + Math.random() * 170, 50 + Math.random() * 40);
+        if (F.t % 6 === 0) S.screenShake = Math.max(S.screenShake, 4);
         for (const x of foes) if (!F.hit.has(x) && x.y > STAGE.y - 300 && Math.abs(Math.abs(x.x - f.x) - r) < 100) { F.hit.add(x); finHit(f, x, { dmg: 22, bkb: 32, kbg: 2.6, ang: -1.35 }); }
         return r > STAGE.width + 500;
     },
-    tide(F, f, foes, cx) {                                        // Tidal Surge: one huge wave sweeps the whole stage and carries everyone off the far side
+    tide(F, f, foes, cx) {                                        // Tidal Surge: one towering wave rolls the whole stage and carries everyone off the far side
         F.cam = false; F.dir = F.dir || (f.x < cx ? 1 : -1); F.hit = F.hit || new Set();
-        const d = F.dir, xw = (d > 0 ? STAGE.x - 250 : STAGE.x + STAGE.width + 250) + d * F.t * 34;
-        if (F.t % 2 === 0) { fx('stomp', xw, STAGE.y, 260, 0, 'water'); fx('explosion', xw, STAGE.y - 90 - Math.random() * 120, 60, 0.3, 'water'); }
-        for (const x of foes) if (F.hit.has(x) || Math.abs(x.x - xw) < 170) { F.hit.add(x); x.x += d * 34; x.y = Math.min(x.y, STAGE.y - 40); }
-        if (F.t === Math.ceil((STAGE.width + 500) / 34) + 6) { for (const x of F.hit) finHit(f, x, { dmg: 22, bkb: 34, kbg: 2.8, ang: d > 0 ? -0.5 : Math.PI + 0.5 }); return true; }
+        const d = F.dir, xw = (d > 0 ? STAGE.x - 250 : STAGE.x + STAGE.width + 250) + d * F.t * 34, tot = Math.ceil((STAGE.width + 500) / 34) + 6;
+        if (F.t === 1) fx('wave', d > 0 ? STAGE.x - 250 : STAGE.x + STAGE.width + 250, STAGE.y, d * (STAGE.width + 500 + 34 * 6), tot);
+        for (const x of foes) if (F.hit.has(x) || Math.abs(x.x - xw) < 170) { F.hit.add(x); x.x += d * 34; x.y = Math.min(x.y, STAGE.y - 40); x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 6); }
+        if (F.t === tot) { for (const x of F.hit) finHit(f, x, { dmg: 22, bkb: 34, kbg: 2.8, ang: d > 0 ? -0.5 : Math.PI + 0.5 }); return true; }
         return false;
     },
-    umbra(F, f, foes) {                                           // Death Mark: every foe is marked, and the marks all go off together
+    umbra(F, f, foes) {                                           // Death Mark: a sigil burns onto every foe; when the marks close, pillars of shadow pierce them all from above
         const t = F.t; F.cam = false;
-        if (t % 12 === 1 && t < 84) for (const x of foes) fx('explosion', x.x, x.y, 30 + t * 0.9, 0.2, 'dark');
-        if (t === 90) { for (const x of foes) { fx('explosion', x.x, x.y, 150, 0.7, 'dark'); finHit(f, x, { dmg: 24, bkb: 33, kbg: 2.8, ang: -1.45 }); } }
-        return t >= 112;
+        if (t === 1) for (const x of foes) fx('sigil', x.x, x.y, 52, 96);
+        if (t > 1 && t < 90) for (const x of foes) { if (t % 8 === 0) fx('sigil', x.x, x.y, 52 - t * 0.2, 12); }
+        if (t === 92) for (const x of foes) { fx('beam', x.x, x.y - 1100, 2200, Math.PI / 2, 70); finHit(f, x, { dmg: 24, bkb: 33, kbg: 2.8, ang: -1.45 }); }
+        if (t === 96) for (const x of foes) fx('beam', x.x, x.y - 1100, 2200, Math.PI / 2, 30);
+        return t >= 116;
     },
-    volt(F, f, foes) {                                            // Blackout: three volleys of lightning on every foe, then one final thunderclap
+    volt(F, f, foes) {                                            // Blackout: the stage goes dark and three volleys of lightning strike every foe, then a final thunder bolt
         const t = F.t; F.cam = false;
-        if (t % 20 === 10 && t < 70) for (const x of foes) { for (let k = 0; k < 4; k++) fx('explosion', x.x + (Math.random() - 0.5) * 30, x.y - k * 130, 46, 0.25, 'volt'); finHit(f, x, { dmg: 7, bkb: 3, kbg: 0, ang: -1.4 }); }
-        if (t === 84) { for (const x of foes) { fx('explosion', x.x, x.y, 200, 0.8, 'volt'); finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: -1.4 }); } }
+        if (t % 20 === 10 && t < 70) for (const x of foes) { fx('zigzag', x.x + (Math.random() - 0.5) * 40, x.y - 1000, x.x, x.y); fx('zigzag', x.x + (Math.random() - 0.5) * 60, x.y - 900, x.x + 10, x.y); finHit(f, x, { dmg: 7, bkb: 3, kbg: 0.3, ang: -1.5 }); S.screenShake = Math.max(S.screenShake, 4); }
+        if (t === 84) for (const x of foes) { for (let k = 0; k < 4; k++) fx('zigzag', x.x + (Math.random() - 0.5) * 80, x.y - 1100, x.x + (Math.random() - 0.5) * 20, x.y); finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: -1.4 }); }
         return t >= 108;
     },
 };

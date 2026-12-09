@@ -72,6 +72,7 @@ function watchVictory() {
     const ws = S.winnerSlots || [], win = fighters.filter((f) => f && f.active && f.char && ws.includes(f.slot)), lose = fighters.filter((f) => f && f.active && f.char && !ws.includes(f.slot));
     if (!win.length) return;
     const w = win.find((f) => f.slot === (S.mySlot || 0)) || win[0], l = lose.find((f) => bondOf(w.char, f.char)) || lose[0];
+    if (w.char === 'ember') return;                                  // Ember's win has no spoken line: only the "Darn it." caption
     banter(l ? winLines(w.char, l.char) : [{ who: w.char, t: winLines(w.char, w.char)[0].t }], 900);
 }
 
