@@ -528,9 +528,9 @@ export class Effects {
                     if (!lowGfx()) { this.star(pos, 120, '#7dd3fc', 0.46, 4); this.sparks(pos, '#e0f2fe', 36, 520, 0.6); }
                     break;
                 case 'drillstorm': {     // a = reach (px), b = life frames: long black drill bits grow out of the Driller (the wait), fully extend, go soft and flexible, then whip down exactly when the slam lands
-                    const R = Math.max(70, (e.a || 200) * 0.9), dur = Math.max(0.8, (e.b || 54) / 60), N = lowGfx() ? 8 : 14, SEG = 9, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6;
+                    const R = Math.max(70, (e.a || 200) * 0.9), dur = Math.max(0.8, (e.b || 54) / 60), N = lowGfx() ? 12 : 22, SEG = 9, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6;
                     const blk = new THREE.MeshBasicMaterial({ color: 0x050507, toneMapped: false }), rim = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false, transparent: true, opacity: 0.9 });
-                    const BR = 5.5, TR = 0.5, geos = [];                                             // a drill bit: thick at the shoulder, tapering to a needle point
+                    const BR = 11, TR = 0.8, geos = [];                                             // a drill bit: thick at the shoulder, tapering to a needle point
                     for (let k = 0; k < SEG; k++) geos.push(new THREE.CylinderGeometry(BR + (TR - BR) * (k + 1) / SEG, BR + (TR - BR) * k / SEG, 1, 7));
                     const thr = new THREE.TorusGeometry(1, 0.16, 3, 9);
                     const ch = [], up = new THREE.Vector3(0, 1, 0), zz = new THREE.Vector3(0, 0, 1);
@@ -545,7 +545,7 @@ export class Effects {
                         const tt = u * dur, ext = sm(tt / 0.3), soft = sm((tt - 0.3) / 0.2), slam = sm((tt - 0.533) / 0.1), fade = tt > 0.68 ? Math.max(0, 1 - (tt - 0.68) / (dur - 0.68)) : 1;
                         for (const c of ch) {
                             for (let k = 0; k <= SEG; k++) {
-                                const f = k / SEG, w = Math.sin(tt * 16 + f * 7 + c.ph) * soft * R * 0.2 * f;
+                                const f = k / SEG, w = 0;
                                 pts[k].copy(c.d).multiplyScalar(R * 1.15 * ext * f).addScaledVector(c.perp, w); pts[k].y -= slam * f * f * R * 1.1;
                             }
                             for (let k = 0; k < SEG; k++) {
@@ -582,7 +582,7 @@ export class Effects {
                         const t = new THREE.Mesh(new THREE.TorusGeometry(140 - i * 14, 26 - i * 2, 8, 28, Math.PI), m); t.scale.y = 1.7; t.position.z = (i - 2.5) * 30; t.rotation.y = 0; g.add(t);
                     }
                     const body = new THREE.Mesh(new THREE.BoxGeometry(250, 150, 190), new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.35, blending: ADD, depthWrite: false, toneMapped: false })); body.position.y = 60; g.add(body); mats.push(body.material);
-                    g.scale.x = dir; this.scene.add(g);
+                    g.scale.set(dir * 1.7, 1.7, 1.7); this.scene.add(g);
                     this.timed.push({ obj: g, t: 0, dur, step: (u) => { g.position.x = pos.x + dist * u; g.position.y = pos.y + Math.sin(u * 30) * 6; if (u > 0.9) for (const m of mats) m.opacity *= 0.8; if (!lowGfx() && Math.random() < 0.6) this.sparks(new THREE.Vector3(g.position.x + dir * 90, pos.y + 150 * Math.random(), 0), '#e0f2fe', 2, 160, 0.3); }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); for (const m of mats) m.dispose(); } });
                     break;
                 }
@@ -601,6 +601,15 @@ export class Effects {
                     const c1 = new THREE.Mesh(new THREE.ConeGeometry(W / 2, H, 5), m1); c1.position.y = H / 2; const c2 = new THREE.Mesh(new THREE.ConeGeometry(W / 3, H * 0.7, 4), m2); c2.position.set(W * 0.4, H * 0.35, 4); c2.rotation.z = -0.25;
                     g.add(c1, c2); g.scale.y = 0.01; this.scene.add(g); this.ring(pos, 4, W * 1.6, 0.3, '#a8a29e', 'ground');
                     this.timed.push({ obj: g, t: 0, dur: 0.9, step: (u) => { g.scale.y = u < 0.12 ? Math.max(0.01, u / 0.12) : 1; const f = u > 0.65 ? 1 - (u - 0.65) / 0.35 : 1; m1.opacity = m2.opacity = f; }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); m1.dispose(); m2.dispose(); } });
+                    break;
+                }
+                case 'card': {          // a,b = target; c = suit*10 + crit (99 = the Joker): a playing card flies in and sticks (Umbra's finisher)
+                    const to = new THREE.Vector3(wx(e.a), wy(e.b), 6), suit = Math.floor((+e.c || 0) / 10) % 10, crit = (+e.c || 0) % 10 === 1, joker = +e.c === 99;
+                    const g = new THREE.Group(); g.position.copy(pos); g.position.z = 6; g.renderOrder = 9; const K = joker ? 4 : crit ? 1.6 : 1;
+                    const face = new THREE.MeshBasicMaterial({ color: joker ? '#fde047' : '#f8fafc', toneMapped: false, side: THREE.DoubleSide }), ink = new THREE.MeshBasicMaterial({ color: joker ? '#7c3aed' : suit % 2 ? '#dc2626' : '#111827', toneMapped: false, side: THREE.DoubleSide });
+                    const c1 = new THREE.Mesh(new THREE.PlaneGeometry(22 * K, 32 * K), face), c2 = new THREE.Mesh(new THREE.PlaneGeometry(10 * K, 10 * K), ink); c2.position.z = 0.5; c2.rotation.z = Math.PI / 4; g.add(c1, c2); this.scene.add(g);
+                    const from = pos.clone(), spin = (Math.random() - 0.5) * 30;
+                    this.timed.push({ obj: g, t: 0, dur: joker ? 0.4 : 0.22, step: (u) => { g.position.lerpVectors(from, to, Math.min(1, u * 1.1)); g.rotation.z = u * spin; g.rotation.y = u * 12; g.scale.setScalar(u > 0.85 ? Math.max(0.01, 1 - (u - 0.85) / 0.15) : 1); }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); face.dispose(); ink.dispose(); } });
                     break;
                 }
                 case 'drillball': {      // a = diameter: mini drills burst out of the Driller in a 3D ball (also toward / away from the screen)

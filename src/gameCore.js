@@ -904,7 +904,7 @@ class Fighter {
             const sp = Math.hypot(this.vx, this.vy);
             if (w.slam) { /* the slam keeps accelerating */ } else if (w.rg) { if (sp > 14) { this.vx *= 0.955; this.vy *= 0.955; } } else if (sp > 8) { this.vx *= 0.995; this.vy *= 0.995; }       // a very slow natural bleed (a rush bleeds faster)
             if (this.hitstun > 0 || this._gp || this.stocks <= 0 || this.out) { this._swing = null; this._swingG = 0; }
-            else if ((this.grounded && !(w.rg && this._rush && this._rush.ph === 'run' && this._rush.t < 22)) || w.t > 900 || (sp < 14 && !(this._rush && this._rush.ph !== 'run'))) { this._swing = null; this._swingG = 30; }      // forgiving: the swung multipliers stay for 0.5 s after landing / after the speed is gone
+            else if ((this.grounded && !(w.rg && this._rush && this._rush.ph === 'run' && this._rush.t < 22)) || w.t > 900 || (sp < 14 && !(this._rush && this._rush.ph !== 'run'))) { this._swingG = this._swing && this._swing.nom ? 0 : 30; this._swing = null; }      // forgiving: the swung multipliers stay for 0.5 s after landing / after the speed is gone
             else { this.ffT = Math.max(this.ffT, 2); if (w.t % 2 === 0 && !lowGfx()) createParticles(this.x - this.vx / sp * 30, this.y - this.vy / sp * 30, '#ffffff', 1); }
         }
         if (this.ffT > 0) this.ffT = (this.out || this.stocks <= 0) ? Math.min(this.ffT, 1) - 1 : this.ffT - 1;
@@ -942,11 +942,15 @@ class Fighter {
             } else this._drCarry = null;
         }
         if (this._arcT > 0 && !this._hp) { this._arcT--; this.vx = this._arcVx; if (this.grounded) this._arcT = 0; }          // Piercing the Heavens: they fly back in a clean arc (as far as an uncharged Drill Break), then drop
-        if (this._dsAtt) {                                                              // Drill Storm: stuck to the drills (soft and flexible), carried down to the floor with them, then knocked up
-            const A = this._dsAtt; A.t++; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false;
-            if (A.t <= 14) { this.vx = this.vy = 0; this.grounded = false; this.x += Math.sin(A.t * 1.6) * 1.2; }
-            else if (A.t <= 20) { this.y = A.y0 + (A.gy - A.y0) * ((A.t - 14) / 6) ** 2; this.vx = this.vy = 0; }
-            else { this._dsAtt = null; this.y = A.gy; this.vx = (this.x >= A.by.x ? 1 : -1) * 2; this.vy = -15; this.hitstun = 46; this.grounded = false; fx('hit', this.x, this.y + this.height / 2, 22, -Math.PI / 2); S.screenShake = Math.max(S.screenShake, 7); audio.playHit(true); }
+        if (this._dsAtt) {                                                              // Drill Storm: stuck on the TIP of a drill bit as it reaches out, then all of them are slammed down to the floor and knocked up
+            const A = this._dsAtt; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false; this.vx = this.vy = 0; this.grounded = false;
+            if (A.ext > 0) { A.ext--; A.r += (A.R - A.r) / (A.ext + 1); this.x = A.by.x + A.dx * A.r; this.y = A.by.y + A.dy * A.r; }
+            else {
+                A.t++;
+                if (A.t <= 14) { this.x = A.by.x + A.dx * A.r; this.y = A.by.y + A.dy * A.r; A.y0 = this.y; A.gy = surfaceBelow(this.x, this.y + this.height / 2) - this.height / 2; }
+                else if (A.t <= 20) { this.y = A.y0 + (A.gy - A.y0) * ((A.t - 14) / 6) ** 2; }
+                else { this._dsAtt = null; this.y = A.gy; this.vx = (this.x >= A.by.x ? 1 : -1) * 2; this.vy = -15; this.hitstun = 46; fx('hit', this.x, this.y + this.height / 2, 22, -Math.PI / 2); S.screenShake = Math.max(S.screenShake, 7); audio.playHit(true); }
+            }
         }
         if (this.slamT > 0 && --this.slamT === 0 && this.hitstun > 0) {                 // driven straight down
             this.vx *= 0.15; this.vy = 26; this._slamD = 1; this.grounded = false; fx('hit', this.x, this.y, 18, Math.PI / 2); S.screenShake = Math.max(S.screenShake, 5);
@@ -1505,6 +1509,10 @@ class Fighter {
             this.activeMove = { type: 'SPIRAL', t: 3 };
             this.vx = 0;
             const pt = x.t - sp.windup, n = sp.hits || 1, ev = sp.every || 6;
+            if (sp.sphere && x.t >= 2 && pt < 0) {                       // any foe the growing drill bits touch is skewered on the tip
+                const TR = 1520 * sp.w * 0.9 * 1.15, reach = TR * Math.min(1, x.t / sp.windup);
+                for (const q of foesOf(this)) if (isAlive(q) && !q._dsAtt && q.invincibleTimer <= 0 && Math.hypot(q.x - this.x, q.y - this.y) < reach + 20) launch(this, q, { x: this.x, y: this.y, w: 10, h: 10, type: 'SPIRAL', attach: true, multi: false, damage: sp.dmg, bkb: 0, kbg: 0, angle: -1.2, fixed: { vx: 0, vy: 0, hitstun: 60 } });
+            }
             if (sp.sphere && x.t === 1) fx('drillstorm', this.x, this.y, 1520 * sp.w, 54, idxOf(this));          // thin black drills visibly grow out of him during the wait
             if (sp.pillars && pt === 0) this.spawnPillars(sp.pillars);
             if (!sp.pillars && pt >= 0 && pt < n * ev && pt % ev === 0) {
@@ -2031,15 +2039,20 @@ class Fighter {
         if (len < 1) { dx = this.facing; dy = 0; len = 1; }
         dx /= len; dy /= len;
         if (Math.abs(dx) > 0.2) this.facing = dx > 0 ? 1 : -1;
-        const speed = lerpR(sp.speed, charge);
-        const r = lerpR(sp.r, charge);
+        let speed = lerpR(sp.speed, charge), r = lerpR(sp.r, charge), cMul = { d: 1, bkb: 1, curve: 1 }, suit = -1;
+        if (this.char === 'umbra') {                          // Wild Card: every throw is a random card from the deck (spade fast, heart homing, diamond heavy, club hard-hitting, 3% Joker)
+            const q = Math.random(); suit = q < 0.03 ? 4 : q < 0.38 ? 0 : q < 0.63 ? 1 : q < 0.88 ? 2 : 3;
+            if (suit === 0) speed *= 1.5; else if (suit === 1) cMul.curve = 4.5; else if (suit === 2) { cMul.d = 1.5; r *= 1.3; speed *= 0.8; } else if (suit === 3) { cMul.bkb = 2; cMul.d = 1.1; } else { cMul.d = 2.2; cMul.bkb = 2.2; r *= 1.8; }
+            this._card = suit;
+        }
         const full = charge >= 1;
-        const color = full ? (this.superColor || (this === p1 ? '#a855f7' : '#fb923c')) : this.color;   // full charge: blue -> purple, red -> orange
+        const color = suit >= 0 ? ['#94a3b8', '#fb7185', '#f59e0b', '#22c55e', '#facc15'][suit] : full ? (this.superColor || (this === p1 ? '#a855f7' : '#fb923c')) : this.color;   // full charge: blue -> purple, red -> orange; Umbra's card colour is its suit
+        if (suit >= 0) fx('card', this.x, this.y, this.x + dx * 260, this.y + dy * 260, (suit === 4 ? 99 : suit * 10));
         orbs.push({
             x: this.x + dx * (40 + r * 0.4), y: this.y + dy * (40 + r * 0.4),
             vx: dx * speed, vy: dy * speed, r, charge, owner: this, life: sp.life, color, id: ++orbSerial,
-            d: lerpR(sp.dmg, charge), R: lerpR(sp.R, charge), bkb: lerpR(sp.bkb, charge), kbg: sp.kbg,
-            grav: sp.grav || 0, curve: sp.curve || 0, wobble: sp.wobble || 0, pull: sp.pull || 0, age: 0, kind: sp.look || 0,
+            d: lerpR(sp.dmg, charge) * cMul.d, R: lerpR(sp.R, charge), bkb: lerpR(sp.bkb, charge) * cMul.bkb, kbg: sp.kbg,
+            grav: sp.grav || 0, curve: (sp.curve || 0) * cMul.curve, wobble: sp.wobble || 0, pull: sp.pull || 0, age: 0, kind: sp.look || 0,
             // Terra Boulder (and any look:'boulder'): pierces / breaks shields on contact + AOE
             pierce: sp.look === 'boulder' || sp.pierce === true, drill: !!sp.drill,
         });                                                   // flies straight along the aim (Umbra's curves a little, Terra's arcs)
@@ -2857,9 +2870,9 @@ class Fighter {
         this.rushT = 9; this.rushN = (this.rushN + 1) % 1000; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
         if (k === 'UP') this.invincibleTimer = Math.max(this.invincibleTimer, 12); this.actionLock = Math.max(this.actionLock, 8);
         const V = 52;
-        if (k === 'UP') { this.vx = dir * 11; this.vy = -21; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
+        if (k === 'UP') { this.vx = dir * 11; this.vy = -21; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1, nom: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
         else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1, nom: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
-        this._swingG = k === 'UP' ? 30 : 0; this.ffT = Math.max(this.ffT, 3);
+        this._swingG = 0; this.ffT = Math.max(this.ffT, 3);
         S.screenShake = Math.max(S.screenShake, 4); audio.playDash();
         createParticles(this.x, this.y, '#ffffff', 8);
         return true;
@@ -2869,11 +2882,11 @@ class Fighter {
         R.t++; this.ledgeBan = Math.max(this.ledgeBan, 30);      // no ledge grab during the move and for 0.5 s after it
         if (this.hitstun > 0 || this.out || this.stocks <= 0) { this._rush = null; return; }
         if (R.ph === 'leap') {
-            if (R.t >= 42) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 30; }
+            if (R.t >= 42) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1, nom: 1 }; this._swingG = 0; }
         } else if (R.ph === 'slam') {                        // straight down, no cancelling, faster and faster
             this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
             if (this.grounded) {
-                this._rush = null; this._swing = null; this._swingG = 30; this._land = 30; this.vx = 0;      // after the slam: 0.5 s crouched (open to hits, but no stun effect), then a backflip hop
+                this._rush = null; this._swing = null; this._swingG = 0; this._land = 30; this.vx = 0;      // after the slam: 0.5 s crouched (open to hits, but no stun effect), then a backflip hop
                 this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 120, h: 54, type: 'HEADBUTT', ttl: 8, damage: 6, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
                 this.activeMove = { type: 'HEADBUTT', t: 10 }; this.swingHitSet = new Set(); this.freezeTimer = Math.max(this.freezeTimer, 14);
                 fx('stomp', this.x, this.y + this.height / 2, 120, 0, STYLE_OF[this.char] + '@');
@@ -4881,7 +4894,7 @@ function launch(attacker, defender, hb) {
     if (hb.carry && defender && attacker !== defender && !defender._drCarry) defender._drCarry = { by: attacker, up: hb.angle < -1.2 && hb.angle > -1.9, down: hb.angle > 1.2 && hb.angle < 1.9 };      // Driller (in the air): the foe stays on the drill
     if (hb.arc && defender && attacker !== defender) { defender._arcT = 34; defender._arcVx = hb.arc; }
     if (hb.dshv && defender && attacker !== defender) { (attacker._dshVic = attacker._dshVic || new Set()).add(defender); }
-    if (hb.attach && defender && attacker !== defender) { defender._dsAtt = { by: attacker, t: 0, y0: defender.y, gy: surfaceBelow(defender.x, defender.y + defender.height / 2) - defender.height / 2 }; defender.vx = defender.vy = 0; defender.hitstun = 40; defender.grounded = false; }
+    if (hb.attach && defender && attacker !== defender) { const ddx = defender.x - attacker.x, ddy = defender.y - attacker.y, dd = Math.hypot(ddx, ddy) || 1, spd = spec('driller', 'DG'), TR = 1520 * spd.w * 0.9 * 1.15; defender._dsAtt = { by: attacker, t: 0, dx: ddx / dd, dy: ddy / dd, r: Math.min(dd, TR), R: TR, ext: attacker.sx && attacker.sx.k === 'pound' ? Math.max(0, spd.windup - attacker.sx.t) : 0, y0: 0, gy: 0 }; defender.vx = defender.vy = 0; defender.hitstun = 40; defender.grounded = false; }
     else if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
     if (hb.sprawl && defender && attacker !== defender) defender._sprawl = 1;                     // ...or left lying on their backs once the knockback ends
     if (hb.phoenix && attacker !== defender) { defender.invincibleTimer = Math.max(defender.invincibleTimer, 60); defender.ghostT = 60; }   // hit by the rockets / the last 5 frames of the dash: 1 s of invincibility
@@ -7243,7 +7256,7 @@ function endFinisher() {
 }
 function finFoes(f) { return foesOf(f).filter(x => isAlive(x) || x.hitstun > 0 || true).filter(x => x.active && x.stocks > 0 && !x.out); }
 function segDist(px, py, a) { const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - a.x1) * dx + (py - a.y1) * dy) / L)); return Math.hypot(px - (a.x1 + dx * t), py - (a.y1 + dy * t)); }
-function finHit(f, foe, o) { launch(f, foe, { x: f.x, y: f.y, w: 10, h: 10, type: 'J', multi: false, finisher: true, noMult: true, damage: o.dmg, bkb: o.bkb, kbg: o.kbg, angle: o.ang, radial: !!o.radial, stun: 0 }); }
+function finHit(f, foe, o) { foe.invincibleTimer = 0; foe.hitImmuneT = 0; foe.armorT = 0; launch(f, foe, { x: f.x, y: f.y, w: 10, h: 10, type: 'J', multi: false, finisher: true, noMult: true, damage: o.dmg, bkb: o.bkb, kbg: o.kbg, angle: o.ang, radial: !!o.radial, stun: 0 }); }
 /** the finisher crosshair: the mouse on PC; on phones a separate drag (no joystick, no buttons) moves it from the middle of the playfield, clamped to the stage area */
 function finCross(F, f) {
     if (!mouse.touchMode || f.isAI || f !== p1) return aimOf(f);
@@ -7264,49 +7277,57 @@ const FIN_BURST = {
         }
         return t >= 124;
     },
-    zephyr(F, f, foes) {                                          // Tempest Run: he cuts through every foe, over and over, then the wind he tore up lifts them all into a twister and flings them
-        const t = F.t, n = 9; F.cam = false; F.hit = F.hit || new Set();
-        if (t % 8 === 1 && t < n * 8 && foes.length) { const x = foes[Math.floor(t / 8) % foes.length], d = (Math.floor(t / 8) % 2) ? 1 : -1; fx('orangetrail', f.x, f.y, x.x + d * 70, x.y); fx('gust', x.x, x.y, 80, 0, 'wind'); f.x = x.x + d * 70; f.y = x.y; finHit(f, x, { dmg: 3, bkb: 2, kbg: 0.05, ang: -1.2 }); }
-        const T0 = n * 8 + 6;
-        if (t === T0) { fx('twister', f.x, f.y + 30, 190, 80, 90 + idxOf(f)); }
-        if (t > T0 && t < T0 + 54) for (const x of foes) { if (Math.hypot(x.x - f.x, x.y - f.y) < 360 || F.hit.has(x)) { F.hit.add(x); const a = (t - T0) * 0.45 + foes.indexOf(x) * 2, r = 110 + (t - T0) * 1.2; x.x += (f.x + Math.cos(a) * r - x.x) * 0.25; x.y += (f.y - 40 - (t - T0) * 3 + Math.sin(a) * 40 - x.y) * 0.25; x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 8); } }
-        if (t === T0 + 56) { for (const x of F.hit) finHit(f, x, { dmg: 16, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.5 : Math.PI + 0.5 }); }
-        return t >= T0 + 70;
+    zephyr(F, f, foes) {                                          // Tempest Run: he stands his ground and whips up a colossal tempest; everyone nearby is drawn in, carried round and sliced by blades of wind again and again, then flung out
+        const t = F.t; F.cam = false; F.hit = F.hit || new Set(); f.vx = f.vy = 0; f.grounded = false;
+        if (t === 4) fx('twister', f.x, f.y + 40, 260, 130, 90 + idxOf(f));
+        if (t % 9 === 0 && t < 110) fx('gust', f.x, f.y + 20, 120 + t, 1, 'wind');
+        if (t > 8 && t < 112) for (const x of foes) {
+            if (!F.hit.has(x) && Math.hypot(x.x - f.x, x.y - f.y) > 620) continue; F.hit.add(x);
+            const a = (t - 8) * 0.42 + foes.indexOf(x) * 2.1, r = 70 + Math.min(150, (t - 8) * 2.2), up = Math.min(230, (t - 8) * 2.6);
+            x.x += (f.x + Math.cos(a) * r - x.x) * 0.22; x.y += (f.y - 30 - up + Math.sin(a) * 36 - x.y) * 0.22; x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 8);
+            if (t % 10 === 0) { fx('orangetrail', f.x + Math.cos(a + 1.2) * 150, f.y - 60 - up * 0.5, x.x, x.y); finHit(f, x, { dmg: 2.4, bkb: 0.2, kbg: 0, ang: -1.2 }); }
+        }
+        if (t === 118) for (const x of F.hit) finHit(f, x, { dmg: 16, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.5 : Math.PI + 0.5 });
+        return t >= 134;
     },
-    bulwark(F, f, foes) {                                         // Sword Rain: colossal blades fall from the sky onto every foe and all over the stage, pinning whoever they land on
-        const t = F.t; F.cam = false; F.hit = F.hit || new Set();
-        if (t % 5 === 1 && t < 80) { const tgt = foes.length && (t / 5) % 2 < 1 ? foes[Math.floor(t / 5) % foes.length] : null, sx = tgt ? tgt.x : STAGE.x + Math.random() * STAGE.width; fx('giantsword', sx, STAGE.y, 1.5 + Math.random() * 0.4); for (const x of foes) if (Math.abs(x.x - sx) < 80 && x.y < STAGE.y + 40) finHit(f, x, { dmg: 4, bkb: 1, kbg: 0.05, ang: Math.PI / 2 }); }
-        if (t === 90) { fx('stomp', f.x, STAGE.y, 800, 0, 'iron'); S.screenShake = Math.max(S.screenShake, 8); for (const x of FIN_NEAR(foes, f, 1500)) finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.6 : Math.PI + 0.6 }); }
-        return t >= 112;
+    bulwark(F, f, foes) {                                         // Sword Rain: colossal blades fall from the sky, each one pinning a foe it lands on; a last great blade crashes down
+        const t = F.t; F.cam = false; F.cnt = F.cnt || new Map();
+        if (t % 6 === 1 && t < 72) { const tgt = foes.length && (t / 6) % 2 < 1 ? foes[Math.floor(t / 6) % foes.length] : null, sx = tgt ? tgt.x : STAGE.x + Math.random() * STAGE.width; fx('giantsword', sx, STAGE.y, 1.5 + Math.random() * 0.4); for (const x of foes) if (Math.abs(x.x - sx) < 70 && (F.cnt.get(x) || 0) < 3) { F.cnt.set(x, (F.cnt.get(x) || 0) + 1); finHit(f, x, { dmg: 3, bkb: 1, kbg: 0.05, ang: Math.PI / 2 }); } }
+        if (t === 84) { for (const x of foes) fx('giantsword', x.x, STAGE.y, 2.4); S.screenShake = Math.max(S.screenShake, 8); for (const x of FIN_NEAR(foes, f, 900)) finHit(f, x, { dmg: 12, bkb: 28, kbg: 2.2, ang: x.x >= f.x ? -0.6 : Math.PI + 0.6 }); }
+        return t >= 108;
     },
-    terra(F, f, foes) {                                           // Fault Line: the ground splits open both ways and jagged spires of rock thrust up along the crack, throwing everyone on it
-        const r = F.t * 38; F.cam = false; F.hit = F.hit || new Set();
-        if (F.t % 2 === 0) for (const d of [-1, 1]) fx('rockspire', f.x + d * r, STAGE.y, 150 + Math.random() * 170, 50 + Math.random() * 40);
-        if (F.t % 6 === 0) S.screenShake = Math.max(S.screenShake, 4);
-        for (const x of foes) if (!F.hit.has(x) && x.y > STAGE.y - 300 && Math.abs(Math.abs(x.x - f.x) - r) < 100) { F.hit.add(x); finHit(f, x, { dmg: 22, bkb: 32, kbg: 2.6, ang: -1.35 }); }
-        return r > STAGE.width + 500;
+    terra(F, f, foes) {                                           // Fault Line: the ground splits open both ways; huge jagged spires of rock thrust up along the crack and throw everyone near it
+        const r = F.t * 30; F.cam = false; F.hit = F.hit || new Set();
+        if (F.t % 2 === 0) for (const d of [-1, 1]) { fx('rockspire', f.x + d * r, STAGE.y, 320 + Math.random() * 220, 130 + Math.random() * 60); fx('rockspire', f.x + d * (r + 50), STAGE.y, 200 + Math.random() * 120, 90); }
+        if (F.t % 6 === 0) S.screenShake = Math.max(S.screenShake, 5);
+        for (const x of foes) if (!F.hit.has(x) && x.y > STAGE.y - 420 && Math.abs(Math.abs(x.x - f.x) - r) < 190) { F.hit.add(x); finHit(f, x, { dmg: 20, bkb: 32, kbg: 2.6, ang: -1.35 }); }
+        return r > STAGE.width + 600;
     },
     tide(F, f, foes, cx) {                                        // Tidal Surge: one towering wave rolls the whole stage and carries everyone off the far side
         F.cam = false; F.dir = F.dir || (f.x < cx ? 1 : -1); F.hit = F.hit || new Set();
-        const d = F.dir, xw = (d > 0 ? STAGE.x - 250 : STAGE.x + STAGE.width + 250) + d * F.t * 34, tot = Math.ceil((STAGE.width + 500) / 34) + 6;
-        if (F.t === 1) fx('wave', d > 0 ? STAGE.x - 250 : STAGE.x + STAGE.width + 250, STAGE.y, d * (STAGE.width + 500 + 34 * 6), tot);
-        for (const x of foes) if (F.hit.has(x) || Math.abs(x.x - xw) < 170) { F.hit.add(x); x.x += d * 34; x.y = Math.min(x.y, STAGE.y - 40); x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 6); }
-        if (F.t === tot) { for (const x of F.hit) finHit(f, x, { dmg: 22, bkb: 34, kbg: 2.8, ang: d > 0 ? -0.5 : Math.PI + 0.5 }); return true; }
+        const d = F.dir, xw = (d > 0 ? STAGE.x - 350 : STAGE.x + STAGE.width + 350) + d * F.t * 30, tot = Math.ceil((STAGE.width + 700) / 30) + 6;
+        if (F.t === 1) fx('wave', d > 0 ? STAGE.x - 350 : STAGE.x + STAGE.width + 350, STAGE.y, d * (STAGE.width + 700 + 30 * 6), tot);
+        for (const x of foes) if (F.hit.has(x) || (Math.abs(x.x - xw) < 300 && x.y > STAGE.y - 700)) { if (!F.hit.has(x)) finHit(f, x, { dmg: 8, bkb: 0.5, kbg: 0, ang: -0.3 }); F.hit.add(x); x.x += d * 30; x.y = Math.min(x.y, STAGE.y - 60) ; x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 6); }
+        if (F.t === tot) { for (const x of F.hit) finHit(f, x, { dmg: 14, bkb: 34, kbg: 2.8, ang: d > 0 ? -0.5 : Math.PI + 0.5 }); return true; }
         return false;
     },
-    umbra(F, f, foes) {                                           // Death Mark: a sigil burns onto every foe; when the marks close, pillars of shadow pierce them all from above
-        const t = F.t; F.cam = false;
-        if (t === 1) for (const x of foes) fx('sigil', x.x, x.y, 52, 96);
-        if (t > 1 && t < 90) for (const x of foes) { if (t % 8 === 0) fx('sigil', x.x, x.y, 52 - t * 0.2, 12); }
-        if (t === 92) for (const x of foes) { fx('beam', x.x, x.y - 1100, 2200, Math.PI / 2, 70); finHit(f, x, { dmg: 24, bkb: 33, kbg: 2.8, ang: -1.45 }); }
-        if (t === 96) for (const x of foes) fx('beam', x.x, x.y - 1100, 2200, Math.PI / 2, 30);
-        return t >= 116;
+    umbra(F, f, foes) {                                           // Wild Card: a hurricane of playing cards (random suits, random luck) streams at every foe; a few are crits; the Joker ends it
+        const t = F.t; F.cam = false; F.hit = F.hit || new Set(); F.luck = F.luck || [];
+        if (t > 6 && t < 96 && t % 3 === 0) for (const x of foes) {
+            const suit = Math.floor(Math.random() * 4), crit = Math.random() < 0.18, ang = Math.random() * Math.PI * 2, sx = x.x + Math.cos(ang) * 420, sy = x.y + Math.sin(ang) * 260;
+            fx('card', sx, sy, x.x, x.y, suit * 10 + (crit ? 1 : 0)); F.hit.add(x);
+            x.x += (Math.random() - 0.5) * 3; x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 10); if (x.y < STAGE.y - 40) x.vy = -0.6;
+            finHit(f, x, { dmg: crit ? 5 : 1.8, bkb: 0.3, kbg: 0, ang: -1.2 });
+        }
+        if (t === 104) for (const x of foes) { fx('card', x.x, x.y - 500, x.x, x.y, 99); fx('sigil', x.x, x.y, 70, 24); finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.6 : Math.PI + 0.6 }); }
+        return t >= 124;
     },
-    volt(F, f, foes) {                                            // Blackout: the stage goes dark and three volleys of lightning strike every foe, then a final thunder bolt
-        const t = F.t; F.cam = false;
-        if (t % 20 === 10 && t < 70) for (const x of foes) { fx('zigzag', x.x + (Math.random() - 0.5) * 40, x.y - 1000, x.x, x.y); fx('zigzag', x.x + (Math.random() - 0.5) * 60, x.y - 900, x.x + 10, x.y); finHit(f, x, { dmg: 7, bkb: 3, kbg: 0.3, ang: -1.5 }); S.screenShake = Math.max(S.screenShake, 4); }
-        if (t === 84) for (const x of foes) { for (let k = 0; k < 4; k++) fx('zigzag', x.x + (Math.random() - 0.5) * 80, x.y - 1100, x.x + (Math.random() - 0.5) * 20, x.y); finHit(f, x, { dmg: 18, bkb: 34, kbg: 2.8, ang: -1.4 }); }
-        return t >= 108;
+    volt(F, f, foes) {                                            // Chain Lightning: the foes are pinned by a crackling field while arc after arc of lightning leaps between them and the sky; the last arc throws them
+        const t = F.t; F.cam = false; F.hit = F.hit || new Set();
+        for (const x of foes) if (t > 4 && t < 96) { F.hit.add(x); x.vx = x.vy = 0; x.hitstun = Math.max(x.hitstun, 10); x.x += Math.sin(t * 2.4) * 2; if (x.y < STAGE.y - 40) x.vy = -0.7; }
+        if (t > 6 && t < 90 && t % 7 === 0) for (const x of foes) { const a = Math.random() * Math.PI * 2; fx('zigzag', x.x + Math.cos(a) * 520, x.y - 700 + Math.sin(a) * 120, x.x, x.y); fx('zigzag', f.x, f.y, x.x, x.y); finHit(f, x, { dmg: 3, bkb: 0.3, kbg: 0, ang: -1.2 }); S.screenShake = Math.max(S.screenShake, 3); }
+        if (t === 100) for (const x of foes) { for (let k = 0; k < 5; k++) fx('zigzag', x.x + (Math.random() - 0.5) * 300, x.y - 900, x.x + (Math.random() - 0.5) * 40, x.y); finHit(f, x, { dmg: 16, bkb: 34, kbg: 2.8, ang: x.x >= f.x ? -0.55 : Math.PI + 0.55 }); S.screenShake = Math.max(S.screenShake, 9); }
+        return t >= 122;
     },
 };
 function tickFinisher() {

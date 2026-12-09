@@ -491,7 +491,8 @@ export class FighterModel {
         this.pose_special = null;
         if (this.decor && this.decor.drill) {                                  // the Driller's drill: 2x by default, 4x at the end of Drill Break; Side-F charging grows it to 3x that, spins it faster and turns it blue
             const sx = f.char === 'driller' ? f.sx : null, ch = sx && (sx.k === 'dcharge' || sx.k === 'dash') ? (sx.c || 0) : 0, big = f.char === 'driller' && f.dBig > 0 ? f.dSz : 1;
-            const want = Math.max(1 + 2 * ch, big);
+            const reach = f.char === 'driller' ? (f.attackTimer > 0 && !f.grounded ? 1.9 : sx && (sx.k === 'dash' || sx.k === 'dcharge') ? 1.6 : 1) : 1;          // reaching out: air melees and the side special stretch the drill far out front
+            const want = Math.max(1 + 2 * ch, big) * reach;
             this._dsc = this._dsc || 1; this._dsc += (want - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
             const evo = f.char === 'driller' && f.dEvo && f.dBig > 0 ? Math.min(1, (f.dSz - 1) / 7) : 0, dgp = f.char === 'driller' && f.zv === 'DG' && f.attackTimer > 0 && f.grounded;
             const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = dgp ? 85 : 9 + 70 * Math.max(ch, evo * 1.2);
