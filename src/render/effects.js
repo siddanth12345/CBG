@@ -558,6 +558,51 @@ export class Effects {
                     }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); thr.dispose(); blk.dispose(); rim.dispose(); } });
                     break;
                 }
+                case 'beam': {          // a = length, b = angle (game coords), c = width: a huge sweeping beam of light (Luminent's finisher)
+                    const L = e.a || 800, W = e.c || 60, g = new THREE.Group(); g.position.copy(pos); g.position.z += 8; g.rotation.z = -(e.b || 0); g.renderOrder = 9;
+                    const o = new THREE.Mesh(new THREE.BoxGeometry(L, W, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#a855f7').multiplyScalar(1.6), transparent: true, opacity: 0.55, blending: ADD, depthWrite: false, toneMapped: false })); o.position.x = L / 2;
+                    const c = new THREE.Mesh(new THREE.BoxGeometry(L, W * 0.3, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); c.position.x = L / 2; g.add(o, c); this.scene.add(g);
+                    this.timed.push({ obj: g, t: 0, dur: 0.18, step: (u) => { const k = 1 - u * 0.6; o.scale.y = k * (0.9 + 0.2 * Math.sin(u * 40)); c.scale.y = k; }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); }); } });
+                    break;
+                }
+                case 'giantsword': {    // a = scale: a colossal blade falls from the sky and stands in the ground, then fades (Bulwark's finisher)
+                    const K = e.a || 1.6, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6; g.scale.setScalar(K); g.renderOrder = 8;
+                    const steel = new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false, transparent: true }), dark = new THREE.MeshBasicMaterial({ color: '#475569', toneMapped: false, transparent: true }), gold = new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false, transparent: true });
+                    const bl = new THREE.Mesh(new THREE.BoxGeometry(34, 300, 6), steel); bl.position.y = 210; const ed = new THREE.Mesh(new THREE.BoxGeometry(6, 300, 7), dark); ed.position.y = 210;
+                    const tp = new THREE.Mesh(new THREE.ConeGeometry(24.5, 62, 4), steel); tp.rotation.z = Math.PI; tp.rotation.y = Math.PI / 4; tp.scale.z = 0.25; tp.position.y = 29;
+                    const gd = new THREE.Mesh(new THREE.BoxGeometry(110, 14, 10), gold); gd.position.y = 366; const hl = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 80, 8), dark); hl.position.y = 413; const pm = new THREE.Mesh(new THREE.SphereGeometry(12, 8, 6), gold); pm.position.y = 458;
+                    g.add(bl, ed, tp, gd, hl, pm); this.scene.add(g); this.ring(pos, 6, 150 * K, 0.35, '#94a3b8', 'ground');
+                    this.timed.push({ obj: g, t: 0, dur: 1.0, step: (u) => { const fall = Math.min(1, u / 0.14); g.position.y = pos.y + (1 - fall * fall) * 900 * K; const f = u > 0.7 ? 1 - (u - 0.7) / 0.3 : 1; for (const m of [steel, dark, gold]) m.opacity = f; }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); steel.dispose(); dark.dispose(); gold.dispose(); } });
+                    break;
+                }
+                case 'wave': {          // a = signed travel distance, b = life frames: a towering wave rolls across the stage (Tide's finisher)
+                    const dist = e.a || 1500, dir = dist < 0 ? -1 : 1, dur = Math.max(0.5, (e.b || 60) / 60), g = new THREE.Group(); g.position.copy(pos); g.position.z += 4; g.renderOrder = 7;
+                    const mats = []; for (let i = 0; i < 6; i++) {
+                        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(i % 2 ? '#38bdf8' : '#bae6fd').multiplyScalar(1.3), transparent: true, opacity: 0.5, blending: ADD, depthWrite: false, toneMapped: false }); mats.push(m);
+                        const t = new THREE.Mesh(new THREE.TorusGeometry(140 - i * 14, 26 - i * 2, 8, 28, Math.PI), m); t.scale.y = 1.7; t.position.z = (i - 2.5) * 30; t.rotation.y = 0; g.add(t);
+                    }
+                    const body = new THREE.Mesh(new THREE.BoxGeometry(250, 150, 190), new THREE.MeshBasicMaterial({ color: '#0ea5e9', transparent: true, opacity: 0.35, blending: ADD, depthWrite: false, toneMapped: false })); body.position.y = 60; g.add(body); mats.push(body.material);
+                    g.scale.x = dir; this.scene.add(g);
+                    this.timed.push({ obj: g, t: 0, dur, step: (u) => { g.position.x = pos.x + dist * u; g.position.y = pos.y + Math.sin(u * 30) * 6; if (u > 0.9) for (const m of mats) m.opacity *= 0.8; if (!lowGfx() && Math.random() < 0.6) this.sparks(new THREE.Vector3(g.position.x + dir * 90, pos.y + 150 * Math.random(), 0), '#e0f2fe', 2, 160, 0.3); }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); for (const m of mats) m.dispose(); } });
+                    break;
+                }
+                case 'sigil': {         // a = size, b = life frames: a dark mark burns onto the foe (Umbra's finisher)
+                    const R = e.a || 50, dur = Math.max(0.4, (e.b || 90) / 60), g = new THREE.Group(); g.position.copy(pos); g.position.z += 9; g.renderOrder = 9;
+                    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#8b5cf6').multiplyScalar(1.5), transparent: true, opacity: 0.9, blending: ADD, depthWrite: false, toneMapped: false });
+                    const r1 = new THREE.Mesh(new THREE.TorusGeometry(R, 2.2, 4, 36), mat), r2 = new THREE.Mesh(new THREE.TorusGeometry(R * 0.62, 1.6, 4, 6), mat); g.add(r1, r2);
+                    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(R * 2, 1.8, 1), mat); b.rotation.z = i * Math.PI / 3; g.add(b); }
+                    this.scene.add(g);
+                    this.timed.push({ obj: g, t: 0, dur, step: (u) => { g.rotation.z = u * 5; g.scale.setScalar(Math.min(1, u * 8) * (1 + 0.08 * Math.sin(u * 40))); mat.opacity = u > 0.85 ? 0.9 * (1 - (u - 0.85) / 0.15) : 0.9; }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); mat.dispose(); } });
+                    break;
+                }
+                case 'rockspire': {     // a = height, b = width: a jagged spire of rock thrusts out of the ground (Terra's finisher)
+                    const H = e.a || 240, W = e.b || 70, g = new THREE.Group(); g.position.copy(pos); g.position.z += 5; g.renderOrder = 7;
+                    const m1 = new THREE.MeshBasicMaterial({ color: '#78716c', toneMapped: false, transparent: true }), m2 = new THREE.MeshBasicMaterial({ color: '#a8a29e', toneMapped: false, transparent: true });
+                    const c1 = new THREE.Mesh(new THREE.ConeGeometry(W / 2, H, 5), m1); c1.position.y = H / 2; const c2 = new THREE.Mesh(new THREE.ConeGeometry(W / 3, H * 0.7, 4), m2); c2.position.set(W * 0.4, H * 0.35, 4); c2.rotation.z = -0.25;
+                    g.add(c1, c2); g.scale.y = 0.01; this.scene.add(g); this.ring(pos, 4, W * 1.6, 0.3, '#a8a29e', 'ground');
+                    this.timed.push({ obj: g, t: 0, dur: 0.9, step: (u) => { g.scale.y = u < 0.12 ? Math.max(0.01, u / 0.12) : 1; const f = u > 0.65 ? 1 - (u - 0.65) / 0.35 : 1; m1.opacity = m2.opacity = f; }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); }); m1.dispose(); m2.dispose(); } });
+                    break;
+                }
                 case 'drillball': {      // a = diameter: mini drills burst out of the Driller in a 3D ball (also toward / away from the screen)
                     this.drillBall(pos, e.a || 600, 0.9); this.ring(pos, 10, (e.a || 600) * 0.5, 0.4, '#f59e0b', 'screen'); break;
                 }

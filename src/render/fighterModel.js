@@ -490,13 +490,14 @@ export class FighterModel {
         this.visFacing = f.facing;
         this.pose_special = null;
         if (this.decor && this.decor.drill) {                                  // the Driller's drill: 2x by default, 4x at the end of Drill Break; Side-F charging grows it to 3x that, spins it faster and turns it blue
-            const sx = f.char === 'driller' ? f.sx : null, ch = sx && (sx.k === 'dcharge' || sx.k === 'dash') ? (sx.c || 0) : 0, end = sx && sx.k === 'dash' && sx.t > 9 ? 2 : 1;
-            const want = Math.max(1 + 2 * ch, end);
+            const sx = f.char === 'driller' ? f.sx : null, ch = sx && (sx.k === 'dcharge' || sx.k === 'dash') ? (sx.c || 0) : 0, big = f.char === 'driller' && f.dBig > 0 ? f.dSz : 1;
+            const want = Math.max(1 + 2 * ch, big);
             this._dsc = this._dsc || 1; this._dsc += (want - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
-            const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = 9 + 70 * ch;
-            const blue = ch >= 0.95, wv = this.decor.wind;
-            if (wv) { wv.visible = ch > 0.05; wv.rotation.y += dt * (6 + 60 * ch); this.decor.windMat.opacity = Math.min(1, ch * 1.4); }
-            if (this.decor.drillTint) for (const mt of this.decor.drillTint) mt.color.set(blue ? '#38bdf8' : '#fbbf24');
+            const evo = f.char === 'driller' && f.dEvo && f.dBig > 0 ? Math.min(1, (f.dSz - 1) / 7) : 0, dgp = f.char === 'driller' && f.zv === 'DG' && f.attackTimer > 0 && f.grounded;
+            const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = dgp ? 85 : 9 + 70 * Math.max(ch, evo * 1.2);
+            const blue = ch >= 0.95, wv = this.decor.wind, wk = Math.max(ch, evo);
+            if (wv) { wv.visible = wk > 0.05; wv.rotation.y += dt * (6 + 60 * wk); this.decor.windMat.opacity = Math.min(1, wk * 1.4); }
+            if (this.decor.drillTint) for (const mt of this.decor.drillTint) mt.color.set(evo > 0.02 ? new THREE.Color('#fbbf24').lerp(new THREE.Color('#22c55e'), Math.min(1, 0.35 + evo * 0.9)) : new THREE.Color(blue ? '#38bdf8' : '#fbbf24'));
         }
 
         // ---- non-playing screens: hover idle (menu only, not the live showcase)
@@ -626,9 +627,12 @@ export class FighterModel {
             p.dy = -6 - 3 * c; p.rSx = 92; p.rSz = 4; p.rE = 6; p.lSx = 30; p.lSz = 30; p.lE = 80; p.lean = 16 + 6 * c; p.rK = 34; p.lK = 18; p.twist = Math.sin(performance.now() / 18) * 4 * c; p.aura = 0.5 + 0.5 * c;
             return p;
         }
-        if (f.char === 'driller' && f.sx && f.sx.k === 'dash') {      // Drill Break: the drill out in front, then an uppercut at the end
-            const e = ((x) => x * x * (3 - 2 * x))(Math.max(0, Math.min(1, (f.sx.t - 8) / 5)));
-            p.dy = -2; p.rSx = 95 + 80 * e; p.rSz = 4; p.rE = 4; p.lSx = 25; p.lSz = 30; p.lE = 70; p.lean = 16 - 28 * e; p.headX = -6 * e; p.rK = 30; p.lK = 12; p.aura = 0.6;
+        if (f.char === 'driller' && f.sx && f.sx.k === 'evolve') {      // Evolve: pointing straight up while the drill spins and spins, wind swirling round it
+            p.dy = -2; p.rSx = 176; p.rSz = 4; p.rE = 0; p.lSx = 28; p.lSz = 30; p.lE = 70; p.lean = -4; p.headX = -10; p.rK = 14; p.lK = 14; p.aura = 0.8 + 0.2 * Math.sin(performance.now() / 70);
+            return p;
+        }
+        if (f.char === 'driller' && f.sx && f.sx.k === 'dash') {      // Drill Break: the drill thrust straight out in front for the whole dash
+            p.dy = -2; p.rSx = 92; p.rSz = 2; p.rE = 0; p.lSx = 25; p.lSz = 30; p.lE = 70; p.lean = 24; p.headX = 2; p.rK = 34; p.lK = 10; p.aura = 0.6; p.torsoX = 6;
             return p;
         }
         if (f.char === 'driller' && f.specialKind === 'SPIRAL') {         // Piercing the Heavens: a rising uppercut, the drill straight up
@@ -1234,7 +1238,7 @@ export class FighterModel {
         if (f.char === 'driller' && atk && f.zv === 'DG' && f.grounded) {      // Drill into the floor: crouched, the arm straight down so the drill is planted in the ground and spins hard
             const k = Math.min(1, (f.atkN ? (f.atkN - f.attackTimer) / 6 : 1));
             pose.dy = -12 * k; pose.lean = 24 * k; pose.rSx = 6; pose.rSz = 4; pose.rE = 0; pose.lSx = 60; pose.lSz = 30; pose.lE = 80; pose.rK = 46 * k; pose.lK = 40 * k; pose.rHx = 24 * k; pose.lHx = -12 * k; pose.headX = 10 * k;
-            pose.torsoY = Math.sin(performance.now() / 25) * 3;
+            pose.torsoY = Math.sin(performance.now() / 25) * 3; pose.spin = 0; pose.pitch = 0; pose.twist = 0;
         }
         if (atk && this.hopT < 0.4) {                       // a jump inside a move: legs bend like a hop, whatever the move's own pose is
             const b = Math.sin(Math.PI * this.hopT / 0.4);

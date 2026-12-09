@@ -16,12 +16,10 @@ export function drillerSVG(accent = DRILLER_ACCENT, team = '#ef4444') {
         <path d="M70 40 L88 37 L98 47 L94 60 L76 62 L66 52 Z" fill="#f97316" opacity=".92"/><path d="M76 46 L86 43" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
         <path d="M70 66 Q80 70 90 65" stroke="#7c2d12" stroke-width="2.4" fill="none" stroke-linecap="round"/>
         <g>
-          <path d="M44 56 Q34 40 40 26 Q30 22 26 10 Q40 12 46 18 Q44 4 52 -6 Q58 6 62 12 Q66 -4 78 -8 Q80 6 82 12 Q92 0 106 -2 Q100 10 98 18 Q112 14 122 18 Q110 26 104 32 Q112 38 112 48 Q104 44 100 46 Q92 30 70 34 Q52 38 44 56 Z" fill="#1d4ed8"/>
-          <path d="M46 52 Q40 36 48 28 Q52 40 62 42 Q80 34 98 46 Q102 36 96 30 Q108 34 110 46 Q100 40 90 38 Q70 34 56 42 Z" fill="#1e40af"/>
-          <path d="M52 20 Q50 6 56 -2 Q60 8 62 16 Z M70 14 Q72 0 80 -4 Q80 8 80 16 Z M88 16 Q94 4 104 2 Q100 12 98 20 Z" fill="#3b82f6"/>
-          <path d="M66 36 L56 58 Q60 50 62 44 Z M74 34 L70 50 Q74 44 76 38 Z M86 36 L90 50 Q88 44 84 38 Z" fill="#1d4ed8"/>
-          <path d="M48 24 Q58 10 74 12 M60 6 Q70 -2 82 2 M90 12 Q98 8 106 10 M50 34 Q44 40 44 50" stroke="#93c5fd" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".85"/>
-          <path d="M46 56 Q38 62 40 74 Q46 66 48 58 Z M98 50 Q108 56 106 70 Q98 62 96 54 Z" fill="#1d4ed8"/>
+          <path d="M44 60 Q34 30 52 18 Q68 8 88 14 Q106 22 102 46 L104 82 L96 62 Q94 46 86 40 Q70 32 54 42 L50 84 L45 66 Z" fill="#1e3a8a"/>
+          <path d="M52 30 L50 46 L58 34 L62 48 L68 33 L76 44 L80 31 L88 40 L92 30 Q70 24 52 30 Z" fill="#172554" opacity=".92"/>
+          <path d="M60 15 L64 7 L70 14 M78 13 L84 7 L88 15" fill="#1e3a8a"/>
+          <path d="M52 22 Q70 11 94 22 M48 40 Q44 52 46 64" stroke="#3b5bc4" stroke-width="2" fill="none" stroke-linecap="round" opacity=".75"/>
         </g>
         <rect x="98" y="102" width="26" height="26" rx="4" fill="#94a3b8"/>
         <circle cx="111" cy="104" r="12" fill="#64748b"/><circle cx="111" cy="104" r="12" fill="none" stroke="#fbbf24" stroke-width="2.5"/>

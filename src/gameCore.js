@@ -669,6 +669,7 @@ class Fighter {
 
     /** every field of the action / special-move system (reset on spawn) */
     initCombat() {
+        this.dBig = 0; this.dSz = 1; this.dEvo = 0;          // the Driller's enlarged drill: frames left, size multiplier, 1 if it came from Evolve
         this.actionLock = 0;                 // frames until another move may start
         this.airSpecials = 0;                // F moves used since last touching the ground
         this.cd = { CORE: 0, BLINK: 0, SPIRAL: 0, SUPLEX: 0, HEADBUTT: 0 };
@@ -1372,8 +1373,9 @@ class Fighter {
             // Directed melees (side/up/down, not neutral) deal half damage
             if (this.zv) { dmg *= 0.5; burn = { t: burnFrames, dmg: 0.5 }; }
         }
+        const dm = this.char === 'driller' && this.dBig > 0 ? 1 + (this.dSz - 1) * 0.5 : 1;          // a grown drill: bigger melee boxes
         this.activeHitbox = {
-            x: this.x + p.x * reach, y: this.y + p.y * reach, w: sw.w * fl * (sw.type === 'J' ? 1.3 : 1), h: sw.h * (1 + (fl - 1) * 0.35) * (sw.type === 'J' ? 1.3 : 1),
+            x: this.x + p.x * reach * dm, y: this.y + p.y * reach, w: sw.w * dm * fl * (sw.type === 'J' ? 1.3 : 1), h: sw.h * dm * (1 + (fl - 1) * 0.35) * (sw.type === 'J' ? 1.3 : 1),
             damage: dmg, bkb: sw.bkb * cm * (1 + 0.3 * dc), kbg: sw.kbg * cm * (1 + 0.3 * dc), angle: this.airDown ? Math.PI / 2 - 0.3 * this.facing : sw.angle(this.facing, this.grounded), radial: this.airDown ? false : !!sw.radial, type: sw.type,
             carry: this.char === 'driller' && !this.grounded && !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), slam: sw.slam || 0, dshv: !!sw.dshv, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
             fixed: sw.dshv ? { vx: 0, vy: 0, hitstun: 60 } : sw.cmb ? { vx: 0, vy: 0, hitstun: 36 } : sw.flow ? { vx: this.facing * sw.flow, vy: -1, hitstun: 8 } : (st && sw0.stages.indexOf(st) < sw0.stages.length - 1 && !st.pull) ? { vx: sw0.d * 3, vy: -1.5, hitstun: 10 } : null,       // the opening hits of a chain just hold the foe in place for the next one
@@ -1384,6 +1386,7 @@ class Fighter {
 
     // ------------------------------------------------------------ F specials: per-frame state
     updateSpecials() {
+        if (this.dBig > 0 && !(this.sx && this.sx.k === 'evolve') && --this.dBig <= 0) { this.dBig = 0; this.dSz = 1; this.dEvo = 0; }
         if (this.fActive && this.char === 'zephyr' && this.chargeFrames >= CHARGE_MAX + 60 && !this.sx && this.cd.CORE <= 0) this.fRelease('NEUTRAL', this.x, this.y);      // fully charged for 1 s: it goes off by itself
         if (this.fActive) this.chargeFrames = Math.min(this.char === 'zephyr' ? 130 : 120, this.chargeFrames + (this.char === 'tide' && this.chargeFrames >= HOLD_TO_CORE ? 2 : this.char === 'volt' && this.chargeFrames >= HOLD_TO_CORE ? 2.75 : 1));   // Tide's Core twice as fast, Volt's fully charged 0.7 s after pressing charges 2x faster
         if (this.fActive && !this.sx && spec(this.char, 'S').kind === 'roll' && this.cd.BLINK <= 0 && this.canRollStart()) {
@@ -1392,7 +1395,7 @@ class Fighter {
         }
         if (this.fActive && !this.sx && !this.isAI && spec(this.char, 'S').charge && this.cd.BLINK <= 0 && this.canRollStart()) {      // Driller: hold Side-F and the spinning drill charges
             const dr = this === p1 && !(S.online === 'guest') ? mouse.direction : this.fDirPress;
-            if (dr === 'SIDE_LEFT' || dr === 'SIDE_RIGHT') { if (!this.grounded) this.airSpecials++; this.startDCharge(dr === 'SIDE_LEFT' ? -1 : 1); }
+            if (dr === 'SIDE_LEFT' || dr === 'SIDE_RIGHT') { const dd = dr === 'SIDE_LEFT' ? -1 : 1; if (this.dBig > 0 && this.dSz > 1.02) { this.cancelF(); this.cd.BLINK = 30; if (this.dEvo) this.fireDrillShot(dd); else this.attack(dr); } else { if (!this.grounded) this.airSpecials++; this.startDCharge(dd); } }
         }
         // hard lock: while Side-F is on cooldown, never start / charge a roll
         if (this.sx && this.sx.k === 'roll' && this.sx.ph === 'charge' && this.cd.BLINK > 0) {
@@ -1412,7 +1415,7 @@ class Fighter {
             if (fire && sp.kind === 'rise') {
                 const last = lastZone;
                 this.activeHitbox = {
-                    x: this.x, y: this.y - 8, w: sp.w, h: sp.h, type: 'SPIRAL', ttl: 5,
+                    x: this.x, y: this.y - 8, w: sp.w * (this.char === 'driller' && this.dBig > 0 ? 1 + (this.dSz - 1) * 0.5 : 1), h: sp.h * (this.char === 'driller' && this.dBig > 0 ? 1 + (this.dSz - 1) * 0.5 : 1), type: 'SPIRAL', ttl: 5,
                     damage: last ? sp.lastDmg : sp.hitDmg, bkb: last ? sp.lastBkb : 0, kbg: last ? sp.lastKbg : 0,
                     angle: last && sp.sideAng !== undefined ? (this.facing > 0 ? -sp.sideAng : Math.PI + sp.sideAng) : -Math.PI / 2 + this.facing * 0.35,
                     sprawl: !!(last && sp.sprawl),
@@ -1706,6 +1709,10 @@ class Fighter {
             if (x.t % 3 === 0) createParticles(this.x, this.y, x.c >= 0.95 ? '#38bdf8' : '#fbbf24', 2);
             if (!this.fActive) this.launchDCharge();
             else if (this === p1 && mouse.touchMode && S.online !== 'guest' && mouse.direction !== (x.d > 0 ? 'SIDE_RIGHT' : 'SIDE_LEFT')) this.launchDCharge();
+        } else if (x.k === 'evolve') {
+            const held = this.attackHeld || (x.auto > 0 && x.auto--); this.vx = 0; this.activeMove = null; this.facing = this.facing || 1;
+            if (held && this.hitstun <= 0 && this.grounded) { x.s = Math.min(8, x.s + 0.5 / 60); this.dSz = x.s; this.dEvo = 1; this.dBig = 99999; if (x.t % 4 === 0) createParticles(this.x, this.y, '#86efac', 2); }
+            else { this.sx = null; this.attackHeld = false; if (x.s > 1.02) { this.dSz = x.s; this.dEvo = 1; this.dBig = 240; } else { this.dSz = 1; this.dBig = 0; this.dEvo = 0; } this.actionLock = Math.max(this.actionLock, 10); }
         } else if (x.k === 'dash') {
             const sp = spec(this.char, 'S');
             if (x.t <= sp.frames) {
@@ -1897,7 +1904,7 @@ class Fighter {
         const sp = spec(this.char, 'DA');
         this.diving = false;
         this.vy = 0;
-        const w = STAGE.width * sp.impactW;                   // Headbutt: 1/8 of the stage
+        const w = STAGE.width * sp.impactW * (this.char === 'driller' && this.dBig > 0 ? 1 + (this.dSz - 1) * 0.5 : 1);                   // Headbutt: 1/8 of the stage
         const hit = sp.stun ? { damage: sp.impactDmg, bkb: 0, kbg: 0, angle: -Math.PI / 2, stun: sp.stunFrames || trainStun() }
                             : { damage: sp.impactDmg, bkb: sp.bkb, kbg: sp.kbg, angle: sp.ang, mirror: true, multi: true };
         this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w, h: 64, type: 'HEADBUTT', ttl: 8, ...hit };
@@ -2223,11 +2230,19 @@ class Fighter {
         fx('pillar', this.x, this.y + this.height / 2, STAGE.width * sp.w, sp.h * 0.25, STYLE_OF[this.char] + '@');     // the warning swell under his feet
     }
 
+    startEvolve(hold) {                                 // Neutral melee "Evolve": hold on the ground and the drill grows 0.5x every second (cap 8x); it keeps that size for 4 s after you let go
+        this.sx = { k: 'evolve', t: 0, s: this.dEvo ? this.dSz : 1, auto: hold ? 0 : 60 }; this.attackHeld = !!hold; this.vx = 0; this.activeMove = null; this.specialKind = null; audio.playDash(); return true;
+    }
+    fireDrillShot(d) {                                  // an Evolved drill is flung sideways as a projectile: it pauses whoever it hits, then they are thrown to where he stands
+        this.facing = d; this.actionLock = Math.max(this.actionLock, 14); drillShots.push({ x: this.x + d * 40, y: this.y - 4, d, o: this, t: 0, sz: this.dSz, v: new Set() }); audio.playDash();
+        this.dSz = 1; this.dBig = 0; this.dEvo = 0;
+    }
     startDCharge(d) {
         this.facing = d; this.sx = { k: 'dcharge', t: 0, c: 0, d, fullT: 0 }; this.activeMove = null; this.specialKind = null; this.specialDur = 0; audio.playDash();
     }
     launchDCharge() {
         const x = this.sx; if (!x || x.k !== 'dcharge') return; const sp = spec(this.char, 'S'), c = x.c;
+        if (c > 0.05) { this.dSz = 1 + 2 * c; this.dBig = 120 + sp.frames; this.dEvo = 0; }
         this.sx = null; this.fActive = false; this.chargeFrames = 0; this.cd.BLINK = sp.cd; this.sideT = sp.frames + 22; this.actionLock = Math.max(this.actionLock, lk(this, sp.lock !== undefined ? sp.lock : 0));
         this.startDash(x.d, sp, c);
     }
@@ -2729,6 +2744,7 @@ class Fighter {
         } else { this._clingOn = false; if (this.vy > 3) this.vy = 3; }       // not holding: a gentle slide
     }
     jump() {
+        if (this.sx && this.sx.k === 'evolve') { this.sx = null; this.attackHeld = false; this.dBig = this.dSz > 1.02 ? 240 : 0; }
         if (this.sx && this.sx.k === 'dcharge') { this.sx = null; this.fActive = false; this.chargeFrames = 0; }          // a jump cancels the Side-F charge (and the jump happens only if you still have one)
         if (this.buryT > 0) { this._wantOut = true; return false; }          // jumping while buried in a whirlpool = getting out of it
         if (this.hitstun > 0 || this.isShielding || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.grabHolding || this.isRolling) return false;
@@ -2874,6 +2890,7 @@ class Fighter {
         if (this.char === 'bulwark' && this.swordRide && this.spiralT > 0) { this._swordRemain = this.spiralT; this.swordGroundCd = true; this.spiralT = 0; this.endSpiral(); this.specialKind = null; this.specialDur = 0; this.actionLock = 18; this.vy *= 0.3; return true; }   // melee hops off the floating sword
         if (this.attackTimer > 0 || this.actionBlocked()) return false;
         if ((this.fin || 0) >= 100 && !S.fin && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection) && (S.gameState === 'playing') && startFinisher(this)) return true;
+        if (this.char === 'driller' && this.grounded && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.startEvolve(hold);
         if (this.char === 'bulwark' && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.startRiposte();
         if (this.char === 'terra' && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.throwRock();
         if (this.char === 'umbra' && this._stored && !['UP', 'DOWN', 'SIDE_LEFT', 'SIDE_RIGHT'].includes(aimDirection)) return this.fireStored();      // neutral melee lets the soaked-up projectile go      // Terra's neutral melee throws a rock
@@ -4107,7 +4124,7 @@ export function spawnTrainItem(type) { if (type === 'CLEAR') { for (const it of 
 /** 0.3 inside any active clock bubble (a held clock's half-size bubble follows its holder), 1 elsewhere. Slows EVERY projectile and item; fighters are never slowed. */
 /** an enemy of the clock's owner standing in a bubble moves at 0.3x (the owner and their team are never slowed) */
 function clockSlowFor(f) {
-    if (S.fin && S.fin.slow && f !== S.fin.f) return CLOCK_SLOW;          // the Driller's finisher: everyone else moves as if inside a clock bubble
+    if (S.fin && S.fin.slow && f !== S.fin.f) return 1;          // the Driller finisher: others only walk and jump (no slow-down)
     for (const it of items) {
         if (it.type !== 'CLOCK' || !it.act || Math.hypot(it.x - f.x, it.y - f.y) >= clockR(it)) continue;
         const c = it.owner;
@@ -4380,7 +4397,7 @@ function beginSuddenDeath(tied) {
     const a = ARENAS[S.arena] || ARENAS.normal;
     S.sdBase = { left: a.bz.left, right: a.bz.right, top: a.bz.top, bottom: a.bz.bottom };
     Object.assign(BLAST_ZONES, S.sdBase);
-    orbs.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0;
+    orbs.length = 0; drillShots.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0;
     whirlpools.length = 0; tornadoes.length = 0; winds.length = 0;
     const set = new Set(tied);
     const n = Math.max(1, tied.length), span = STAGE.width * 0.7;
@@ -4800,13 +4817,13 @@ function hitPause(def, hb, att) {
     else { def._hp.vx = def.vx; def._hp.vy = def.vy; }
     if (att && att !== def && att.stocks > 0 && !att.frozenBot && !att._hp) att._hp = { n: 18, vx: att.vx, vy: att.vy };      // the hitter is held too (0.3 s), nobody else
 }
-export const DMG_BOOST = 2;      // melees and abilities deal 2x damage (games are shorter with the new movement); knockback keeps its own tuning
+export const DMG_BOOST = 1.6;      // melees and abilities deal 2x damage (games are shorter with the new movement); knockback keeps its own tuning
 function launch(attacker, defender, hb) {
     if (attacker && defender && attacker !== defender && hb.damage > 0 && !hb.finisher) { attacker.fin = Math.min(100, (attacker.fin || 0) + hb.damage * 0.7); defender.fin = Math.min(100, (defender.fin || 0) + hb.damage * 0.35); }
     if (attacker && defender && attacker !== defender && hb.damage > 0 && !S.race && !hb.noMult) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * DMG_BOOST };
     if (S.chaosKb && S.chaosKb !== 1 && attacker && attacker !== defender && hb.bkb !== undefined) hb = { ...hb, bkb: (hb.bkb || 0) * S.chaosKb };
     const swingHit = !!(attacker && attacker !== defender && ((attacker._swing && !attacker._swing.nom) || attacker._swingG > 0) && (attacker.attackTimer > 0 || attacker.swing || attacker.activeHitbox || attacker.activeMove) && hb.damage > 0);
-    if (swingHit) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * 3, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
+    if (swingHit) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * 2.2, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0 && !(swungAtk(attacker) && defender.isRolling)) return; // protected fighters cannot take damage (a swung melee goes through a roll)
     if (attacker && defender && attacker !== defender && defender.char === 'driller' && defender.sx && defender.sx.k === 'pound' && !hb.finisher && defender.stocks > 0 && defender.sx.t <= spec('driller', 'DG').windup + 2) { defender.sx.cnt = attacker; defender.armorT = Math.max(defender.armorT, 4); return; }        // Drill Storm counters every move: the hit is negated and the storm catches the attacker
@@ -4820,6 +4837,7 @@ function launch(attacker, defender, hb) {
     }
     if (attacker && attacker !== defender && (attacker.char === 'bulwark' || attacker.char === 'zephyr' || (attacker.char === 'terra' && hb.type === 'J'))) { const km = attacker.char === 'bulwark' ? 0.6 : 0.7; hb = { ...hb, bkb: (hb.bkb || 0) * km, kbg: (hb.kbg || 0) * km }; }      // balance: all Bulwark knockback x0.6, Terra melees x0.7
     if (attacker && attacker !== defender && DMG_MULT[attacker.char] && hb.damage) hb = { ...hb, damage: hb.damage * DMG_MULT[attacker.char] };      // balance pass
+    if (attacker && attacker !== defender && !hb.finisher && hb.damage > 26) hb = { ...hb, damage: 26 };          // no single hit deals more than 26%
     if (attacker && attacker !== defender && attacker._edgeBoost && attacker.cloakT > 0 && hb.damage) { hb = { ...hb, damage: hb.damage * 1.5 }; attacker._edgeBoost = false; }      // Umbra: the hit after a re-backstab inside the cloak
     if (attacker && attacker !== defender && attacker.bleedT > 0) hb = { ...hb, damage: (hb.damage || 0) * 0.5, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; // bleeding fighters deal 50% less damage and knockback
     if (attacker && attacker !== defender) {                          // COMBO LIMIT (everyone): hits inside a 1.5 s window stack; from the 4th the knockback grows,
@@ -5160,7 +5178,7 @@ function updateDrops() {
 /** Ember's twin fire pillars: a direct hit deals damage and sets you on fire; standing in the flames only burns */
 /** Volt's lightning trail: whoever touches it is stunned 0.7 s and has inverted controls for 2 s after */
 /** count a Volt stun on this foe; true when it is the 3rd within 10 s (that one must be a knockback, and the count starts over) */
-const DMG_MULT = { driller: 1.0, terra: 1.05, bulwark: 1.1, umbra: 1.0, ember: 1.3, zephyr: 1.0, volt: 1.05, tide: 1.3, luminent: 0.95 };      // outgoing damage tuning per character (checked with a bot tournament)
+const DMG_MULT = { driller: 0.95, terra: 0.95, bulwark: 1.0, umbra: 0.95, ember: 1.0, zephyr: 0.9, volt: 0.95, tide: 1.0, luminent: 0.9 };      // outgoing damage tuning per character (checked with a bot tournament)
 function zapGate(f) {
     f.zapN++; f.zapT = 600;
     if (f.zapN >= 3) { f.zapN = 0; f.zapT = 0; return true; }
@@ -5530,6 +5548,22 @@ function updateWinds() {
     }
 }
 
+const drillShots = [];
+function updateDrillShots() {                           // Evolved Side-F: the drill is thrown sideways, pauses whoever it hits, then they fly in an arc to where the Driller stands
+    for (let i = drillShots.length - 1; i >= 0; i--) {
+        const q = drillShots[i], o = q.o;
+        if (q.t < 36) { q.x += q.d * 22; } q.t++;
+        const R = 36 + 14 * q.sz;
+        if (q.t < 36 && !(o.stocks <= 0)) for (const f of foesOf(o)) if (isAlive(f) && !q.v.has(f) && Math.abs(f.x - q.x) < R && Math.abs(f.y - q.y) < R * 0.9) { q.v.add(f); f.invincibleTimer = 0; launch(o, f, { x: q.x, y: q.y, w: R * 2, h: R * 2, damage: 6 + q.sz, bkb: 0, kbg: 0, angle: 0, type: 'J', fixed: { vx: 0, vy: 0, hitstun: 60 }, dshv: false }); f._hp = null; }
+        for (const f of q.v) if (isAlive(f) && q.t < 36) { f.x += (q.x - f.x) * 0.5; f.y += (q.y - f.y) * 0.5; f.vx = f.vy = 0; f.hitstun = Math.max(f.hitstun, 10); }
+        if (q.t % 2 === 0) fx('drillbit', q.x, q.y, 0.8 + q.sz * 0.5, q.d > 0 ? 0 : Math.PI, 'life');
+        if (q.t >= 36) {
+            const T = 26, g = WORLD.gravity;
+            for (const f of q.v) if (isAlive(f)) { f._hp = null; f.vx = (o.x - f.x) / T; f.vy = (o.y - f.y) / T - 0.5 * g * (T + 1); f.hitstun = T + 8; f.grounded = false; }
+            drillShots.splice(i, 1);
+        }
+    }
+}
 function updateOrbs() {
     for (let i = Math.min(orbs.length, 64) - 1; i >= 0; i--) {
         const o = orbs[i];
@@ -5967,7 +6001,7 @@ export function startDemo(map, chars) {
         f.startX = STAGE.x + STAGE.width * (0.3 + 0.4 * i); f.startY = STAGE.y - 120;
         f.reset(true); f.fin = 0; f.shieldHold = 0; f.remoteAim = null; f.maxJumps = charOf(f.char).jumps; f.jumpsLeft = f.maxJumps;
     });
-    orbs.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0; whirlpools.length = 0; tornadoes.length = 0; winds.length = 0; items.length = 0;
+    orbs.length = 0; drillShots.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0; whirlpools.length = 0; tornadoes.length = 0; winds.length = 0; items.length = 0;
     return { map: m, chars: cs };
 }
 
@@ -6023,7 +6057,7 @@ function startMatchSequence(mode, cfg) {
     try { window.dispatchEvent(new CustomEvent('cbg-newmatch')); } catch (e) { /* no DOM */ }
     document.getElementById('gameOverModal').classList.add('hidden');
     dramaticZoom.active = false;
-    orbs.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0;
+    orbs.length = 0; drillShots.length = 0; drops.length = 0; pillars.length = 0; zapTrails.length = 0;
     whirlpools.length = 0; tornadoes.length = 0; winds.length = 0;
     items.length = 0; guestItems.clear(); inputBuf.a = null;
     if (S.match && S.match.race && S.online !== 'guest') { S.raceDeaths = []; S.raceT0 = 0; for (let k = 0; k < Math.min(10, (STAGE.platforms || []).length + 2); k++) spawnItem(ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)], true); }
@@ -6668,7 +6702,7 @@ function drive(f, h) {
             const dr = h.left ? -1 : h.right ? 1 : 0, lw = 8.5 * charOf('luminent').walk;
             if (f._rush.ph === 'leap') { if (dr) f.vx = dr * lw * 1.5; } else f.vx = dr * lw * 0.3;
         }
-        if (!f.diving && !meleeCharging && !f.sx && !f._gp && !f.isGrabDashing && !(f._rush && f._rush.ph !== 'run')) {
+        if (!f.diving && !meleeCharging && !(f.sx && f.sx.k !== 'dcharge') && !f._gp && !f.isGrabDashing && !(f._rush && f._rush.ph !== 'run')) {
             const spd = (f.fActive ? 6.75 : (f.spiralT > 0 ? 4.5 : 8.5)) * charOf(f.char).walk * (f === p1 ? trainWalk() : 1) * (f.bleedT > 0 ? 0.3 : 1) * (f._shadowT > 0 ? 1.7 : 1) * (f.soakT > 0 ? 0.75 : 1) * (f.slowT > 0 ? 0.5 : 1) * (S.chaosSpeed || 1) * (1 + perkOf(f, 'walk'));   // training walk mult for p1; bleeding slows movement by 70%
             if (f.glide && !f.grounded) {                       // Tide's glide: same way keeps the speed, the opposite way slows it, up / down nudge it a little (gravity still applies)
                 const dr = h.left ? -1 : h.right ? 1 : 0;
@@ -7390,7 +7424,7 @@ export function step() {
         }
         updateWhirlpools(); updateTornadoes(); updateWinds(); updateHazards(); updateRace();
         { const d0 = fighters.map(f => f.damage);                    // race: anything a projectile lands gives i-frames for the whole stun + 0.5 s
-          updateOrbs(); updateDrops(); updatePillars(); updateZapTrails();
+          updateOrbs(); updateDrillShots(); updateDrops(); updatePillars(); updateZapTrails();
           fighters.forEach((f, i) => { if (S.race && S.match && S.match.race && f.damage > d0[i] && f.hitstun > 0) f.invincibleTimer = Math.max(f.invincibleTimer, f.hitstun + 120); }); }
         updateItems();
         const live2 = fighters.filter(isAlive);
@@ -7412,7 +7446,7 @@ export function step() {
         if (p2._upd && !frz(p2) && !(S.fin && S.fin.f === p2)) p2.update();
 
         updateWhirlpools(); updateTornadoes(); updateWinds(); updateHazards();
-        updateOrbs(); updateDrops(); updatePillars(); updateZapTrails();
+        updateOrbs(); updateDrillShots(); updateDrops(); updatePillars(); updateZapTrails();
         updateItems();
 
         if (!frz(p1) && !frz(p2)) { checkCombatCollisions(p1, p2); checkCombatCollisions(p2, p1); }
