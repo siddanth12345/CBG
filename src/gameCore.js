@@ -7245,7 +7245,7 @@ function startFinisher(f) {
     const line = lines[(f._finN - 1) % lines.length];
     const kind = f.char === 'ember' ? 'blitz' : f.char === 'driller' ? 'drill' : 'burst';
     f.fin = 0; f.sx = null; f.activeMove = null; f.swing = null; f.attackTimer = 0; f.vx = 0; f.vy = 0; f.actionLock = 9999; f.invincibleTimer = Math.max(f.invincibleTimer, 9999);
-    S.fin = { f, kind, line, col: FIN_COL[f.char] || '#fde047', t: 0, ph: 'speak', pause: true, frozen: new Set(), segs: [], cam: true, hold: { x: f.x, y: f.y } };
+    S.fin = { f, kind, line, speakT: Math.max(110, Math.ceil(String(line).length * 38 / 16.67) + 45), col: FIN_COL[f.char] || '#fde047', t: 0, ph: 'speak', pause: true, frozen: new Set(), segs: [], cam: true, hold: { x: f.x, y: f.y } };
     finUI({ type: 'start', line, col: S.fin.col, who: f.name || f.char, kind });
     return true;
 }
@@ -7338,7 +7338,7 @@ function tickFinisher() {
     if (F.ph === 'speak') {                                         // the camera pushes in on him while he speaks; he floats up a little
         f.vx = 0; f.vy = 0; f.grounded = false;
         if (F.t % 10 === 0) fx('explosion', f.x, f.y, 34, 0.2, STYLE_OF[f.char]);
-        if (F.t >= 110) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind !== 'burst') F.pause = false; if (F.kind === 'drill') { F.paper = true; F.slow = true; F.walkOnly = true; } }
+        if (F.t >= (F.speakT || 110)) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind !== 'burst') F.pause = false; if (F.kind === 'drill') { F.paper = true; F.slow = true; F.walkOnly = true; } }
         return;
     }
     if (F.kind === 'blitz') {

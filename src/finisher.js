@@ -17,10 +17,10 @@ body.fin-hide #gameHud,body.fin-hide #aimMatrixHud,body.fin-hide #rosterHud,body
 @keyframes finp{from{filter:brightness(1)}to{filter:brightness(1.8)}}
 #finCine{position:fixed;inset:0;z-index:60;pointer-events:none;display:none;opacity:0;transition:opacity .35s}
 #finCine.on{display:block;opacity:1}
-#finCine .bar{position:absolute;left:0;right:0;height:13%;background:#000}
+#finCine .bar{position:absolute;left:0;right:0;height:9%;background:#0006}
 #finCine .t{top:0}#finCine .b{bottom:0}
-#finCine .vg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 28%,#000b 100%)}
-#finCine svg{position:absolute;inset:0;width:100%;height:100%;opacity:.55;mix-blend-mode:screen}
+#finCine .vg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,transparent 40%,#0006 100%)}
+#finCine svg{position:absolute;inset:0;width:100%;height:100%;opacity:.3;mix-blend-mode:screen}
 #finCine .tx{position:absolute;left:6%;right:6%;bottom:17%;text-align:center;font:800 clamp(18px,4.4vw,40px)/1.15 system-ui,sans-serif;color:#fff;text-shadow:0 0 14px var(--c),0 2px 0 #000;letter-spacing:.02em}
 #finCine .nm{position:absolute;left:0;right:0;top:16%;text-align:center;font:700 12px system-ui,sans-serif;letter-spacing:.3em;color:var(--c);text-transform:uppercase}
 `;
@@ -68,7 +68,7 @@ export function initFinisher() {
             const tx = cine.querySelector('.tx'); tx.textContent = ''; cine.classList.add('on'); document.body.classList.add('fin-hide'); clearTimeout(cineT);
             clearInterval(typing); let i = 0; const line = d.line || '';
             typing = setInterval(() => { tx.textContent = line.slice(0, ++i); if (i >= line.length) clearInterval(typing); }, 38);
-            cineT = setTimeout(() => { cine.classList.remove('on'); if (!(S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill'))) document.body.classList.remove('fin-hide'); }, 1900);                  // the cinematic is over when the speaking is
+            cineT = setTimeout(() => { cine.classList.remove('on'); if (!(S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill'))) document.body.classList.remove('fin-hide'); }, Math.max(1900, line.length * 38 + 700));                  // the cinematic is over when the speaking is
         } else { clearInterval(typing); clearTimeout(cineT); cine.classList.remove('on'); document.body.classList.remove('fin-hide'); drag.classList.remove('on'); S.finDrag = null; }
     });
     const loop = () => {
