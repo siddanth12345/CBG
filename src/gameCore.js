@@ -7365,8 +7365,15 @@ function tickFinisher() {
     const cx = STAGE.x + STAGE.width / 2, foes = finFoes(f);
     if (F.ph === 'speak') {                                         // the camera pushes in on him while he speaks; he floats up a little
         f.vx = 0; f.vy = 0; f.grounded = false;
+        if (F.kind === 'drill') {                                   // he starts charging as he speaks: the camera is tight on him and eases out as the drill grows
+            const k = Math.min(1, F.t / (F.speakT || 110)); F.zf = 2.2 * (1 - k) + 0.35 * k; F.k0 = k;
+            fx('drillbit', f.x, f.y - 50 * (1 + 5 * k), 1 + 5 * k, -Math.PI / 2, 'fin');
+            const aim = finCross(F, f), dx = aim.x - f.x, dy = aim.y - f.y;
+            if (Math.hypot(dx, dy) > 24) F.ang = Math.atan2(dy, dx); else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
+            fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'ghost');                  // aiming already starts while he speaks
+        }
         if (F.t % 10 === 0) fx('explosion', f.x, f.y, 34, 0.2, STYLE_OF[f.char]);
-        if (F.t >= (F.speakT || 110)) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' ? true : false; if (F.kind !== 'burst') F.pause = false; if (F.kind === 'drill') { F.paper = true; F.slow = true; F.walkOnly = true; } }
+        if (F.t >= (F.speakT || 110)) { F.ph = F.kind === 'blitz' ? 'rise' : F.kind === 'drill' ? 'free' : 'burst'; F.t = 0; F.cam = F.kind === 'burst' || F.kind === 'drill'; if (F.kind !== 'burst') F.pause = false; if (F.kind === 'drill') { F.paper = true; F.slow = true; F.walkOnly = true; } }
         return;
     }
     if (F.kind === 'blitz') {
@@ -7413,10 +7420,14 @@ function tickFinisher() {
             const aim = finCross(F, f), dx = aim.x - f.x, dy = aim.y - f.y, d = Math.hypot(dx, dy);
             if (d > 24) F.ang = Math.atan2(dy, dx); else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
             f.x = F.hold.x; f.y = F.hold.y; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
-            const k = Math.min(1, F.t / 120);
-            fx('drillbit', f.x, f.y - 60 * (1 + 5 * k), 1 + 5 * k, -Math.PI / 2, 'fin');                                  // raised straight up like Evolve while it grows to full size
+            const lock = F.t >= 30;                                 // the red drill can not be moved for the last half second
+            if (lock && F.lockAng === undefined) F.lockAng = F.ang; if (lock) F.ang = F.lockAng;
+            const up = -Math.PI / 2, dA = Math.atan2(Math.sin(F.ang - up), Math.cos(F.ang - up)), r = Math.min(1, F.t / 42), e = r * r * (3 - 2 * r);       // the real drill swings from straight up to the red one over 0.7 s
+            const sa = up + dA * e;
+            F.zf = 0.35 * Math.max(0, 1 - F.t / 60);
+            fx('drillbit', f.x + Math.cos(sa) * 300, f.y + Math.sin(sa) * 300, 6, sa, 'fin');
             fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'ghost');                  // the see-through red pre-fire drill: drag to aim, it goes exactly there
-            if (F.t >= 120) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
+            if (F.t >= 60) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
             return;
         }
         if (F.ph === 'dash') {                                      // three times as fast as before; the drill grows to four times his size as he goes; one touch is a knockout

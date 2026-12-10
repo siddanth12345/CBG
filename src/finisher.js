@@ -75,7 +75,7 @@ export function initFinisher() {
     const loop = () => {
         const mine = S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill') && S.fin.f === (viewerFighter() || p1) && mouse.touchMode && !S.fin.f.isAI;
         if (isMine() && (S.fin.kind === 'blitz' || S.fin.kind === 'drill')) document.body.classList.add('fin-hide'); else if (!S.fin || !isMine()) document.body.classList.remove('fin-hide');
-        drag.classList.toggle('on', !!mine && S.fin.ph !== 'speak');
+        drag.classList.toggle('on', !!mine && (S.fin.ph !== 'speak' || S.fin.kind === 'drill'));
         const f = viewerFighter() || p1, show = f && S.gameState === 'playing' && !S.demo && !S.race && !S.intro && !isMine();
         hud.style.display = show ? 'block' : 'none';
         if (show) { const v = Math.min(100, f.fin || 0); hud.querySelector('i').style.width = v + '%'; hud.classList.toggle('rdy', v >= 100); hud.querySelector('.l').textContent = v >= 100 ? 'FINISHER READY: NEUTRAL MELEE' : 'FINISHER'; }

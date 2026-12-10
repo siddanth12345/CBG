@@ -374,26 +374,31 @@ export class Effects {
 
     /** solid drill: silver cone with amber ridges and a soft amber glow; size is a multiplier on a ~110 px base */
     drillBit(pos, size, ang, life, fin, ghost) {
-        const g = new THREE.Group();
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(34, 110, 18, 1), new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false }));
-        cone.rotation.z = -Math.PI / 2; g.add(cone);
-        for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(30 - k * 6, 3.2, 6, 20), new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false })); t.rotation.y = Math.PI / 2; t.position.x = -30 + k * 24; t.scale.setScalar(1); g.add(t); }
-        const glow = new THREE.Mesh(new THREE.ConeGeometry(48, 130, 14, 1), new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.28, blending: ADD, depthWrite: false, toneMapped: false })); glow.rotation.z = -Math.PI / 2; g.add(glow);
-        if (fin) {                                             // the finisher drill: blue, and the bigger it is the faster it spins; winds of four colours swirl round it in a helix
-            const blue = new THREE.Color('#38bdf8');
-            g.children.forEach((c, i) => { if (c.material && i > 0) c.material.color.copy(blue); });
-            cone.material.color.set('#bfdbfe');
-            const cols = ['#a855f7', '#fb923c', '#ec4899', '#ef4444'], wind = [];
-            for (let w = 0; w < 4; w++) {
-                const pts = []; for (let i = 0; i <= 40; i++) { const k = i / 40, a = k * Math.PI * 6 + w * Math.PI / 2, r = 46 - k * 28; pts.push(new THREE.Vector3(-40 + k * 120, Math.cos(a) * r, Math.sin(a) * r)); }
-                const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 2.4 + w * 0.2, 5, false), new THREE.MeshBasicMaterial({ color: cols[w], transparent: true, opacity: 0.8, blending: ADD, depthWrite: false, toneMapped: false })); g.add(tube); wind.push(tube);
+        // the geometry and materials are built once per variant and shared: this is called every frame for the finisher drill
+        const key = ghost ? 'g' : fin ? 'f' : 'p'; this._dbT = this._dbT || {};
+        if (!this._dbT[key]) {
+            const g = new THREE.Group();
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(34, 110, 18, 1), new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false }));
+            cone.rotation.z = -Math.PI / 2; g.add(cone);
+            for (let k = 0; k < 4; k++) { const t = new THREE.Mesh(new THREE.TorusGeometry(30 - k * 6, 3.2, 6, 20), new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false })); t.rotation.y = Math.PI / 2; t.position.x = -30 + k * 24; t.scale.setScalar(1); g.add(t); }
+            const glow = new THREE.Mesh(new THREE.ConeGeometry(48, 130, 14, 1), new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.28, blending: ADD, depthWrite: false, toneMapped: false })); glow.rotation.z = -Math.PI / 2; g.add(glow);
+            if (fin) {                                             // the finisher drill: blue, and the bigger it is the faster it spins; winds of four colours swirl round it in a helix
+                const blue = new THREE.Color('#38bdf8');
+                g.children.forEach((c, i) => { if (c.material && i > 0) c.material.color.copy(blue); });
+                cone.material.color.set('#bfdbfe');
+                const cols = ['#a855f7', '#fb923c', '#ec4899', '#ef4444'], wind = [];
+                for (let w = 0; w < 4; w++) {
+                    const pts = []; for (let i = 0; i <= 40; i++) { const k = i / 40, a = k * Math.PI * 6 + w * Math.PI / 2, r = 46 - k * 28; pts.push(new THREE.Vector3(-40 + k * 120, Math.cos(a) * r, Math.sin(a) * r)); }
+                    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 2.4 + w * 0.2, 5, false), new THREE.MeshBasicMaterial({ color: cols[w], transparent: true, opacity: 0.8, blending: ADD, depthWrite: false, toneMapped: false })); tube.userData.w = 1; g.add(tube); wind.push(tube);
+                }
             }
-            g.userData.wind = wind;
+            if (ghost) g.traverse((c) => { if (c.material) { c.material = c.material.clone(); c.material.color.set('#ef4444'); c.material.transparent = true; c.material.opacity = 0.3; c.material.depthWrite = false; } });      // the pre-fire preview: a see-through red drill
+            this._dbT[key] = g;
         }
-        if (ghost) g.traverse((c) => { if (c.material) { c.material = c.material.clone(); c.material.color.set('#ef4444'); c.material.transparent = true; c.material.opacity = 0.3; c.material.depthWrite = false; } });      // the pre-fire preview: a see-through red drill
+        const g = this._dbT[key].clone(true), wind = g.children.filter(c => c.userData.w);
         g.position.copy(pos); g.position.z += 10; g.rotation.z = -ang; g.scale.setScalar(size); g.renderOrder = 8;
         this.scene.add(g);
-        this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { const sp = fin ? 0.5 + size * 0.5 : 0.6; g.children[0].rotation.x += sp; if (g.userData.wind) g.userData.wind.forEach((w, i) => { w.rotation.x += sp * (1 + i * 0.12); }); }, free: () => { g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); } });
+        this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { const sp = fin ? 0.5 + size * 0.5 : 0.6; g.children[0].rotation.x += sp; wind.forEach((w, i) => { w.rotation.x += sp * (1 + i * 0.12); }); } });
     }
 
     /** a bright flash star billboard */

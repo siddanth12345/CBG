@@ -492,7 +492,7 @@ export class FighterModel {
         if (this.decor && this.decor.drill) {                                  // the Driller's drill: 2x by default, 4x at the end of Drill Break; Side-F charging grows it to 3x that, spins it faster and turns it blue
             const sx = f.char === 'driller' ? f.sx : null, ch = sx && (sx.k === 'dcharge' || sx.k === 'dash') ? (sx.c || 0) : 0, big = f.char === 'driller' && f.dBig > 0 ? f.dSz : 1;
             const mel = f.char === 'driller' && f.attackTimer > 0 && f.zv && !(f.zv === 'DG' && f.grounded), thr = mel ? Math.sin(Math.PI * Math.min(1, ((f.atkN ? (f.atkN - f.attackTimer) / f.atkN : 0.5) * 1.15))) : 0;
-            const fd = f.char === 'driller' && S.fin && S.fin.f === f && S.fin.kind === 'drill' && (S.fin.ph === 'free' || S.fin.ph === 'dash');
+            const fd = f.char === 'driller' && S.fin && S.fin.f === f && S.fin.kind === 'drill' && (S.fin.ph === 'speak' || S.fin.ph === 'free' || S.fin.ph === 'dash');
             const dsh = sx && sx.k === 'dash' ? Math.min(1, (sx.t || 0) / 5) : 0;
             const want = Math.max(1 + 2 * ch, big);
             this._dsc = this._dsc || 1; this._dsc += (want - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
@@ -665,7 +665,7 @@ export class FighterModel {
             p.dy = -6 - 3 * c; p.rSx = 70; p.rSz = 4; p.rE = 20; p.lSx = 30; p.lSz = 30; p.lE = 80; p.lean = -6 - 8 * c; p.rK = 34; p.lK = 18; p.twist = Math.sin(performance.now() / 18) * 4 * c; p.aura = 0.5 + 0.5 * c;
             return p;
         }
-        if (f.char === 'driller' && ((f.sx && f.sx.k === 'evolve') || (S.fin && S.fin.f === f && S.fin.kind === 'drill' && S.fin.ph === 'free'))) {      // Evolve: pointing straight up while the drill spins and spins, wind swirling round it
+        if (f.char === 'driller' && ((f.sx && f.sx.k === 'evolve') || (S.fin && S.fin.f === f && S.fin.kind === 'drill' && (S.fin.ph === 'free' || S.fin.ph === 'speak')))) {      // Evolve: pointing straight up while the drill spins and spins, wind swirling round it
             p.dy = -2; p.rSx = 176; p.rSz = 4; p.rE = 0; p.lSx = 28; p.lSz = 30; p.lE = 70; p.lean = -4; p.headX = -10; p.rK = 14; p.lK = 14; p.aura = 0.8 + 0.2 * Math.sin(performance.now() / 70);
             return p;
         }
