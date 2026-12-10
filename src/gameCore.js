@@ -5200,7 +5200,7 @@ function updateDrops() {
 /** Ember's twin fire pillars: a direct hit deals damage and sets you on fire; standing in the flames only burns */
 /** Volt's lightning trail: whoever touches it is stunned 0.7 s and has inverted controls for 2 s after */
 /** count a Volt stun on this foe; true when it is the 3rd within 10 s (that one must be a knockback, and the count starts over) */
-const DMG_MULT = { driller: 0.85, terra: 0.95, bulwark: 1.0, umbra: 0.95, ember: 1.0, zephyr: 0.9, volt: 0.95, tide: 1.0, luminent: 0.9 };      // outgoing damage tuning per character (checked with a bot tournament)
+const DMG_MULT = { driller: 0.85, terra: 0.7, bulwark: 0.9, umbra: 1.0, ember: 1.35, zephyr: 1.3, volt: 1.1, tide: 1.08, luminent: 1.0 };      // outgoing damage tuning per character (checked with a bot tournament)
 function zapGate(f) {
     f.zapN++; f.zapT = 600;
     if (f.zapN >= 3) { f.zapN = 0; f.zapT = 0; return true; }
@@ -6707,6 +6707,25 @@ function aiWalk(f) {
     if (w !== 1 && f.hitstun === 0 && f.grounded && !f.isShielding) f.vx *= 1 + (w - 1) * 0.12;
 }
 
+function asBot(f) { if (!(f instanceof AIBot)) { Object.setPrototypeOf(f, AIBot.prototype); f.actionTimer = 0; f.shieldHold = f.shieldHold || 0; f.lastSeen = null; f.memSaveT = 0; f.mod = f.mod || ''; } }      // a slot-0 fighter can be a bot (bot-vs-bot tests)
+/** bots try to get out of the way of someone else's aimed finisher (the drill's line, the blitz's landing): walk out of the line, jump when it comes */
+function botDodgeFin(f) {
+    const F = S.fin; if (!F || F.f === f || F.pause || !f.isAI || f.hitstun > 0 || f.stocks <= 0 || f.frozenBot || f.level === 'easy') return;
+    if (f._dgF !== F) { f._dgF = F; f._dgOk = Math.random() < (SKILL[f.diff] ? Math.min(0.9, 0.45 + 0.1 * SKILL[f.diff]) : 0.45); }      // they do not always see it coming
+    if (!f._dgOk || F.t < 24) return;
+    f._dgT = (f._dgT || 0) + 1; let dir = 0, jmp = false;
+    if (F.kind === 'drill' && (F.ph === 'free' || F.ph === 'dash') && F.ang !== undefined) {
+        const ux = Math.cos(F.ang), uy = Math.sin(F.ang), rx = f.x - F.hold.x, ry = f.y - F.hold.y, along = rx * ux + ry * uy, perp = -rx * uy + ry * ux;
+        if (along < -150 || Math.abs(perp) > 420) return;
+        if (Math.abs(uy) > 0.6) { const lx = F.hold.x + ux * (ry / (uy || 1)); dir = f.x >= lx ? 1 : -1; }
+        else jmp = f._dgT % 10 === 0;
+    } else if (F.kind === 'blitz' && (F.ph === 'rise' || F.ph === 'zig' || F.ph === 'strike')) {
+        const c = F.cross || aimOf(F.f); if (!c || Math.abs(f.x - c.x) > 480) return; dir = f.x >= c.x ? 1 : -1; jmp = f._dgT % 25 === 0;
+    } else return;
+    if (dir) { f.vx = dir * 9; f.facing = dir; }
+    if (jmp) f.jump();
+}
+
 /** walking / shielding for one fighter from a held-input state ({left,right,shield,drop}) */
 function drive(f, h) {
     if (f._wjLock > 0) { h = { ...h }; if (f._wjDir > 0) h.left = false; else h.right = false; }       // wall-jump lock: steering back into the wall is ignored
@@ -7403,6 +7422,10 @@ function tickFinisher() {
         if (F.ph === 'dash') {                                      // three times as fast as before; the drill grows to four times his size as he goes; one touch is a knockout
             if (S.kcPause > 0) return;                              // the impact frame holds everything for a moment
             F.d = (F.d || 0) + 1;
+            if (F.d <= 14) {                                        // he pulls back first: the drill is drawn in toward him, then it thrusts out
+                const o = 70 + 230 * (F.d / 14) ** 2 - 40 * Math.sin(Math.PI * F.d / 14) * 0.4; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
+                fx('drillbit', f.x + Math.cos(F.ang) * o, f.y + Math.sin(F.ang) * o, 6, F.ang, 'fin'); return;
+            }
             let stop = false;
             for (let sub = 0; sub < 3 && !stop; sub++) {
                 const nx = f.x + Math.cos(F.ang) * 26, ny = f.y + Math.sin(F.ang) * 26;
@@ -7413,7 +7436,7 @@ function tickFinisher() {
             }
             f.vx = f.vy = 0; f.grounded = false;
             fx('drillbit', f.x + Math.cos(F.ang) * 50 * 6, f.y + Math.sin(F.ang) * 50 * 6, 6, F.ang, 'fin');
-            if (stop || F.d >= 40) { F.frozen.clear(); F.paper = false; endFinisher(); }
+            if (stop || F.d >= 54) { F.frozen.clear(); F.paper = false; endFinisher(); }
             return;
         }
     }
@@ -7459,7 +7482,7 @@ export function step() {
         flushBuffered();
         for (const f of live) {
             if (!f._upd || frz(f) || (S.fin && S.fin.f === f)) continue;
-            if (f.isAI) { const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; botTech(f, foe); if (!f._gp && !(f._gpHold > 0)) { f.updateAI(seen || null); aiWalk(f); } f.update(); continue; }
+            if (f.isAI) { asBot(f); const fs = foesOf(f), vis = fs.filter(x => !(x.cloakT > 0)), foe = nearestOf(f, vis.length ? vis : fs); const seen = foe ? aiSeen(f, foe) : null; botTech(f, foe); if (!f._gp && !(f._gpHold > 0)) { f.updateAI(seen || null); aiWalk(f); botDodgeFin(f); } f.update(); continue; }
             drive(f, f === p1 ? { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') } : (remote.helds[f.slot] || NOHELD));
             f.update();
         }
@@ -7477,13 +7500,13 @@ export function step() {
         if (!S.sudden && S.match.mode === 'timer' && S.online !== 'guest' && S.gameState === 'playing' && --S.timeLeft <= 0) finishTimer();
     } else if (S.gameState === 'playing') {
         flushBuffered();
-        if (p1.isAI) { if (!(p1 instanceof AIBot)) { Object.setPrototypeOf(p1, AIBot.prototype); p1.actionTimer = 0; p1.shieldHold = 0; p1.lastSeen = null; p1.memSaveT = 0; p1.mod = p1.mod || ''; } const seen1 = aiSeen(p1, p2); botTech(p1, p2); if (!p1._gp && !(p1._gpHold > 0)) { p1.updateAI(seen1 || null); aiWalk(p1); } }      // an AI-driven p1 (bot-vs-bot tests)
+        if (p1.isAI) { asBot(p1); const seen1 = aiSeen(p1, p2); botTech(p1, p2); if (!p1._gp && !(p1._gpHold > 0)) { p1.updateAI(seen1 || null); aiWalk(p1); botDodgeFin(p1); } }      // an AI-driven p1 (bot-vs-bot tests)
         else drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') });
         if (p1._upd && !frz(p1) && !(S.fin && S.fin.f === p1)) p1.update();
         if (S.online === 'host') drive(p2, remote.helds[1] || NOHELD);   // the guest's fighter, steered by their inputs
         else {
             const staticBot = S.gameMode === 'training' && (!S.train || !S.train.botType || (S.train.botType === 'static' || S.train.botType === 'frozen'));
-            if (!staticBot) { const seen = aiSeen(p2, p1); botTech(p2, p1); if (!p2._gp && !(p2._gpHold > 0)) { p2.updateAI(seen || null); aiWalk(p2); } }
+            if (!staticBot) { const seen = aiSeen(p2, p1); botTech(p2, p1); if (!p2._gp && !(p2._gpHold > 0)) { p2.updateAI(seen || null); aiWalk(p2); botDodgeFin(p2); } }
         }
         if (p2._upd && !frz(p2) && !(S.fin && S.fin.f === p2)) p2.update();
 
