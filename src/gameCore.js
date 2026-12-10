@@ -1519,7 +1519,8 @@ class Fighter {
             const pt = x.t - sp.windup, n = sp.hits || 1, ev = sp.every || 6;
             if (sp.sphere && x.t >= 2 && pt < 0) {                       // any foe the growing drill bits touch is skewered on the tip
                 const TR = 1520 * sp.w * 0.9 * 1.15, reach = TR * Math.min(1, x.t / sp.windup);
-                for (const q of foesOf(this)) if (isAlive(q) && !q._dsAtt && q.invincibleTimer <= 0 && Math.hypot(q.x - this.x, q.y - this.y) < reach + 20) launch(this, q, { x: this.x, y: this.y, w: 10, h: 10, type: 'SPIRAL', attach: true, multi: false, damage: sp.dmg, bkb: 0, kbg: 0, angle: -1.2, fixed: { vx: 0, vy: 0, hitstun: 60 } });
+                x.hitQ = x.hitQ || new Set();
+                for (const q of foesOf(this)) if (isAlive(q) && !x.hitQ.has(q) && !q._dsAtt && q.invincibleTimer <= 0 && Math.hypot(q.x - this.x, q.y - this.y) < reach + 20) { x.hitQ.add(q); launch(this, q, { x: this.x, y: this.y, w: 10, h: 10, type: 'SPIRAL', attach: true, multi: false, damage: sp.dmg, bkb: 0, kbg: 0, angle: -1.2, fixed: { vx: 0, vy: 0, hitstun: 60 } }); }
             }
             if (sp.sphere && x.t === 1) fx('drillstorm', this.x, this.y, 1520 * sp.w, 54, idxOf(this));          // thin black drills visibly grow out of him during the wait
             if (sp.pillars && pt === 0) this.spawnPillars(sp.pillars);
