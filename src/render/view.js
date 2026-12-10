@@ -462,7 +462,7 @@ export class View {
 
     /** The Driller's finisher: the whole world becomes a flat warm paper-tone void with one flat ground running out to both side kill barriers, drawn with heavy ink outlines */
     syncPaper() {
-        const on = !!(S.fin && S.fin.paper) && S.gameState === 'playing';
+        const on = (!!(S.fin && S.fin.paper) && S.gameState === 'playing') || (!!S.replay && !!S.replayPaper);
         if (on === !!this._paperOn) { if (on && !this.dark && this._pc) { this.scene.background = this._pc; this.scene.fog = null; this.stage.root.visible = false; } return; }
         this._paperOn = on;
         if (on) {

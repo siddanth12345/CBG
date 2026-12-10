@@ -289,7 +289,7 @@ window.addEventListener('click', () => { if (!menuDropdown.classList.contains('h
 $('menuResumeBtn').addEventListener('click', () => menuDropdown.classList.add('hidden'));
 $('menuTutorialBtn').addEventListener('click', () => { menuDropdown.classList.add('hidden'); ui.openTutorial(); });
 $('menuControlsBtn').addEventListener('click', () => { menuDropdown.classList.add('hidden'); ui.openSettings(); });
-$('menuRestartBtn').addEventListener('click', () => { menuDropdown.classList.add('hidden'); if (!S.online) startMatchSequence(S.gameMode); });
+$('menuRestartBtn').addEventListener('click', () => { menuDropdown.classList.add('hidden'); if (!S.online) startMatchSequence(S.trainRace ? 'training' : S.gameMode); });
 
 function backToMenu() {
     cancelMatchTimers();
@@ -305,7 +305,7 @@ function backToMenu() {
 $('menuQuitBtn').addEventListener('click', () => { menuDropdown.classList.add('hidden'); backToMenu(); });
 $('exitBtn').addEventListener('click', () => { gameOverModal.classList.add('hidden'); S.ranked = false; S.rankBot = null; backToMenu(); });
 initKills(); initRace(); initPresent(); initProgress(); initChatUI();
-$('rematchBtn').addEventListener('click', () => { if (S.online) requestRematch(); else if (S.matchCfg && S.match) { const c = S.matchCfg; if (c.race) { const pl = c.players, ch = CHAR_IDS[Math.floor(Math.random() * CHAR_IDS.length)]; pl.forEach(p => { p.char = ch; }); document.getElementById('gameOverModal').classList.add('hidden'); showRoulette(ch, () => startMatchSequence('lobby', c)); } else startMatchSequence('lobby', c); } else startMatchSequence(S.gameMode); });      // a rematch replays the same custom match / race (a race gets a new shared character)
+$('rematchBtn').addEventListener('click', () => { if (S.online) requestRematch(); else if (S.trainRace) startMatchSequence('training'); else if (S.matchCfg && S.match) { const c = S.matchCfg; if (c.race) { const pl = c.players, ch = CHAR_IDS[Math.floor(Math.random() * CHAR_IDS.length)]; pl.forEach(p => { p.char = ch; }); document.getElementById('gameOverModal').classList.add('hidden'); showRoulette(ch, () => startMatchSequence('lobby', c)); } else startMatchSequence('lobby', c); } else startMatchSequence(S.gameMode); });      // a rematch replays the same custom match / race (a race gets a new shared character)
 
 const trainMenuBtn = $('trainMenuBtn');
 if (trainMenuBtn) trainMenuBtn.addEventListener('click', () => trainUI.open());

@@ -2879,7 +2879,7 @@ class Fighter {
         this.rushT = 9; this.rushN = (this.rushN + 1) % 1000; this.rushK = k === 'UP' ? 3 : k === 'DOWN' ? 2 : 1;
         if (k === 'UP') this.invincibleTimer = Math.max(this.invincibleTimer, 12); this.actionLock = Math.max(this.actionLock, 8);
         const V = 52;
-        if (k === 'UP') { this.vx = dir * 11; this.vy = -21; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1, nom: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
+        if (k === 'UP') { this.vx = dir * 11; this.vy = -21; this._swing = { v: V, t: 0, dx: dir, dy: -1, rg: 1 }; this._rush = { k, ph: 'leap', t: 0 }; }
         else { this.vx = dx * V; this.vy = dy * V; this._swing = { v: V, t: 0, dx, dy, rg: 1, nom: 1 }; this._rush = { k, ph: 'run', t: 0 }; }
         this._swingG = 0; this.ffT = Math.max(this.ffT, 3);
         S.screenShake = Math.max(S.screenShake, 4); audio.playDash();
@@ -4848,7 +4848,7 @@ function launch(attacker, defender, hb) {
     if (swingHit) hb = { ...hb, kbDmg: hb.kbDmg ?? hb.damage, damage: hb.damage * 2.2, bkb: (hb.bkb || 0) * 4, kbg: (hb.kbg || 0) * 4 };       // swung off a grapple (or just landed / still fast): melee hits deal 3x damage and 4x knockback       // swung off a grapple and still flying in the air: melee hits send 2x as far
     if (attacker && attacker !== defender && attacker.ghostT > 0) return;           // ghosted by Ember's Phoenix Dash or Tide's bubble release: attacks do nothing
     if (defender && defender !== attacker && defender.invincibleTimer > 0 && !(swungAtk(attacker) && defender.isRolling)) return; // protected fighters cannot take damage (a swung melee goes through a roll)
-    if (attacker && defender && attacker !== defender && defender.char === 'driller' && defender.sx && defender.sx.k === 'pound' && !hb.finisher && defender.stocks > 0 && defender.sx.t <= spec('driller', 'DG').windup + 2) { defender.sx.cnt = attacker; defender.armorT = Math.max(defender.armorT, 4); return; }        // Drill Storm counters every move: the hit is negated and the storm catches the attacker
+    if (attacker && defender && attacker !== defender && defender.char === 'driller' && defender.sx && defender.sx.k === 'pound' && !hb.finisher && defender.stocks > 0 && defender.sx.t <= spec('driller', 'DG').windup + 2) { defender.sx.cnt = attacker; defender.armorT = Math.max(defender.armorT, 4); if (attacker.sx && attacker.sx.k === 'roll') { attacker.sx = null; attacker.rolling = false; attacker.activeHitbox = null; attacker.activeMove = null; attacker.haltT = 0; } if (attacker.vx || attacker.vy) { attacker.vx = 0; attacker.hitstun = Math.max(attacker.hitstun, 40); } return; }        // Drill Storm counters every move: the hit is negated and the storm catches the attacker
     if (S.sdNoDmg) hb = { ...hb, damage: 0 };                       // timer sudden death: hits do not add percent
     if (attacker && attacker !== defender && attacker.char === 'umbra' && attacker.zv === 'UG') attacker._ugHit = true;
     if (defender && defender.vulnT > 0 && attacker !== defender) hb = { ...hb, damage: (hb.damage || 0) * 1.25, bkb: (hb.bkb || 0) * 1.1, kbg: (hb.kbg || 0) * 1.1 };      // Umbra's open guard after a missed up-melee: 1.25x damage, 1.1x knockback
@@ -7075,12 +7075,13 @@ function recordFrame() {
     const kf = race && (S.recN || 0) % 90 === 0;
     if (race && !S.recN) recLast = [];
     const rec = S.rec || (S.rec = []);
-    rec.push({ dl: race ? (kf ? 0 : 1) : undefined, rb: race ? raceRb() : undefined, it: items.length ? items.map(i => ({ id: i.id, t: i.type, x: r2(i.x), y: r2(i.y), vx: r2(i.vx), vy: r2(i.vy), st: i.st, len: i.len, act: i.act ? 1 : 0, rot: r2(i.rot), sp: r2(i.spin), h: i.hold })) : 0, f: recF(race, kf), o: !orbs.length ? EMPTY_REC : orbs.slice(0, 24).map(o => ({ id: o.id, vx: o.vx, vy: o.vy, x: o.x, y: o.y, r: o.r, c: o.charge, own: idxOf(o.owner), k: o.kind || 0, col: o.color })), sh: S.screenShake, fx: recBuf.fx.length ? recBuf.fx.splice(0) : 0, pt: recBuf.p.length ? recBuf.p.splice(0) : 0, kc: S.kcT > 0 ? [S.kcT, S.kcFull ? 1 : 0, S.kcDef, S.kcAtt, S.kcVx, S.kcVy] : null, snd: recBuf.snd.length ? recBuf.snd.splice(0) : 0, bz: [BLAST_ZONES.left, BLAST_ZONES.right, BLAST_ZONES.top, BLAST_ZONES.bottom].map(Math.round), sd: S.sudden ? 1 : 0, sdt: S.sdT || 0, sp: SPL.cuts.length ? [SPL.t, ...SPL.cuts] : 0 });
+    rec.push({ pp: S.fin && S.fin.paper ? 1 : 0, dl: race ? (kf ? 0 : 1) : undefined, rb: race ? raceRb() : undefined, it: items.length ? items.map(i => ({ id: i.id, t: i.type, x: r2(i.x), y: r2(i.y), vx: r2(i.vx), vy: r2(i.vy), st: i.st, len: i.len, act: i.act ? 1 : 0, rot: r2(i.rot), sp: r2(i.spin), h: i.hold })) : 0, f: recF(race, kf), o: !orbs.length ? EMPTY_REC : orbs.slice(0, 24).map(o => ({ id: o.id, vx: o.vx, vy: o.vy, x: o.x, y: o.y, r: o.r, c: o.charge, own: idxOf(o.owner), k: o.kind || 0, col: o.color })), sh: S.screenShake, fx: recBuf.fx.length ? recBuf.fx.splice(0) : 0, pt: recBuf.p.length ? recBuf.p.splice(0) : 0, kc: S.kcT > 0 ? [S.kcT, S.kcFull ? 1 : 0, S.kcDef, S.kcAtt, S.kcVx, S.kcVy] : null, snd: recBuf.snd.length ? recBuf.snd.splice(0) : 0, bz: [BLAST_ZONES.left, BLAST_ZONES.right, BLAST_ZONES.top, BLAST_ZONES.bottom].map(Math.round), sd: S.sudden ? 1 : 0, sdt: S.sdT || 0, sp: SPL.cuts.length ? [SPL.t, ...SPL.cuts] : 0 });
     if (!race && rec.length > REC_FRAMES + 90) rec.splice(0, rec.length - REC_FRAMES);      // trimmed in batches: shift() on a 900-long array every frame was a steady cost
     S.recN = (S.recN || 0) + 1;
     pumpClips(rec[rec.length - 1]);
 }
 function applyReplayFrame(fr) {
+    S.replayPaper = !!fr.pp;
     applyRb(fr.rb);
     fr.f.forEach((d, i) => {
         const f = fighters[i]; if (!d || !f) return;
@@ -7132,7 +7133,7 @@ function restoreLive(L) {
 export const seekReplay = (secs) => { const R = S.replay; if (!R) return; R.i = Math.max(0, Math.min(R.frames.length - 2, R.i + secs * 60 * (R.rate || 1))); R.n = -1; R.ended = false; };
 export const toggleReplayPause = () => { const R = S.replay; if (R) R.paused = !R.paused; return !!(R && R.paused); };
 export const replayClock = () => { const R = S.replay; return R ? { t: R.i / (60 * (R.rate || 1)), total: R.frames.length / (60 * (R.rate || 1)), paused: !!R.paused } : null; };
-export function stopReplay() { S.kcImpT = 0; if (S.replay) { S.fxClear++; particles.length = 0; orbs.length = 0; const d = S.replay.done, sv = S.replay.saved; if (sv) { Object.assign(BLAST_ZONES, sv.bz); S.sudden = sv.sudden; S.sdT = sv.sdT; if (sv.live) restoreLive(sv.live); } S.replay = null; S.kcT = 0; if (d) d(); } }
+export function stopReplay() { S.kcImpT = 0; S.replayPaper = false; if (S.replay) { S.fxClear++; particles.length = 0; orbs.length = 0; const d = S.replay.done, sv = S.replay.saved; if (sv) { Object.assign(BLAST_ZONES, sv.bz); S.sudden = sv.sudden; S.sdT = sv.sdT; if (sv.live) restoreLive(sv.live); } S.replay = null; S.kcT = 0; if (d) d(); } }
 export function tickReplay(adv = 1) {                       // adv = recorded frames to move on (the main loop passes real elapsed time x 60, so a replay runs at true speed however slow the screen is)
     const R = S.replay, c = R.clip;
     if (R.fresh) { R.fresh = false; adv = 0; }                  // the first frame after it starts carries whatever time the switch took
@@ -7420,8 +7421,6 @@ function tickFinisher() {
             const aim = finCross(F, f), dx = aim.x - f.x, dy = aim.y - f.y, d = Math.hypot(dx, dy);
             if (d > 24) F.ang = Math.atan2(dy, dx); else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
             f.x = F.hold.x; f.y = F.hold.y; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
-            const lock = F.t >= 30;                                 // the red drill can not be moved for the last half second
-            if (lock && F.lockAng === undefined) F.lockAng = F.ang; if (lock) F.ang = F.lockAng;
             const up = -Math.PI / 2, dA = Math.atan2(Math.sin(F.ang - up), Math.cos(F.ang - up)), r = Math.min(1, F.t / 42), e = r * r * (3 - 2 * r);       // the real drill swings from straight up to the red one over 0.7 s
             const sa = up + dA * e;
             F.zf = 0.35 * Math.max(0, 1 - F.t / 60);
@@ -7431,7 +7430,7 @@ function tickFinisher() {
             return;
         }
         if (F.ph === 'dash') {                                      // three times as fast as before; the drill grows to four times his size as he goes; one touch is a knockout
-            if (S.kcPause > 0) return;                              // the impact frame holds everything for a moment
+            if (S.kcPause > 0) { fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'fin'); return; }       // the impact frame holds everything for a moment, and the drill stays drawn in it
             F.d = (F.d || 0) + 1;
             if (F.d <= 14) {                                        // he pulls back first: the drill is drawn in toward him, then it thrusts out
                 const o = 70 + 230 * (F.d / 14) ** 2 - 40 * Math.sin(Math.PI * F.d / 14) * 0.4; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
