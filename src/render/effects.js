@@ -540,26 +540,30 @@ export class Effects {
                     for (let k = 0; k < SEG; k++) geos.push(new THREE.CylinderGeometry(BR + (TR - BR) * (k + 1) / SEG, BR + (TR - BR) * k / SEG, 1, 7));
                     const thr = new THREE.TorusGeometry(1, 0.16, 3, 9);
                     const ch = [], up = new THREE.Vector3(0, 1, 0), zz = new THREE.Vector3(0, 0, 1);
+                    // instanced: 9 draw calls for the bits + 1 for the thread rings instead of ~400 separate meshes
+                    const segIM = geos.map(ge => { const im = new THREE.InstancedMesh(ge, blk, N); im.frustumCulled = false; g.add(im); return im; });
+                    const thrIM = new THREE.InstancedMesh(thr, rim, N * SEG); thrIM.frustumCulled = false; g.add(thrIM); const dum = new THREE.Object3D();
                     for (let i = 0; i < N; i++) {
                         const y = 1 - (i + 0.5) / N * 2, rr = Math.sqrt(1 - y * y), th = i * 2.399963, d = new THREE.Vector3(Math.cos(th) * rr, y, Math.sin(th) * rr * 0.5).normalize();
-                        const segs = [], threads = []; for (let k = 0; k < SEG; k++) { const m = new THREE.Mesh(geos[k], blk); g.add(m); segs.push(m); const t1 = new THREE.Mesh(thr, rim); g.add(t1); threads.push(t1); }
-                        ch.push({ d, segs, threads, ph: Math.random() * 6, perp: new THREE.Vector3().crossVectors(d, zz).normalize() });
+                        ch.push({ d, perp: new THREE.Vector3().crossVectors(d, zz).normalize() });
                     }
                     this.scene.add(g); this.ring(pos, 6, R * 0.8, 0.3, '#fbbf24', 'screen');
                     const sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, pts = Array.from({ length: SEG + 1 }, () => new THREE.Vector3()), a = new THREE.Vector3();
                     this.timed.push({ obj: g, t: 0, dur, step: (u) => {
                         const tt = u * dur, ext = sm(tt / 0.3), soft = sm((tt - 0.3) / 0.2), slam = sm((tt - 0.533) / 0.1), fade = tt > 0.68 ? Math.max(0, 1 - (tt - 0.68) / (dur - 0.68)) : 1;
-                        for (const c of ch) {
+                        for (let i = 0; i < ch.length; i++) {
+                            const c = ch[i];
                             for (let k = 0; k <= SEG; k++) {
-                                const f = k / SEG, w = 0;
-                                pts[k].copy(c.d).multiplyScalar(R * 1.15 * ext * f).addScaledVector(c.perp, w); pts[k].y -= slam * f * f * R * 1.1;
+                                const f = k / SEG;
+                                pts[k].copy(c.d).multiplyScalar(R * 1.15 * ext * f); pts[k].y -= slam * f * f * R * 1.1;
                             }
                             for (let k = 0; k < SEG; k++) {
-                                const m = c.segs[k]; a.subVectors(pts[k + 1], pts[k]); const L = a.length() || 0.01;
-                                m.position.copy(pts[k]).addScaledVector(a, 0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(up, a.normalize()); m.visible = ext > 0.02;
-                                const t1 = c.threads[k]; t1.position.copy(m.position); t1.quaternion.setFromUnitVectors(zz, a); t1.rotateX(0.5); t1.scale.setScalar(BR + (TR - BR) * (k + 0.5) / SEG + 0.8); t1.visible = m.visible;
+                                a.subVectors(pts[k + 1], pts[k]); const L = a.length() || 0.01, vis = ext > 0.02;
+                                dum.position.copy(pts[k]).addScaledVector(a, 0.5); dum.scale.set(vis ? 1 : 0.0001, vis ? L : 0.0001, vis ? 1 : 0.0001); dum.quaternion.setFromUnitVectors(up, a.normalize()); dum.updateMatrix(); segIM[k].setMatrixAt(i, dum.matrix);
+                                dum.quaternion.setFromUnitVectors(zz, a); dum.rotateX(0.5); dum.scale.setScalar(vis ? BR + (TR - BR) * (k + 0.5) / SEG + 0.8 : 0.0001); dum.updateMatrix(); thrIM.setMatrixAt(i * SEG + k, dum.matrix);
                             }
                         }
+                        for (const im of segIM) im.instanceMatrix.needsUpdate = true; thrIM.instanceMatrix.needsUpdate = true;
                         g.scale.setScalar(fade > 0.05 ? 1 : 0.001); rim.opacity = 0.9 * fade;
                     }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); thr.dispose(); blk.dispose(); rim.dispose(); } });
                     break;

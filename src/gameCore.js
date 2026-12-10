@@ -1738,7 +1738,7 @@ class Fighter {
                 this.vx = 0; this.vy = Math.min(this.vy, 0.5);
                 this.ghosts.push({ x: this.x, y: this.y, alpha: 0.6, color: sp.ghost || '#fde68a' });
                 if (x.t % 2 === 0 || this.char === 'driller') fx('trail', this.x, this.y, x.d > 0 ? 0 : Math.PI, 1, STYLE_OF[this.char]);
-                if (this.char === 'driller' && !lowGfx()) { fx('gust', this.x + x.d * 40, this.y, 40, 1, STYLE_OF[this.char]); createParticles(this.x - x.d * 20, this.y, '#fde68a', 2); }
+                if (this.char === 'driller' && !lowGfx()) { if (x.t % 3 === 0) fx('gust', this.x + x.d * 40, this.y, 40, 1, STYLE_OF[this.char]); createParticles(this.x - x.d * 20, this.y, '#fde68a', 2); }
                 if (sp.drops && x.t % 3 === 1) this.dropAt(this.x, sp.drops);
             } else if (sp.end && x.t <= sp.frames + 5) {
                 this.vx = 0; this.vy = Math.min(this.vy, 0.5);
