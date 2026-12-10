@@ -564,6 +564,22 @@ export class Effects {
                     }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); thr.dispose(); blk.dispose(); rim.dispose(); } });
                     break;
                 }
+                case 'drillrings': {     // a = angle, b = how far the rings have opened (0..1): hoops along the Driller's finisher drill (drawn every frame, shared geometry)
+                    if (!this._rgS) this._rgS = { geo: new THREE.TorusGeometry(1, 0.045, 6, 40), mat: new THREE.MeshBasicMaterial({ color: new THREE.Color('#7dd3fc').multiplyScalar(1.5), transparent: true, opacity: 0.85, blending: ADD, depthWrite: false, toneMapped: false }) };
+                    const ang = e.a || 0, k = Math.max(0, Math.min(1, e.b === undefined ? 1 : e.b)), ease = 1 - Math.pow(1 - k, 3), ux = Math.cos(ang), uy = Math.sin(ang);
+                    for (let i = 0; i < 6; i++) {
+                        const m = new THREE.Mesh(this._rgS.geo, this._rgS.mat), d = (90 + i * 105) * (0.4 + 0.6 * ease), r = (46 + i * 22) * ease + 2;
+                        m.position.set(pos.x + ux * d, pos.y - uy * d, pos.z + 12); m.scale.setScalar(r); m.renderOrder = 9;
+                        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(ux, -uy, 0).normalize());
+                        this.scene.add(m); this.timed.push({ obj: m, t: 0, dur: 0.07, step: () => {} });
+                    }
+                    break;
+                }
+                case 'ringbreak': {      // the rings shatter when the drill's run is over
+                    const ang = e.a || 0, ux = Math.cos(ang), uy = Math.sin(ang);
+                    for (let i = 0; i < 6; i++) { const q = pos.clone(); q.x += ux * (90 + i * 105); q.y -= uy * (90 + i * 105); this.ring(q, 20 + i * 8, 90 + i * 30, 0.45, '#7dd3fc', 'screen'); this.sparks(q, '#bae6fd', 12, 320, 0.5); }
+                    break;
+                }
                 case 'beam': {          // a = length, b = angle (game coords), c = width: a huge sweeping beam of light (Luminent's finisher); drawn every frame, so the box and materials are shared
                     const L = e.a || 800, W = e.c || 60, g = new THREE.Group(); g.position.copy(pos); g.position.z += 8; g.rotation.z = -(e.b || 0); g.renderOrder = 9;
                     if (!this._beamS) this._beamS = { geo: new THREE.BoxGeometry(1, 1, 1), mo: new THREE.MeshBasicMaterial({ color: new THREE.Color('#a855f7').multiplyScalar(1.6), transparent: true, opacity: 0.55, blending: ADD, depthWrite: false, toneMapped: false }), mc: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) };

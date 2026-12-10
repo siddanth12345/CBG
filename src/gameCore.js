@@ -1732,7 +1732,8 @@ class Fighter {
         } else if (x.k === 'dash') {
             const sp = spec(this.char, 'S');
             if (x.t <= sp.frames) {
-                this.x = Math.min(WORLD.width - 20, Math.max(20, this.x + x.d * sp.dist * (1 + 2 * (x.c || 0)) / sp.frames));
+                const pr = x.t / sp.frames, sm = (u) => u * u * (3 - 2 * u), env = this.char === 'driller' ? Math.min(sm(Math.min(1, pr / 0.15)), sm(Math.min(1, (1 - pr) / 0.15 + 0.02))) / 0.85 : 1;      // Driller's dash launches smoothly and eases to a stop
+                this.x = Math.min(WORLD.width - 20, Math.max(20, this.x + x.d * sp.dist * (1 + 2 * (x.c || 0)) / sp.frames * Math.max(env, 0.05)));
                 this.vx = 0; this.vy = Math.min(this.vy, 0.5);
                 this.ghosts.push({ x: this.x, y: this.y, alpha: 0.6, color: sp.ghost || '#fde68a' });
                 if (x.t % 2 === 0) fx('trail', this.x, this.y, x.d > 0 ? 0 : Math.PI, 1, STYLE_OF[this.char]);
@@ -7426,19 +7427,22 @@ function tickFinisher() {
             F.zf = 0.35 * Math.max(0, 1 - F.t / 60);
             fx('drillbit', f.x + Math.cos(sa) * 300, f.y + Math.sin(sa) * 300, 6, sa, 'fin');
             fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'ghost');                  // the see-through red pre-fire drill: drag to aim, it goes exactly there
+            if (F.t >= 24) fx('drillrings', f.x, f.y, sa, Math.min(1, (F.t - 24) / 14));                                  // rings expand over the drill from 0.6 s before it fires and turn with it
             if (F.t >= 60) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
             return;
         }
         if (F.ph === 'dash') {                                      // three times as fast as before; the drill grows to four times his size as he goes; one touch is a knockout
-            if (S.kcPause > 0) { fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'fin'); return; }       // the impact frame holds everything for a moment, and the drill stays drawn in it
+            if (S.kcPause > 0) { fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'fin'); fx('drillrings', f.x, f.y, F.ang, 1); return; }       // the impact frame holds everything for a moment, and the drill stays drawn in it
             F.d = (F.d || 0) + 1;
             if (F.d <= 14) {                                        // he pulls back first: the drill is drawn in toward him, then it thrusts out
                 const o = 70 + 230 * (F.d / 14) ** 2 - 40 * Math.sin(Math.PI * F.d / 14) * 0.4; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
-                fx('drillbit', f.x + Math.cos(F.ang) * o, f.y + Math.sin(F.ang) * o, 6, F.ang, 'fin'); return;
+                fx('drillbit', f.x + Math.cos(F.ang) * o, f.y + Math.sin(F.ang) * o, 6, F.ang, 'fin'); fx('drillrings', f.x, f.y, F.ang, 1); return;
             }
             let stop = false;
-            for (let sub = 0; sub < 3 && !stop; sub++) {
-                const nx = f.x + Math.cos(F.ang) * 26, ny = f.y + Math.sin(F.ang) * 26;
+            const DN = 26, pr = Math.min(1, (F.d - 14) / DN), sm = (u) => u * u * (3 - 2 * u), env = Math.min(sm(Math.min(1, pr / 0.15 + 0.1)), sm(Math.min(1, (1 - pr) / 0.15 + 0.03))) / 0.85;
+            const peak = 78 * 1.7 * env, nSub = Math.max(1, Math.ceil(peak / 26)), stp = peak / nSub;           // 1.7x faster than before, launching smoothly and slowing to a stop at the end
+            for (let sub = 0; sub < nSub && !stop; sub++) {
+                const nx = f.x + Math.cos(F.ang) * stp, ny = f.y + Math.sin(F.ang) * stp;
                 if (nx < lo.x || nx > hi.x || ny < lo.y || ny > hi.y) { stop = true; break; }    // stops right there, short of the kill barrier
                 f.x = nx; f.y = ny;
                 const size = 6, R = 60 + size * 34, tx = f.x + Math.cos(F.ang) * 50 * size, ty = f.y + Math.sin(F.ang) * 50 * size;
@@ -7446,7 +7450,8 @@ function tickFinisher() {
             }
             f.vx = f.vy = 0; f.grounded = false;
             fx('drillbit', f.x + Math.cos(F.ang) * 50 * 6, f.y + Math.sin(F.ang) * 50 * 6, 6, F.ang, 'fin');
-            if (stop || F.d >= 54) { F.frozen.clear(); F.paper = false; endFinisher(); }
+            fx('drillrings', f.x, f.y, F.ang, 1);
+            if (stop || F.d >= 14 + DN) { fx('ringbreak', f.x, f.y, F.ang, 0); F.frozen.clear(); F.paper = false; endFinisher(); }
             return;
         }
     }
