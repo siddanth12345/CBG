@@ -1733,11 +1733,12 @@ class Fighter {
         } else if (x.k === 'dash') {
             const sp = spec(this.char, 'S');
             if (x.t <= sp.frames) {
-                const pr = x.t / sp.frames, sm = (u) => u * u * (3 - 2 * u), env = this.char === 'driller' ? Math.min(sm(Math.min(1, pr / 0.15)), sm(Math.min(1, (1 - pr) / 0.15 + 0.02))) / 0.85 : 1;      // Driller's dash launches smoothly and eases to a stop
+                const pr = x.t / sp.frames, sm = (u) => u * u * (3 - 2 * u), env = this.char === 'driller' ? Math.min(sm(Math.min(1, pr / 0.15)), sm(Math.min(1, (1 - pr) / 0.3 + 0.02))) / 0.775 : 1;      // Driller's dash launches smoothly and eases to a stop
                 this.x = Math.min(WORLD.width - 20, Math.max(20, this.x + x.d * sp.dist * (1 + 2 * (x.c || 0)) / sp.frames * Math.max(env, 0.05)));
                 this.vx = 0; this.vy = Math.min(this.vy, 0.5);
                 this.ghosts.push({ x: this.x, y: this.y, alpha: 0.6, color: sp.ghost || '#fde68a' });
-                if (x.t % 2 === 0) fx('trail', this.x, this.y, x.d > 0 ? 0 : Math.PI, 1, STYLE_OF[this.char]);
+                if (x.t % 2 === 0 || this.char === 'driller') fx('trail', this.x, this.y, x.d > 0 ? 0 : Math.PI, 1, STYLE_OF[this.char]);
+                if (this.char === 'driller' && !lowGfx()) { fx('gust', this.x + x.d * 40, this.y, 40, 1, STYLE_OF[this.char]); createParticles(this.x - x.d * 20, this.y, '#fde68a', 2); }
                 if (sp.drops && x.t % 3 === 1) this.dropAt(this.x, sp.drops);
             } else if (sp.end && x.t <= sp.frames + 5) {
                 this.vx = 0; this.vy = Math.min(this.vy, 0.5);
@@ -2893,11 +2894,11 @@ class Fighter {
         R.t++; this.ledgeBan = Math.max(this.ledgeBan, 30);      // no ledge grab during the move and for 0.5 s after it
         if (this.hitstun > 0 || this.out || this.stocks <= 0) { this._rush = null; return; }
         if (R.ph === 'leap') {
-            if (R.t >= 42) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1, nom: 1 }; this._swingG = 0; }
+            if (R.t >= 42) { R.ph = 'slam'; R.t = 0; this.vx = 0; this.vy = Math.max(this.vy, 8); this.rushK = 4; this._swing = { v: 40, t: 0, dx: 0, dy: 1, rg: 1, slam: 1 }; this._swingG = 0; }
         } else if (R.ph === 'slam') {                        // straight down, no cancelling, faster and faster
             this.vy = Math.min(this.vy + 2.6, 62); this.actionLock = Math.max(this.actionLock, 2); this.ffT = Math.max(this.ffT, 2);
             if (this.grounded) {
-                this._rush = null; this._swing = null; this._swingG = 0; this._land = 30; this.vx = 0;      // after the slam: 0.5 s crouched (open to hits, but no stun effect), then a backflip hop
+                this._rush = null; this._swing = null; this._swingG = R.k === 'UP' ? 12 : 0; this._land = 30; this.vx = 0;      // the up-overdrive slam keeps its swung multipliers (and impact frames) for the landing hit; after the slam: 0.5 s crouched (open to hits, but no stun effect), then a backflip hop
                 this.activeHitbox = { x: this.x, y: this.y + this.height / 2 - 30, w: 120, h: 54, type: 'HEADBUTT', ttl: 8, damage: 6, bkb: 9, kbg: 0.9, angle: -0.55, mirror: true, multi: true };
                 this.activeMove = { type: 'HEADBUTT', t: 10 }; this.swingHitSet = new Set(); this.freezeTimer = Math.max(this.freezeTimer, 14);
                 fx('stomp', this.x, this.y + this.height / 2, 120, 0, STYLE_OF[this.char] + '@');
@@ -7440,7 +7441,7 @@ function tickFinisher() {
                 fx('drillbit', f.x + Math.cos(F.ang) * o, f.y + Math.sin(F.ang) * o, 6, F.ang, 'fin'); fx('drillrings', f.x, f.y, F.ang, 1); return;
             }
             let stop = false;
-            const DN = 26, pr = Math.min(1, (F.d - 14) / DN), sm = (u) => u * u * (3 - 2 * u), env = Math.min(sm(Math.min(1, pr / 0.15 + 0.1)), sm(Math.min(1, (1 - pr) / 0.15 + 0.03))) / 0.85;
+            const DN = 26, pr = Math.min(1, (F.d - 14) / DN), sm = (u) => u * u * (3 - 2 * u), env = Math.min(sm(Math.min(1, pr / 0.15 + 0.1)), sm(Math.min(1, (1 - pr) / 0.3 + 0.03))) / 0.775;
             const peak = 78 * 1.7 * env, nSub = Math.max(1, Math.ceil(peak / 26)), stp = peak / nSub;           // 1.7x faster than before, launching smoothly and slowing to a stop at the end
             for (let sub = 0; sub < nSub && !stop; sub++) {
                 const nx = f.x + Math.cos(F.ang) * stp, ny = f.y + Math.sin(F.ang) * stp;
