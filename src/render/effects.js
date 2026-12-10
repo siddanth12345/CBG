@@ -564,11 +564,11 @@ export class Effects {
                     }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); thr.dispose(); blk.dispose(); rim.dispose(); } });
                     break;
                 }
-                case 'beam': {          // a = length, b = angle (game coords), c = width: a huge sweeping beam of light (Luminent's finisher)
+                case 'beam': {          // a = length, b = angle (game coords), c = width: a huge sweeping beam of light (Luminent's finisher); drawn every frame, so the box and materials are shared
                     const L = e.a || 800, W = e.c || 60, g = new THREE.Group(); g.position.copy(pos); g.position.z += 8; g.rotation.z = -(e.b || 0); g.renderOrder = 9;
-                    const o = new THREE.Mesh(new THREE.BoxGeometry(L, W, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color('#a855f7').multiplyScalar(1.6), transparent: true, opacity: 0.55, blending: ADD, depthWrite: false, toneMapped: false })); o.position.x = L / 2;
-                    const c = new THREE.Mesh(new THREE.BoxGeometry(L, W * 0.3, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false })); c.position.x = L / 2; g.add(o, c); this.scene.add(g);
-                    this.timed.push({ obj: g, t: 0, dur: 0.18, step: (u) => { const k = 1 - u * 0.6; o.scale.y = k * (0.9 + 0.2 * Math.sin(u * 40)); c.scale.y = k; }, free: () => { g.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); }); } });
+                    if (!this._beamS) this._beamS = { geo: new THREE.BoxGeometry(1, 1, 1), mo: new THREE.MeshBasicMaterial({ color: new THREE.Color('#a855f7').multiplyScalar(1.6), transparent: true, opacity: 0.55, blending: ADD, depthWrite: false, toneMapped: false }), mc: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }) };
+                    const B = this._beamS, o = new THREE.Mesh(B.geo, B.mo), c = new THREE.Mesh(B.geo, B.mc); o.position.x = L / 2; c.position.x = L / 2; g.add(o, c); this.scene.add(g);
+                    this.timed.push({ obj: g, t: 0, dur: 0.18, step: (u) => { const k = 1 - u * 0.6; o.scale.set(L, W * k * (0.9 + 0.2 * Math.sin(u * 40)), 8); c.scale.set(L, W * 0.3 * k, 10); } });
                     break;
                 }
                 case 'giantsword': {    // a = scale: a colossal blade falls from the sky and stands in the ground, then fades (Bulwark's finisher)
