@@ -35,6 +35,7 @@ function veins() {
     }
     return `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${d}</svg>`;
 }
+const isMine = () => !!S.fin && S.fin.f === (viewerFighter() || p1);          // only the one doing the finisher loses the HUD; everyone else keeps theirs
 let hud, cine, typing = 0, drag, dragId = null, lx = 0, ly = 0, cineT = 0;
 function mount() {
     if (hud) return;
@@ -65,17 +66,17 @@ export function initFinisher() {
             cine.style.setProperty('--c', d.col || '#fde047');
             cine.querySelector('svg')?.remove(); cine.insertAdjacentHTML('afterbegin', veins());
             cine.querySelector('.nm').textContent = d.who || '';
-            const tx = cine.querySelector('.tx'); tx.textContent = ''; cine.classList.add('on'); document.body.classList.add('fin-hide'); clearTimeout(cineT);
+            const tx = cine.querySelector('.tx'); tx.textContent = ''; cine.classList.add('on'); if (isMine()) document.body.classList.add('fin-hide'); clearTimeout(cineT);
             clearInterval(typing); let i = 0; const line = d.line || '';
             typing = setInterval(() => { tx.textContent = line.slice(0, ++i); if (i >= line.length) clearInterval(typing); }, 38);
-            cineT = setTimeout(() => { cine.classList.remove('on'); if (!(S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill'))) document.body.classList.remove('fin-hide'); }, Math.max(1900, line.length * 38 + 700));                  // the cinematic is over when the speaking is
+            cineT = setTimeout(() => { cine.classList.remove('on'); if (!(isMine() && (S.fin.kind === 'blitz' || S.fin.kind === 'drill'))) document.body.classList.remove('fin-hide'); }, Math.max(1900, line.length * 38 + 700));                  // the cinematic is over when the speaking is
         } else { clearInterval(typing); clearTimeout(cineT); cine.classList.remove('on'); document.body.classList.remove('fin-hide'); drag.classList.remove('on'); S.finDrag = null; }
     });
     const loop = () => {
         const mine = S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill') && S.fin.f === (viewerFighter() || p1) && mouse.touchMode && !S.fin.f.isAI;
-        if (S.fin && (S.fin.kind === 'blitz' || S.fin.kind === 'drill')) document.body.classList.add('fin-hide');
+        if (isMine() && (S.fin.kind === 'blitz' || S.fin.kind === 'drill')) document.body.classList.add('fin-hide'); else if (!S.fin || !isMine()) document.body.classList.remove('fin-hide');
         drag.classList.toggle('on', !!mine && S.fin.ph !== 'speak');
-        const f = viewerFighter() || p1, show = f && S.gameState === 'playing' && !S.demo && !S.race && !S.intro && !S.fin;
+        const f = viewerFighter() || p1, show = f && S.gameState === 'playing' && !S.demo && !S.race && !S.intro && !isMine();
         hud.style.display = show ? 'block' : 'none';
         if (show) { const v = Math.min(100, f.fin || 0); hud.querySelector('i').style.width = v + '%'; hud.classList.toggle('rdy', v >= 100); hud.querySelector('.l').textContent = v >= 100 ? 'FINISHER READY: NEUTRAL MELEE' : 'FINISHER'; }
         requestAnimationFrame(loop);

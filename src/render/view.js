@@ -440,7 +440,7 @@ export class View {
         }
         if (!vic && S.fin && S.fin.cam) {                                       // finisher: push in tight on the one speaking
             S.fin.z = Math.min(1, (S.fin.z || 0) + 0.04); const e = smooth(S.fin.z), fo = S.fin.f;
-            target.x += (wx(fo.x) - target.x) * e * 0.95; target.y += (wy(fo.y) + 30 - target.y) * e * 0.95; dist /= 1 + 2.6 * e;
+            target.x += (wx(fo.x) - target.x) * e * 0.95; target.y += (wy(fo.y) + 30 - target.y) * e * 0.95; dist /= 1 + (fo.char === 'driller' && S.fin.kind === 'drill' ? 0.55 : 2.6) * e;
         } else if (S.fin) S.fin.z = 0;
         let orbit = 0, shiftX = 0;
         if (vic) {                                                      // circle the winner(s) for a few seconds, then settle at a slight angle with the winner on the right (the stats take the left)

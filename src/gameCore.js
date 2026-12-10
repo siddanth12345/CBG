@@ -702,7 +702,7 @@ class Fighter {
         this.bsN = 0;                       // Umbra: backstabs in a row while the cloak held (synced for the x1.25 chain counter)
         this.vulnT = 0;                     // Umbra after a missed up-melee: takes 2x damage and knockback while this runs
         this.burnT = 0; this.burnDmg = 3; this.burnBy = null;     // burning (Ember's roll): damage ticks while it lasts
-        this._drCarry = null; this._dsAtt = null; this._arcT = 0; this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
+        this._drCarry = null; this._dsAtt = null; this._arcT = 0; this._upEsc = 0; this._upJumpReq = false; this.slamT = 0; this.sprawl = 0; this._sprawl = 0;           // Driller: frames until a launched foe is driven down / lying sprawled after Piercing the Heavens
         this.fin = this.fin || 0;                        // finisher meter 0..100 (neutral melee at 100 fires the finisher)
         this.trapId = 0;                     // id of the bubble this fighter is trapped in (Tide's Bubble Trap)
         this.sx = null;                      // running character special: { k: 'burst'|'breath'|'pound'|'dash', t, ... }
@@ -941,6 +941,14 @@ class Fighter {
                 this.x = a.x + (a.facing || 1) * (a.swing.kindUp ? 0 : 62); this.y = a.y + (c.up ? -70 : c.down ? 70 : 0); this.vx = a.vx; this.vy = a.vy; this.grounded = false; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false;
             } else this._drCarry = null;
         }
+        if (this._upEsc > 0) {                                                          // Piercing the Heavens' knockback: a jump breaks out of it after 1.7 s (even with no jumps left), and it breaks by itself after 3 s, with 2 s of invincibility
+            if (this.hitstun > 0 || this.sprawl || this._sprawl || this.clashStunTimer > 0 || this._arcT > 0) this._upEsc++; else this._upEsc = 0;
+            if (this._upEsc >= 180 || (this._upEsc >= 102 && this._upJumpReq)) {
+                this._upEsc = 0; this.hitstun = 0; this.sprawl = 0; this._sprawl = 0; this.clashStunTimer = 0; this._arcT = 0; this.slamT = 0; this._slamD = 0; this.vy = -15; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 120);
+                fx('hit', this.x, this.y, 16, -Math.PI / 2); createParticles(this.x, this.y, '#ffffff', 10);
+            }
+        }
+        this._upJumpReq = false;
         if (this._arcT > 0 && !this._hp) { this._arcT--; this.vx = this._arcVx; if (this.grounded) this._arcT = 0; }          // Piercing the Heavens: they fly back in a clean arc (as far as an uncharged Drill Break), then drop
         if (this._dsAtt) {                                                              // Drill Storm: stuck on the TIP of a drill bit as it reaches out, then all of them are slammed down to the floor and knocked up
             const A = this._dsAtt; this.hitstun = Math.max(this.hitstun, 8); this.isShielding = false; this.vx = this.vy = 0; this.grounded = false;
@@ -949,7 +957,7 @@ class Fighter {
                 A.t++;
                 if (A.t <= 14) { this.x = A.by.x + A.dx * A.r; this.y = A.by.y + A.dy * A.r; A.y0 = this.y; A.gy = surfaceBelow(this.x, this.y + this.height / 2) - this.height / 2; }
                 else if (A.t <= 20) { this.y = A.y0 + (A.gy - A.y0) * ((A.t - 14) / 6) ** 2; }
-                else { this._dsAtt = null; this.y = A.gy; this.vx = (this.x >= A.by.x ? 1 : -1) * 2; this.vy = -15; this.hitstun = 46; fx('hit', this.x, this.y + this.height / 2, 22, -Math.PI / 2); S.screenShake = Math.max(S.screenShake, 7); audio.playHit(true); }
+                else { this._dsAtt = null; this.y = A.gy; this.vx = (this.x >= A.by.x ? 1 : -1) * 2; this.vy = -15; this.hitstun = 46; this.invincibleTimer = Math.max(this.invincibleTimer, 72); fx('hit', this.x, this.y + this.height / 2, 22, -Math.PI / 2); S.screenShake = Math.max(S.screenShake, 7); audio.playHit(true); }
             }
         }
         if (this.slamT > 0 && --this.slamT === 0 && this.hitstun > 0) {                 // driven straight down
@@ -1718,8 +1726,8 @@ class Fighter {
             if (!this.fActive) this.launchDCharge();
             else if (this === p1 && mouse.touchMode && S.online !== 'guest' && mouse.direction !== (x.d > 0 ? 'SIDE_RIGHT' : 'SIDE_LEFT')) this.launchDCharge();
         } else if (x.k === 'evolve') {
-            const held = this.attackHeld || (x.auto > 0 && x.auto--); this.vx = 0; this.activeMove = null; this.facing = this.facing || 1;
-            if (held && this.hitstun <= 0 && this.grounded) { x.s = Math.min(8, x.s + 0.5 / 60); this.dSz = x.s; this.dEvo = 1; this.dBig = 99999; if (x.t % 4 === 0) createParticles(this.x, this.y, '#86efac', 2); }
+            const grow = this.attackHeld, held = grow || (x.auto > 0 && x.auto--); this.vx = 0; this.activeMove = null; this.facing = this.facing || 1;
+            if (held && this.hitstun <= 0 && this.grounded) { if (grow) { x.s = Math.min(8, x.s + 0.5 / 60); this.dEvo = 1; this.dBig = 99999; } this.dSz = x.s; if (x.t % 4 === 0) createParticles(this.x, this.y, '#86efac', 2); }
             else { this.sx = null; this.attackHeld = false; if (x.s > 1.02) { this.dSz = x.s; this.dEvo = 1; this.dBig = 240; } else { this.dSz = 1; this.dBig = 0; this.dEvo = 0; } this.actionLock = Math.max(this.actionLock, 10); }
         } else if (x.k === 'dash') {
             const sp = spec(this.char, 'S');
@@ -2244,7 +2252,7 @@ class Fighter {
     }
 
     startEvolve(hold) {                                 // Neutral melee "Evolve": hold on the ground and the drill grows 0.5x every second (cap 8x); it keeps that size for 4 s after you let go
-        this.sx = { k: 'evolve', t: 0, s: this.dEvo ? this.dSz : 1, auto: hold ? 0 : 60 }; this.attackHeld = !!hold; this.vx = 0; this.activeMove = null; this.specialKind = null; audio.playDash(); return true;
+        this.sx = { k: 'evolve', t: 0, s: this.dEvo ? this.dSz : 1, auto: hold ? 0 : 12 }; this.attackHeld = !!hold; this.vx = 0; this.activeMove = null; this.specialKind = null; audio.playDash(); return true;
     }
     fireDrillShot(d) {                                  // an Evolved drill is flung sideways as a projectile: it pauses whoever it hits, then they are thrown to where he stands
         this.facing = d; this.actionLock = Math.max(this.actionLock, 14); drillShots.push({ x: this.x + d * 40, y: this.y - 4, d, o: this, t: 0, sz: this.dSz, v: new Set() }); audio.playDash();
@@ -2759,6 +2767,7 @@ class Fighter {
     jump() {
         if (this.sx && this.sx.k === 'evolve') { this.sx = null; this.attackHeld = false; this.dBig = this.dSz > 1.02 ? 240 : 0; }
         if (this.sx && this.sx.k === 'dcharge') { this.sx = null; this.fActive = false; this.chargeFrames = 0; }          // a jump cancels the Side-F charge (and the jump happens only if you still have one)
+        if (this._upEsc >= 102) { this._upJumpReq = true; return false; }
         if (this.buryT > 0) { this._wantOut = true; return false; }          // jumping while buried in a whirlpool = getting out of it
         if (this.hitstun > 0 || this.isShielding || this.dizzyTimer > 0 || this.clashStunTimer > 0 || this.grabbedBy || this.grabHolding || this.isRolling) return false;
         if (this.freezeTimer > 0 || this.suplexT > 0 || this.diving || this.spiralT > 0) return false;
@@ -4892,7 +4901,7 @@ function launch(attacker, defender, hb) {
         return;
     }
     if (hb.carry && defender && attacker !== defender && !defender._drCarry) defender._drCarry = { by: attacker, up: hb.angle < -1.2 && hb.angle > -1.9, down: hb.angle > 1.2 && hb.angle < 1.9 };      // Driller (in the air): the foe stays on the drill
-    if (hb.arc && defender && attacker !== defender) { defender._arcT = 34; defender._arcVx = hb.arc; }
+    if (hb.arc && defender && attacker !== defender) { defender._arcT = 34; defender._arcVx = hb.arc; defender._upEsc = 1; }
     if (hb.dshv && defender && attacker !== defender) { (attacker._dshVic = attacker._dshVic || new Set()).add(defender); }
     if (hb.attach && defender && attacker !== defender) { const ddx = defender.x - attacker.x, ddy = defender.y - attacker.y, dd = Math.hypot(ddx, ddy) || 1, spd = spec('driller', 'DG'), TR = 1520 * spd.w * 0.9 * 1.15; defender._dsAtt = { by: attacker, t: 0, dx: ddx / dd, dy: ddy / dd, r: Math.min(dd, TR), R: TR, ext: attacker.sx && attacker.sx.k === 'pound' ? Math.max(0, spd.windup - attacker.sx.t) : 0, y0: 0, gy: 0 }; defender.vx = defender.vy = 0; defender.hitstun = 40; defender.grounded = false; }
     else if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
@@ -5191,7 +5200,7 @@ function updateDrops() {
 /** Ember's twin fire pillars: a direct hit deals damage and sets you on fire; standing in the flames only burns */
 /** Volt's lightning trail: whoever touches it is stunned 0.7 s and has inverted controls for 2 s after */
 /** count a Volt stun on this foe; true when it is the 3rd within 10 s (that one must be a knockback, and the count starts over) */
-const DMG_MULT = { driller: 0.95, terra: 0.95, bulwark: 1.0, umbra: 0.95, ember: 1.0, zephyr: 0.9, volt: 0.95, tide: 1.0, luminent: 0.9 };      // outgoing damage tuning per character (checked with a bot tournament)
+const DMG_MULT = { driller: 0.85, terra: 0.95, bulwark: 1.0, umbra: 0.95, ember: 1.0, zephyr: 0.9, volt: 0.95, tide: 1.0, luminent: 0.9 };      // outgoing damage tuning per character (checked with a bot tournament)
 function zapGate(f) {
     f.zapN++; f.zapT = 600;
     if (f.zapN >= 3) { f.zapN = 0; f.zapT = 0; return true; }
@@ -7386,7 +7395,8 @@ function tickFinisher() {
             if (d > 24) F.ang = Math.atan2(dy, dx); else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
             f.x = F.hold.x; f.y = F.hold.y; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
             const k = Math.min(1, F.t / 120);
-            fx('drillbit', f.x + Math.cos(F.ang) * 60 * (1 + 5 * k), f.y + Math.sin(F.ang) * 60 * (1 + 5 * k), 1 + 5 * k, F.ang, 'fin');
+            const turn = Math.max(0, (k - 0.7) / 0.3), sa = Math.atan2(-(1 - turn) + Math.sin(F.ang) * turn, Math.cos(F.ang) * turn);       // raised straight up like Evolve while it grows to full size, then it swings round to the aim
+            fx('drillbit', f.x + Math.cos(sa) * 60 * (1 + 5 * k), f.y + Math.sin(sa) * 60 * (1 + 5 * k), 1 + 5 * k, sa, 'fin');
             if (F.t >= 120) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
             return;
         }
