@@ -373,7 +373,7 @@ export class Effects {
     }
 
     /** solid drill: silver cone with amber ridges and a soft amber glow; size is a multiplier on a ~110 px base */
-    drillBit(pos, size, ang, life, fin) {
+    drillBit(pos, size, ang, life, fin, ghost) {
         const g = new THREE.Group();
         const cone = new THREE.Mesh(new THREE.ConeGeometry(34, 110, 18, 1), new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false }));
         cone.rotation.z = -Math.PI / 2; g.add(cone);
@@ -390,6 +390,7 @@ export class Effects {
             }
             g.userData.wind = wind;
         }
+        if (ghost) g.traverse((c) => { if (c.material) { c.material = c.material.clone(); c.material.color.set('#ef4444'); c.material.transparent = true; c.material.opacity = 0.3; c.material.depthWrite = false; } });      // the pre-fire preview: a see-through red drill
         g.position.copy(pos); g.position.z += 10; g.rotation.z = -ang; g.scale.setScalar(size); g.renderOrder = 8;
         this.scene.add(g);
         this.timed.push({ obj: g, t: 0, dur: life, step: (u) => { const sp = fin ? 0.5 + size * 0.5 : 0.6; g.children[0].rotation.x += sp; if (g.userData.wind) g.userData.wind.forEach((w, i) => { w.rotation.x += sp * (1 + i * 0.12); }); }, free: () => { g.traverse(o => { if (o.material) o.material.dispose(); if (o.geometry) o.geometry.dispose(); }); } });
@@ -616,7 +617,7 @@ export class Effects {
                     this.drillBall(pos, e.a || 600, 0.9); this.ring(pos, 10, (e.a || 600) * 0.5, 0.4, '#f59e0b', 'screen'); break;
                 }
                 case 'drillbit': {       // a = size multiplier, b = angle (rad): a solid silver drill with amber spiral ridges (the Driller's finisher)
-                    this.drillBit(pos, e.a || 1, e.b || 0, e.c === 'life' ? 0.5 : 0.07, e.c === 'fin'); break;
+                    this.drillBit(pos, e.a || 1, e.b || 0, e.c === 'life' ? 0.5 : 0.07, e.c === 'fin', e.c === 'ghost'); break;
                 }
                 case 'cross': {          // the finisher crosshair (red)
                     this.ring(pos, 90, 90, 0.07, '#ef4444', 'screen'); this.ring(pos, 56, 56, 0.07, '#ef4444', 'screen'); this.ring(pos, 22, 22, 0.07, '#fecaca', 'screen'); this.star(pos, 150, '#ef4444', 0.07, 4); break;

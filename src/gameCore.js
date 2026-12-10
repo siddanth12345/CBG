@@ -7236,7 +7236,7 @@ function chaosTick() {
 // A full meter (damage dealt + taken) lets a neutral melee fire the character's finisher. Everyone else is paused while it plays; it is one at a time.
 const FIN_LINES = {
     ember: ['IM THE FINAL BOSS, GOT THAT?', 'The pain. The intervals.'],
-    driller: ['A drill does not ask the wall for permission.'],
+    driller: ['WE EVOLVE.'],
     luminent: ['Every light I ever swallowed, all at once.'],
     zephyr: ['You never even felt the wind move.'],
     bulwark: ['Hold the line. Then break theirs.'],
@@ -7395,8 +7395,8 @@ function tickFinisher() {
             if (d > 24) F.ang = Math.atan2(dy, dx); else if (F.ang === undefined) F.ang = f.facing >= 0 ? 0 : Math.PI;
             f.x = F.hold.x; f.y = F.hold.y; f.facing = Math.cos(F.ang) >= 0 ? 1 : -1; f.vx = f.vy = 0; f.grounded = false;
             const k = Math.min(1, F.t / 120);
-            const turn = Math.max(0, (k - 0.7) / 0.3), sa = Math.atan2(-(1 - turn) + Math.sin(F.ang) * turn, Math.cos(F.ang) * turn);       // raised straight up like Evolve while it grows to full size, then it swings round to the aim
-            fx('drillbit', f.x + Math.cos(sa) * 60 * (1 + 5 * k), f.y + Math.sin(sa) * 60 * (1 + 5 * k), 1 + 5 * k, sa, 'fin');
+            fx('drillbit', f.x, f.y - 60 * (1 + 5 * k), 1 + 5 * k, -Math.PI / 2, 'fin');                                  // raised straight up like Evolve while it grows to full size
+            fx('drillbit', f.x + Math.cos(F.ang) * 300, f.y + Math.sin(F.ang) * 300, 6, F.ang, 'ghost');                  // the see-through red pre-fire drill: drag to aim, it goes exactly there
             if (F.t >= 120) { F.ph = 'dash'; F.t = 0; F.cam = false; F.cross = null; }
             return;
         }
@@ -7477,7 +7477,8 @@ export function step() {
         if (!S.sudden && S.match.mode === 'timer' && S.online !== 'guest' && S.gameState === 'playing' && --S.timeLeft <= 0) finishTimer();
     } else if (S.gameState === 'playing') {
         flushBuffered();
-        drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') });
+        if (p1.isAI) { if (!(p1 instanceof AIBot)) { Object.setPrototypeOf(p1, AIBot.prototype); p1.actionTimer = 0; p1.shieldHold = 0; p1.lastSeen = null; p1.memSaveT = 0; p1.mod = p1.mod || ''; } const seen1 = aiSeen(p1, p2); botTech(p1, p2); if (!p1._gp && !(p1._gpHold > 0)) { p1.updateAI(seen1 || null); aiWalk(p1); } }      // an AI-driven p1 (bot-vs-bot tests)
+        else drive(p1, { left: isDown('left'), right: isDown('right'), shield: isDown('shield'), drop: isDown('drop'), up: isDown('up'), jump: isDown('jump') });
         if (p1._upd && !frz(p1) && !(S.fin && S.fin.f === p1)) p1.update();
         if (S.online === 'host') drive(p2, remote.helds[1] || NOHELD);   // the guest's fighter, steered by their inputs
         else {
