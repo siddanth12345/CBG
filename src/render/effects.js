@@ -536,9 +536,9 @@ export class Effects {
                 case 'drillstorm': {     // a = reach (px), b = life frames: long black drill bits grow out of the Driller (the wait), fully extend, go soft and flexible, then whip down exactly when the slam lands
                     const R = Math.max(70, (e.a || 200) * 0.9), dur = Math.max(0.8, (e.b || 54) / 60), N = lowGfx() ? 12 : 22, SEG = 9, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6;
                     const blk = new THREE.MeshBasicMaterial({ color: 0x050507, toneMapped: false }), rim = new THREE.MeshBasicMaterial({ color: 0xfbbf24, toneMapped: false, transparent: true, opacity: 0.9 });
-                    const BR = 11, TR = 0.8, geos = [];                                             // a drill bit: thick at the shoulder, tapering to a needle point
-                    for (let k = 0; k < SEG; k++) geos.push(new THREE.CylinderGeometry(BR + (TR - BR) * (k + 1) / SEG, BR + (TR - BR) * k / SEG, 1, 7));
-                    const thr = new THREE.TorusGeometry(1, 0.16, 3, 9);
+                    const BR = 11, TR = 0.8;                                                        // a drill bit: thick at the shoulder, tapering to a needle point
+                    if (!this._dsG) { const gg = []; for (let k = 0; k < SEG; k++) gg.push(new THREE.CylinderGeometry(BR + (TR - BR) * (k + 1) / SEG, BR + (TR - BR) * k / SEG, 1, 7)); this._dsG = { geos: gg, thr: new THREE.TorusGeometry(1, 0.16, 3, 9) }; }      // built once, shared by every storm
+                    const geos = this._dsG.geos, thr = this._dsG.thr;
                     const ch = [], up = new THREE.Vector3(0, 1, 0), zz = new THREE.Vector3(0, 0, 1);
                     // instanced: 9 draw calls for the bits + 1 for the thread rings instead of ~400 separate meshes
                     const segIM = geos.map(ge => { const im = new THREE.InstancedMesh(ge, blk, N); im.frustumCulled = false; g.add(im); return im; });
@@ -565,7 +565,7 @@ export class Effects {
                         }
                         for (const im of segIM) im.instanceMatrix.needsUpdate = true; thrIM.instanceMatrix.needsUpdate = true;
                         g.scale.setScalar(fade > 0.05 ? 1 : 0.001); rim.opacity = 0.9 * fade;
-                    }, free: () => { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); thr.dispose(); blk.dispose(); rim.dispose(); } });
+                    }, free: () => { blk.dispose(); rim.dispose(); } });
                     break;
                 }
                 case 'drillrings': {     // a = angle, b = how far the rings have opened (0..1): hoops along the Driller's finisher drill (drawn every frame, shared geometry)

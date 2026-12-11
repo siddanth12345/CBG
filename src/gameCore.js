@@ -6040,8 +6040,19 @@ export function cancelMatchTimers() {
     S.intro = null; document.body.classList.remove('cbg-intro');
     const cs = document.getElementById('countdownScreen'); if (cs) cs.classList.add('hidden');
 }
+/** the first use of an effect compiles its shaders, which shows up as a freeze: draw each of the heavy ones once, far away, while the countdown runs */
+let _warmed = false;
+function warmEffects() {
+    if (_warmed) return; _warmed = true;
+    try {
+        const far = -9000;
+        fx('drillstorm', far, far, 200, 8, 0); fx('drillbit', far, far, 1, 0, 'fin'); fx('drillbit', far, far, 1, 0, 'ghost'); fx('drillbit', far, far, 1, 0, 'x');
+        fx('drillrings', far, far, 0, 1); fx('ringbreak', far, far, 0, 0); fx('beam', far, far, 100, 0, 20); fx('trail', far, far, 0, 1, 'x'); fx('gust', far, far, 40, 1, 'x');
+        setTimeout(() => { try { const v = window.__cbgView; if (v && v.renderer) v.renderer.compile(v.scene, v.camera); } catch (e) {} }, 250);
+    } catch (e) {}
+}
 function startMatchSequence(mode, cfg) {
-    cancelMatchTimers(); const gen = matchGen;
+    cancelMatchTimers(); const gen = matchGen; setTimeout(warmEffects, 500);
     S.trainRace = !!(mode === 'lobby' && cfg && cfg.trainRace);
     { const tb = document.getElementById('trainMenuBtn'); if (tb) tb.classList.toggle('hidden', !S.trainRace); }
     S.chaos = null; chaosMods();
