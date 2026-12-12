@@ -502,7 +502,7 @@ export class FighterModel {
             this.decor.drill.visible = !fd;                                                                  // the finisher's drill is its own effect
             const evo = f.char === 'driller' && f.dEvo && f.dBig > 0 ? Math.min(1, (f.dSz - 1) / 7) : 0, dgp = f.char === 'driller' && f.zv === 'DG' && f.attackTimer > 0 && f.grounded;
             const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = dgp ? 85 : 9 + 70 * Math.max(ch, evo * 1.2, thr, dsh);
-            const blue = ch >= 0.95, wv = this.decor.wind, wk = Math.max(ch, evo, thr * 0.9, dsh * 0.9);
+            const blue = ch >= 0.95, wv = this.decor.wind, wk = Math.max(ch, evo, thr * 0.9, dsh * 0.9, f.char === 'driller' && f.attackTimer > 0 && f.zv ? 0.9 : 0);
             if (wv) { wv.visible = wk > 0.05; wv.rotation.y += dt * (6 + 60 * wk); this.decor.windMat.opacity = Math.min(1, wk * 1.4); }
             if (this.decor.drillTint) for (const mt of this.decor.drillTint) mt.color.set(evo > 0.02 ? new THREE.Color('#fbbf24').lerp(new THREE.Color('#22c55e'), Math.min(1, 0.35 + evo * 0.9)) : new THREE.Color(blue ? '#38bdf8' : '#fbbf24'));
         }

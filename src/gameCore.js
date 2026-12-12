@@ -1352,6 +1352,11 @@ class Fighter {
                 for (const sd of [-1, 1]) { fx('gbeam', this.x + sd * W * 1.5, gy, (this.height || 70) * 1.6, W); createParticles(this.x + sd * W * 1.5, gy, '#4ade80', 8); }
                 S.screenShake = Math.max(S.screenShake, 6); audio.playHit(true);
             }
+            if (this.char === 'driller' && !lowGfx() && this.attackTimer > 2) {                                  // every Driller melee throws wind swirls; the backwards kick whirls a twister like Zephyr's
+                const dr = this.swing.d || 1, cy = this.y + (this.zv === 'DG' && this.grounded ? (this.height || 70) * 0.3 : 0);
+                if (this.zv === 'K' && e >= 2 && this._rtwS !== this.attackSerial) { this._rtwS = this.attackSerial; fx('ktwister', this.x, this.y + (this.height || 68) / 2, dr * 74, 60, this.slot || 0); }
+                else if (e % 3 === 0) { fx('gust', this.x + dr * 44, cy, 46, 1, 'wind'); createParticles(this.x + dr * 40, cy, '#e0f2fe', 2); }
+            }
         }
         if (this.zLeap && e >= sw.a - 1 && !(this.attackHeld && sw.chargeable && this.grounded && this.zv !== 'T')) {
             const l = this.zLeap; this.zLeap = null;
