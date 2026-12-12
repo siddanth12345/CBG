@@ -931,9 +931,9 @@ class Fighter {
         }
         if (this.glide && (this.grounded || this.hitstun > 0 || this.isHanging || this.sx || this.activeMove || this.attackTimer > 0 || this.spiralT > 0 || this.diving || this.isShielding || this.isRolling || this.grabHolding || this.grabbedBy || this.freezeTimer > 0 || this.dizzyTimer > 0 || Math.abs(this.vx) < 2)) { this.glide = false; this.glideT = 0; }
         if (this.vulnT > 0) this.vulnT--;
-        if (this.char === 'driller' && this.zv === 'DG' && this.attackTimer > 0 && this._dgS !== this.attackSerial) {      // Drill into the floor: red twisters wind up round the spinning drill, a bigger one halfway through
-            this._dgS = this.attackSerial; const gx = this.x + (this.facing || 1) * 62, gy = this.y + this.height / 2;
-            fx('gtwister', gx, gy, 66, 36, 40 + idxOf(this)); fx('explosion', gx, gy, 40, 0.3, 'drill'); S.screenShake = Math.max(S.screenShake, 3);
+        if (this.char === 'driller' && this.zv === 'DG' && this.attackTimer > 0 && this.grounded) {      // the drill is driven into the floor: he is held still while it digs in
+            if (this._dgS !== this.attackSerial) { this._dgS = this.attackSerial; const gx = this.x + (this.facing || 1) * 40, gy = this.y + this.height / 2; createParticles(gx, gy, '#a16207', 14); fx('explosion', gx, gy, 30, 0.25, 'drill'); S.screenShake = Math.max(S.screenShake, 3); }
+            this.vx = 0;
         }
         if (this._drCarry) {                                                               // Driller: caught on the spinning drill; rides it (and falls with it) until the melee ends
             const c = this._drCarry, a = c.by;
@@ -1300,6 +1300,7 @@ class Fighter {
                 if (!(slowSwing && (this._slowTick = (this._slowTick || 0) + 1) % 3 === 0)) this.attackTimer--;   // firestick: swings take 1.5x as long
                 if (this.attackTimer === 0 && this.swing) {
                     if (this.char === 'umbra' && this.zv === 'UG' && !this._ugHit) this.vulnT = 60;      // the hat throw whiffed: for 1 s he takes 1.25x damage and 1.1x knockback
+                    if (this.char === 'driller' && this.zv === 'UA') this._mcd = 60;
                     this.swing = null;
                     this.activeHitbox = null;
                     this.attackHeld = false; this.meleeCharge = 0;
@@ -1328,6 +1329,7 @@ class Fighter {
             }
         }
         if (this._bzCool > 0) this._bzCool--;
+        if (this._mcd > 0) this._mcd--;
     }
 
     // ------------------------------------------------------------ swings (J attack, Blink slash)
@@ -1345,6 +1347,11 @@ class Fighter {
             const i = sw.stages.findIndex(q => e >= q.a && e <= q.b);
             if (i !== this._stg) { this._stg = i; if (i >= 0) { this.swingHit = false; } }
             st = i >= 0 ? sw.stages[i] : null;
+            if (this.char === 'driller' && this.zv === 'DG' && st && st.twin && e === st.a && this.grounded) {          // two green beams of light, his height, either side of him
+                const W = this.width || 44, gy = this.y + (this.height || 70) / 2;
+                for (const sd of [-1, 1]) { fx('gbeam', this.x + sd * W * 1.5, gy, (this.height || 70) * 1.6, W); createParticles(this.x + sd * W * 1.5, gy, '#4ade80', 8); }
+                S.screenShake = Math.max(S.screenShake, 6); audio.playHit(true);
+            }
         }
         if (this.zLeap && e >= sw.a - 1 && !(this.attackHeld && sw.chargeable && this.grounded && this.zv !== 'T')) {
             const l = this.zLeap; this.zLeap = null;
@@ -1385,6 +1392,7 @@ class Fighter {
             // Directed melees (side/up/down, not neutral) deal half damage
             if (this.zv) { dmg *= 0.5; burn = { t: burnFrames, dmg: 0.5 }; }
         }
+        const gfo = this.char === 'driller' && st && sw0.stages.indexOf(st) > 0 && this._gf && this._gf.ser === this.attackSerial ? this._gf.foe : null;     // a foe already caught by this chain: the later hits land if he is still close
         const dm = this.char === 'driller' && this.dBig > 0 ? 1 + (this.dSz - 1) * 0.5 : 1;          // a grown drill: bigger melee boxes
         this.activeHitbox = {
             x: this.x + p.x * reach * dm, y: this.y + p.y * reach, w: sw.w * dm * fl * (sw.type === 'J' ? 1.3 : 1), h: sw.h * dm * (1 + (fl - 1) * 0.35) * (sw.type === 'J' ? 1.3 : 1),
@@ -1392,6 +1400,9 @@ class Fighter {
             carry: this.char === 'driller' && !this.grounded && !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), slam: sw.slam || 0, dshv: !!sw.dshv, cmb: sw.cmb || 0, multi: !!sw.multi, chain: !!(st && sw0.stages.indexOf(st) < sw0.stages.length - 1), fire: fl > 1, stun: (st && sw0.stages.indexOf(st) < sw0.stages.length - 1) ? 0 : (sw.stun || 0), burn,
             fixed: sw.dshv ? { vx: 0, vy: 0, hitstun: 60 } : sw.cmb ? { vx: 0, vy: 0, hitstun: 36 } : sw.flow ? { vx: this.facing * sw.flow, vy: -1, hitstun: 8 } : (st && sw0.stages.indexOf(st) < sw0.stages.length - 1 && !st.pull) ? { vx: sw0.d * 3, vy: -1.5, hitstun: 10 } : null,       // the opening hits of a chain just hold the foe in place for the next one
         };
+        if (gfo && isAlive(gfo) && Math.abs(gfo.x - this.x) < sw.w * 0.9 + gfo.width / 2 && Math.abs(gfo.y - this.y) < sw.h * 1.2 + gfo.height / 2) {
+            const hb = this.activeHitbox; hb.x = gfo.x; hb.y = gfo.y; hb.w = Math.max(hb.w, gfo.width + 12); hb.h = Math.max(hb.h, gfo.height + 12);
+        }
         if (st && st.twin) { const W = this.width || 44, Hh = this.height || 68, o = W * 1.5, sd = this.swing.d || 1; this.activeHitbox.rects = [{ x: this.x - o, y: this.y, w: W, h: Hh }, { x: this.x + o, y: this.y, w: W, h: Hh }]; this.activeHitbox.w = W * 4; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = this.y; }
         if (sw.type === 'J') this.setMove('J', 2);            // J only counters while its swing is live
     }
@@ -2836,6 +2847,7 @@ class Fighter {
 
     executeGrabDash(targetWorldX, targetWorldY) {
         if (this.heldItem && !this.actionBlocked()) return throwHeldItem(this, targetWorldX, targetWorldY);   // aimed grab with an item = throw it
+        if (this._mcd > 0) return false;
         if (!(this.canGrab || this._dashUsed) || this.actionBlocked()) return false;      // the dashed grab is once per landing; the weak no-dash air grabs after it can be repeated
 
         const dx = targetWorldX - this.x;
@@ -2910,6 +2922,7 @@ class Fighter {
     /** The "J" attack (now on right click / the aim-matrix attack). The hitbox follows the animation. */
     attack(aimDirection, hold = false) {
         if (this.isHanging) return false;    // ledge: jump only
+        if (this._mcd > 0) return false;     // Driller: 1 s without melee or grab after the air uppercut
         if (this.isGrabDashing && !this.suplexPending && !this.grabHolding && this._gd && !this.hitstun && !this._rush) return this.startRush(aimDirection);
         if (this._gp && this.attackTimer <= 0 && !this.actionBlocked()) { this._gpMelee = true; grappleRelease(this); this._gpMelee = false; }       // melee while swinging cancels the grapple: you are flung (swung state) and the melee starts straight away, the momentum carries as a glide
         if (this.char === 'bulwark' && this.swordRide && this.spiralT > 0) { this._swordRemain = this.spiralT; this.swordGroundCd = true; this.spiralT = 0; this.endSpiral(); this.specialKind = null; this.specialDur = 0; this.actionLock = 18; this.vy *= 0.3; return true; }   // melee hops off the floating sword
@@ -2944,6 +2957,7 @@ class Fighter {
             else if (aimDirection === 'SIDE_LEFT' || aimDirection === 'SIDE_RIGHT') {
                 zdir = aimDirection === 'SIDE_LEFT' ? -1 : 1;
                 v = zdir === -this.facing ? 'K' : (this.grounded && Math.abs(this.vx) > 3 && Math.sign(this.vx) === zdir) ? 'T' : 'H';
+                if (this.char === 'driller' && v === 'K' && this.grounded && !(Math.abs(this.vx) > 3 && Math.sign(this.vx) === zdir)) v = 'H';     // standing still and aiming backwards: he turns round and punches (the kick is only for running / air backwards)
             } else if (aimDirection === 'UP') v = (!this.grounded && MELEE[this.char].UA) ? 'UA' : 'UG'; else if (aimDirection === 'DOWN') v = this.grounded ? (MELEE[this.char].DG ? 'DG' : 'SL') : (MELEE[this.char].DA ? 'DA' : 'SL');
             if (v && MELEE[this.char][v]) { mv = MELEE[this.char][v]; zv = v; if (!zdir) zdir = this.facing; }
         }
@@ -2985,7 +2999,8 @@ class Fighter {
                 if (this.grounded) { this.zLock = 22; this.zLockN = 12; }       // he jumps sideways and, on the ground, stumbles for 0.2 s after
             }
         }
-        this.swingHit = false; this._ugHit = false;
+        this.swingHit = false; this._ugHit = false; this._gf = null;
+        if (this.char === 'driller' && zv === 'UA') this.zLeap = { vx: 0, vy: -Math.sqrt(1.5 * (this.height || 70)), g: true };      // the curved uppercut carries him up 1.5 body heights
         if (kind === 'JAB' && this.char === 'zephyr') { spawnWind(this); this.swingHit = true; }   // Zephyr's neutral only sends out the wind tube: no hitbox
         this.swingHitSet = this.swing.multi ? new Set() : null;
         this.attackHeld = !!(hold && this.swing.chargeable);
@@ -5861,6 +5876,7 @@ function checkCombatCollisions(attacker, defender) {
         }
         attacker.activeHitbox = null;
         attacker.swingHit = true;
+        if (hb.chain && attacker.char === 'driller' && res === 'hit') attacker._gf = { foe: defender, ser: attacker.attackSerial };      // the rest of the chain is now guaranteed on this foe while he stays in reach
         if (res !== 'hit') {
             handleBlocked(res, attacker, defender);
             return;

@@ -6,6 +6,7 @@
 // The rig is mirrored for left/right facing by yawing the whole model, so every pose below
 // is authored once, facing forward.
 import { charOf } from '../characters.js';
+import { MELEE } from '../melees.js';
 import * as THREE from 'three';
 import { S, viewerFighter, BW_MELEE, gpOf } from '../gameCore.js';
 import { wx, wy, clamp01, lerp, smooth, seg, D2R } from './space.js';
@@ -496,7 +497,7 @@ export class FighterModel {
             const dsh = sx && sx.k === 'dash' ? Math.min(1, (sx.t || 0) / 5) : 0;
             const want = Math.max(1 + 2 * ch, big);
             this._dsc = this._dsc || 1; this._dsc += (want - this._dsc) * Math.min(1, dt * 14); this.decor.drill.scale.setScalar(2 * this._dsc);
-            const off = mel ? 40 * thr : dsh * 46 + (sx && sx.k === 'dcharge' ? -12 : 0);                   // a real thrust: the drill slides out along its own axis (pulled back first while charging), it is not scaled up
+            const off = mel ? 0 : dsh * 46 + (sx && sx.k === 'dcharge' ? -12 : 0);                   // a real thrust: the drill slides out along its own axis (pulled back first while charging), it is not scaled up
             this._doff = (this._doff || 0) + (off - (this._doff || 0)) * Math.min(1, dt * 30); this.decor.drill.position.y = -4 - this._doff;
             this.decor.drill.visible = !fd;                                                                  // the finisher's drill is its own effect
             const evo = f.char === 'driller' && f.dEvo && f.dBig > 0 ? Math.min(1, (f.dSz - 1) / 7) : 0, dgp = f.char === 'driller' && f.zv === 'DG' && f.attackTimer > 0 && f.grounded;
@@ -1278,10 +1279,17 @@ export class FighterModel {
             pose.dy = -12 * k; pose.lean = 24 * k; pose.rSx = 6; pose.rSz = 4; pose.rE = 0; pose.lSx = 60; pose.lSz = 30; pose.lE = 80; pose.rK = 46 * k; pose.lK = 40 * k; pose.rHx = 24 * k; pose.lHx = -12 * k; pose.headX = 10 * k;
             pose.torsoY = Math.sin(performance.now() / 25) * 3; pose.spin = 0; pose.pitch = 0; pose.twist = 0;
         }
-        if (f.char === 'driller' && atk && f.zv && !(f.zv === 'DG' && f.grounded)) {      // every Driller melee is a straight thrust of the drill out of the middle of his body: forward, up or down, never a swing
-            const up = f.zv === 'UG' || f.zv === 'UA', dn = f.zv === 'DA' || f.zv === 'DG';
-            pose.rSx = up ? 176 : dn ? 4 : 92; pose.rSz = 2; pose.rE = 0; pose.lSx = 28; pose.lSz = 30; pose.lE = 70;
-            pose.lean = up ? -6 : dn ? 14 : 20; pose.headX = up ? -10 : 0; pose.torsoX = dn ? 6 : 0; pose.torsoY = 0; pose.spin = 0; pose.pitch = 0; pose.twist = 0; pose.rK = 20; pose.lK = 20; pose.aura = 0.5;
+        if (f.char === 'driller' && atk && f.zv && !(f.zv === 'DG' && f.grounded)) {      // Driller melees: the drill stays in his fist; punches cock back and drive forward, the uppercuts and the hammer use the whole arm
+            const zv = f.zv, N = f.atkN || 30, e = N - f.attackTimer, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+            const stg = (MELEE.driller[zv] || { st: [] }).st;
+            let P = 0; for (const q of stg) { const mid = (q.a + q.b) / 2, hw = (q.b - q.a) / 2 + 3; P = Math.max(P, sm(1 - Math.abs(e - mid) / hw)); }      // 0 cocked ... 1 fully extended, once per hit
+            pose.rSz = 2; pose.lSx = 28; pose.lSz = 30; pose.lE = 70; pose.torsoX = 0; pose.torsoY = 0; pose.spin = 0; pose.pitch = 0; pose.twist = 0; pose.rK = 20; pose.lK = 20; pose.aura = 0.5; pose.headX = 0;
+            if (zv === 'H' || zv === 'T') { pose.rSx = 38 + 54 * P; pose.rE = 125 * (1 - P); pose.lean = 6 + 16 * P; pose.rHx = 10 * P; pose.lHx = -8 * P; pose.lK = 28; }
+            else if (zv === 'K') { pose.rSx = 30; pose.rE = 40; pose.lSx = 20; pose.lean = -8 - 6 * P; pose.rHx = 20 + 80 * P; pose.rK = 70 - 62 * P; pose.lK = 26; pose.dy = -2 * P; }
+            else if (zv === 'UG') { const w = sm(e / Math.max(1, stg[0].a)); pose.rSx = -8 + 184 * Math.max(P, sm((e - stg[0].a + 3) / 5)); pose.rE = 40 * (1 - P); pose.lean = 16 - 26 * P; pose.dy = -8 * (1 - w) - 4 * P; pose.rK = 34 - 20 * P; pose.lK = 30 - 20 * P; pose.headX = -10 * P; }
+            else if (zv === 'UA') { const u = Math.min(1, e / N), c = Math.sin(Math.PI * Math.min(1, u * 1.4)); pose.rSx = 40 + 136 * sm(u * 4); pose.rE = 30 * (1 - sm(u * 4)); pose.lean = 34 - 74 * sm(u * 2.4) + 20 * sm((u - 0.5) * 2); pose.pitch = 0; pose.torsoX = -14 * c; pose.dy = 4 * (1 - sm(u * 3)); pose.rK = 50 * (1 - c * 0.6); pose.lK = 40 * (1 - c * 0.6); pose.rHx = 24 * c; pose.lHx = -10 * c; pose.headX = -12 * c; }
+            else if (zv === 'DA') { const k = sm((e - (stg[0].a - 6)) / 6); pose.rSx = 176 - 172 * k; pose.rE = 0; pose.lean = -8 + 24 * k; pose.torsoX = 6 * k; pose.rK = 40 - 20 * k; pose.lK = 40 - 20 * k; pose.headX = 8 * k; }
+            else { pose.rSx = 92; pose.rE = 0; pose.lean = 14; }
         }
         if (atk && this.hopT < 0.4) {                       // a jump inside a move: legs bend like a hop, whatever the move's own pose is
             const b = Math.sin(Math.PI * this.hopT / 0.4);

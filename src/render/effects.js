@@ -591,6 +591,14 @@ export class Effects {
                     this.timed.push({ obj: g, t: 0, dur: 0.18, step: (u) => { const k = 1 - u * 0.6; o.scale.set(L, W * k * (0.9 + 0.2 * Math.sin(u * 40)), 8); c.scale.set(L, W * 0.3 * k, 10); } });
                     break;
                 }
+                case 'gbeam': {         // a = height, b = width: a column of green light erupting from the floor (Driller's ground-down melee); shared box and materials
+                    const Hh = e.a || 110, Ww = e.b || 44, g = new THREE.Group(); g.position.copy(pos); g.position.z += 8; g.renderOrder = 9;
+                    if (!this._gbS) this._gbS = { geo: new THREE.BoxGeometry(1, 1, 1), mo: new THREE.MeshBasicMaterial({ color: new THREE.Color('#22c55e').multiplyScalar(1.5), transparent: true, opacity: 0.6, blending: ADD, depthWrite: false, toneMapped: false }), mc: new THREE.MeshBasicMaterial({ color: '#dcfce7', transparent: true, opacity: 0.9, blending: ADD, depthWrite: false, toneMapped: false }) };
+                    const B = this._gbS, o = new THREE.Mesh(B.geo, B.mo), c = new THREE.Mesh(B.geo, B.mc); o.position.y = Hh / 2; c.position.y = Hh / 2; g.add(o, c); this.scene.add(g);
+                    this.ring(pos, 4, Ww * 2.2, 0.25, '#4ade80', 'ground');
+                    this.timed.push({ obj: g, t: 0, dur: 0.4, step: (u) => { const up = Math.min(1, u * 4), k = 1 - Math.max(0, (u - 0.3) / 0.7); o.scale.set(Ww * (0.5 + 0.5 * k) * (0.9 + 0.1 * Math.sin(u * 50)), Hh * up, 8); c.scale.set(Ww * 0.3 * k, Hh * up, 10); } });
+                    break;
+                }
                 case 'giantsword': {    // a = scale: a colossal blade falls from the sky and stands in the ground, then fades (Bulwark's finisher)
                     const K = e.a || 1.6, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6; g.scale.setScalar(K); g.renderOrder = 8;
                     const steel = new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false, transparent: true }), dark = new THREE.MeshBasicMaterial({ color: '#475569', toneMapped: false, transparent: true }), gold = new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false, transparent: true });
