@@ -1352,12 +1352,15 @@ class Fighter {
                 for (const sd of [-1, 1]) { fx('gbeam', this.x + sd * W * 1.5, gy, (this.height || 70) * 1.6, W); createParticles(this.x + sd * W * 1.5, gy, '#4ade80', 8); }
                 S.screenShake = Math.max(S.screenShake, 6); audio.playHit(true);
             }
-            if (this.char === 'driller' && !lowGfx() && this.attackTimer > 2) {                                  // every Driller melee throws wind swirls; the backwards kick whirls a twister like Zephyr's
-                const dr = this.swing.d || 1, cy = this.y + (this.zv === 'DG' && this.grounded ? (this.height || 70) * 0.3 : 0);
-                if (this.zv === 'K') {                                                                          // the drop kick: big (2x) wind swirls wrapped round the kicking leg as it drives out
-                    if (e >= 3 && e <= 22 && e % 3 === 0) { const ly = this.y + 4; fx('legcone', this.x + dr * 12, ly, dr, 110); createParticles(this.x + dr * (40 + (e - 3) * 3), ly, '#e0f2fe', 2); }
+            if (this.char === 'driller' && this.attackTimer > 2) {                                  // every Driller melee throws a cone of wind swirls round its weapon (cheap: shared geometry); the drop kick's wraps the kicking leg
+                const dr = this.swing.d || 1, hh = this.height || 70, z = this.zv, lo = lowGfx(), cy = this.y + 4;
+                if (z === 'K') { if (e >= 3 && e <= 22 && e % (lo ? 6 : 3) === 0) { fx('legcone', this.x + dr * 12, cy, dr, 110); if (!lo) createParticles(this.x + dr * (40 + (e - 3) * 3), cy, '#e0f2fe', 2); } }
+                else if (e % (lo ? 8 : 5) === 0 && e >= 2) {
+                    if (z === 'H' || z === 'T') fx('legcone', this.x + dr * 22, cy - 2, dr, 84, 0);
+                    else if (z === 'UG' || z === 'UA') fx('legcone', this.x + dr * 6, cy - 10, 1, 96, Math.PI / 2);
+                    else if (z === 'DA') fx('legcone', this.x + dr * 4, cy + 14, 1, 96, -Math.PI / 2);
+                    else if (z === 'DG') fx('legcone', this.x + dr * 40, cy + hh * 0.35, 1, 70, -Math.PI / 2);
                 }
-                else if (this.zv !== 'K' && e % 3 === 0) { fx('gust', this.x + dr * 44, cy, 46, 1, 'wind'); createParticles(this.x + dr * 40, cy, '#e0f2fe', 2); }
             }
         }
         if (this.zLeap && e >= sw.a - 1 && !(this.attackHeld && sw.chargeable && this.grounded && this.zv !== 'T')) {
@@ -2964,7 +2967,7 @@ class Fighter {
             else if (aimDirection === 'SIDE_LEFT' || aimDirection === 'SIDE_RIGHT') {
                 zdir = aimDirection === 'SIDE_LEFT' ? -1 : 1;
                 v = zdir === -this.facing ? 'K' : (this.grounded && Math.abs(this.vx) > 3 && Math.sign(this.vx) === zdir) ? 'T' : 'H';
-                if (this.char === 'driller' && v === 'K' && this.grounded && !(Math.abs(this.vx) > 3 && Math.sign(this.vx) === zdir)) v = 'H';     // standing still and aiming backwards: he turns round and punches (the kick is only for running / air backwards)
+                if (this.char === 'driller' && v === 'K' && this.grounded && !(Math.abs(this.vx) > 1.5 && Math.sign(this.vx) === zdir)) v = 'H';     // standing still and aiming backwards: he turns round and punches (the kick is only for running / air backwards)
             } else if (aimDirection === 'UP') v = (!this.grounded && MELEE[this.char].UA) ? 'UA' : 'UG'; else if (aimDirection === 'DOWN') v = this.grounded ? (MELEE[this.char].DG ? 'DG' : 'SL') : (MELEE[this.char].DA ? 'DA' : 'SL');
             if (v && MELEE[this.char][v]) { mv = MELEE[this.char][v]; zv = v; if (!zdir) zdir = this.facing; }
         }
@@ -4886,7 +4889,7 @@ function launch(attacker, defender, hb) {
     if (attacker && attacker !== defender && DMG_MULT[attacker.char] && hb.damage) hb = { ...hb, damage: hb.damage * DMG_MULT[attacker.char] };      // balance pass
     if (attacker && attacker !== defender && !hb.finisher && hb.damage > 26) hb = { ...hb, damage: 26 };          // no single hit deals more than 26%
     if (attacker && attacker !== defender && attacker._edgeBoost && attacker.cloakT > 0 && hb.damage) { hb = { ...hb, damage: hb.damage * 1.5 }; attacker._edgeBoost = false; }      // Umbra: the hit after a re-backstab inside the cloak
-    if (defender && defender._upEsc > 0 && attacker !== defender && !hb.arc) { hb = { ...hb, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; defender._arcT = 0; defender._upG = 14; }       // caught by Piercing the Heavens: every other hit knocks him back at half strength, and in any direction (the forced arc no longer overrides it)
+    if (defender && (defender._upEsc > 0 || defender._arcT > 0 || defender.sprawl || defender._sprawl) && attacker !== defender && !hb.arc) { hb = { ...hb, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; defender._arcT = 0; defender._upG = 14; }       // caught by Piercing the Heavens: every other hit knocks him back at half strength, and in any direction (the forced arc no longer overrides it)
     if (attacker && attacker !== defender && attacker.bleedT > 0) hb = { ...hb, damage: (hb.damage || 0) * 0.5, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; // bleeding fighters deal 50% less damage and knockback
     if (attacker && attacker !== defender) {                          // COMBO LIMIT (everyone): hits inside a 1.5 s window stack; from the 4th the knockback grows,
         if (defender.comboT <= 0) defender.comboN = 0;                // from the 5th any stun turns into knockback, and the 6th is a big finisher that breaks the combo
@@ -6071,7 +6074,7 @@ function warmEffects() {
     try {
         const far = -9000;
         fx('drillstorm', far, far, 200, 8, 0); fx('drillbit', far, far, 1, 0, 'fin'); fx('drillbit', far, far, 1, 0, 'ghost'); fx('drillbit', far, far, 1, 0, 'x');
-        fx('drillrings', far, far, 0, 1); fx('ringbreak', far, far, 0, 0); fx('beam', far, far, 100, 0, 20); fx('trail', far, far, 0, 1, 'x'); fx('gust', far, far, 40, 1, 'x');
+        fx('drillrings', far, far, 0, 1); fx('ringbreak', far, far, 0, 0); fx('beam', far, far, 100, 0, 20); fx('trail', far, far, 0, 1, 'x'); fx('gust', far, far, 40, 1, 'x'); fx('legcone', far, far, 1, 80, 0); fx('gbeam', far, far, 100, 40);
         setTimeout(() => { try { const v = window.__cbgView; if (v && v.renderer) v.renderer.compile(v.scene, v.camera); } catch (e) {} }, 250);
     } catch (e) {}
 }
