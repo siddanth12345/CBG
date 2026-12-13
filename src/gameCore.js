@@ -942,7 +942,7 @@ class Fighter {
             } else this._drCarry = null;
         }
         if (this._upEsc > 0) {                                                          // Piercing the Heavens' knockback: a jump breaks out of it after 1.7 s (even with no jumps left), and it breaks by itself after 3 s, with 2 s of invincibility
-            if (this.hitstun > 0 || this.sprawl || this._sprawl || this.clashStunTimer > 0 || this._arcT > 0) this._upEsc++; else this._upEsc = 0;
+            if (this.hitstun > 0 || this.sprawl || this._sprawl || this.clashStunTimer > 0 || this._arcT > 0) this._upEsc++; else if (this._upG > 0) { this._upG--; this._upEsc++; } else this._upEsc = 0;       // _upG: a few frames of grace between the hits of a chain so the state (and its half knockback) holds
             if (this._upEsc >= 180 || (this._upEsc >= 102 && this._upJumpReq)) {
                 this._upEsc = 0; this.hitstun = 0; this.sprawl = 0; this._sprawl = 0; this.clashStunTimer = 0; this._arcT = 0; this.slamT = 0; this._slamD = 0; this.vy = -15; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 120);
                 fx('hit', this.x, this.y, 16, -Math.PI / 2); createParticles(this.x, this.y, '#ffffff', 10);
@@ -4886,6 +4886,7 @@ function launch(attacker, defender, hb) {
     if (attacker && attacker !== defender && DMG_MULT[attacker.char] && hb.damage) hb = { ...hb, damage: hb.damage * DMG_MULT[attacker.char] };      // balance pass
     if (attacker && attacker !== defender && !hb.finisher && hb.damage > 26) hb = { ...hb, damage: 26 };          // no single hit deals more than 26%
     if (attacker && attacker !== defender && attacker._edgeBoost && attacker.cloakT > 0 && hb.damage) { hb = { ...hb, damage: hb.damage * 1.5 }; attacker._edgeBoost = false; }      // Umbra: the hit after a re-backstab inside the cloak
+    if (defender && defender._upEsc > 0 && attacker !== defender && !hb.arc) { hb = { ...hb, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; defender._arcT = 0; defender._upG = 14; }       // caught by Piercing the Heavens: every other hit knocks him back at half strength, and in any direction (the forced arc no longer overrides it)
     if (attacker && attacker !== defender && attacker.bleedT > 0) hb = { ...hb, damage: (hb.damage || 0) * 0.5, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; // bleeding fighters deal 50% less damage and knockback
     if (attacker && attacker !== defender) {                          // COMBO LIMIT (everyone): hits inside a 1.5 s window stack; from the 4th the knockback grows,
         if (defender.comboT <= 0) defender.comboN = 0;                // from the 5th any stun turns into knockback, and the 6th is a big finisher that breaks the combo
