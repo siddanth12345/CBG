@@ -501,7 +501,7 @@ export class FighterModel {
             this._doff = (this._doff || 0) + (off - (this._doff || 0)) * Math.min(1, dt * 30); this.decor.drill.position.y = -4 - this._doff;
             this.decor.drill.visible = !fd;                                                                  // the finisher's drill is its own effect
             const evo = f.char === 'driller' && f.dEvo && f.dBig > 0 ? Math.min(1, (f.dSz - 1) / 7) : 0, dgp = f.char === 'driller' && f.zv === 'DG' && f.attackTimer > 0 && f.grounded;
-            const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = dgp ? 85 : 9 + 70 * Math.max(ch, evo * 1.2, thr, dsh);
+            const spin = this.decor.spin.find(q => q.g === this.decor.drill); if (spin) spin.sp = dgp ? 85 : mel && (f.zv === 'H' || f.zv === 'T') ? 95 : 9 + 70 * Math.max(ch, evo * 1.2, thr, dsh);
             const blue = ch >= 0.95, wv = this.decor.wind, wk = Math.max(ch, evo, thr * 0.9, dsh * 0.9, f.char === 'driller' && f.attackTimer > 0 && f.zv ? 0.9 : 0);
             if (wv) { wv.visible = wk > 0.05; wv.rotation.y += dt * (6 + 60 * wk); this.decor.windMat.opacity = Math.min(1, wk * 1.4); }
             if (this.decor.drillTint) for (const mt of this.decor.drillTint) mt.color.set(evo > 0.02 ? new THREE.Color('#fbbf24').lerp(new THREE.Color('#22c55e'), Math.min(1, 0.35 + evo * 0.9)) : new THREE.Color(blue ? '#38bdf8' : '#fbbf24'));
@@ -1282,8 +1282,10 @@ export class FighterModel {
         if (f.char === 'driller' && atk && f.zv && f.zv !== 'K' && !(f.zv === 'DG' && f.grounded)) {      // Driller melees: the drill stays in his fist; punches cock back and drive forward, the uppercuts and the hammer use the whole arm
             const zv = f.zv, N = f.atkN || 30, e = N - f.attackTimer, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
             const stg = (MELEE.driller[zv] || { st: [] }).st;
+            const multi = zv === 'H' || zv === 'T', e0 = stg[0].a, e1 = stg[stg.length - 1].b;
             let P = 0; for (const q of stg) { const mid = (q.a + q.b) / 2, hw = (q.b - q.a) / 2 + 3; P = Math.max(P, sm(1 - Math.abs(e - mid) / hw)); }      // 0 cocked ... 1 fully extended, once per hit
             pose.rSz = 2; pose.lSx = 28; pose.lSz = 30; pose.lE = 70; pose.torsoX = 0; pose.torsoY = 0; pose.spin = 0; pose.pitch = 0; pose.twist = 0; pose.rK = 20; pose.lK = 20; pose.aura = 0.5; pose.headX = 0;
+            if (multi) { P = sm((e - (e0 - 5)) / 5) * (1 - sm((e - (e1 + 1)) / 6)); }      // one thrust out, held while the drill spins through all the hits, then drawn back
             if (zv === 'H' || zv === 'T') { pose.rSx = 92; pose.rSz = 0; pose.rE = 0; pose.torsoY = -24 * (1 - P) + 14 * P; pose.lean = 2 + 12 * P; pose.fwd = -9 + 19 * P; pose.rHx = 12 * P; pose.lHx = -10 * P; pose.lK = 28; pose.lSx = 20 - 14 * P; }      // a straight thrust from the middle of the body: the drill stays level, the shoulder winds back and drives out (no elbow swing)
             else if (zv === 'K') { pose.rSx = 30; pose.rE = 40; pose.lSx = 20; pose.lean = -8 - 6 * P; pose.rHx = 20 + 80 * P; pose.rK = 70 - 62 * P; pose.lK = 26; pose.dy = -2 * P; }
             else if (zv === 'UG') { const w = sm(e / Math.max(1, stg[0].a)); pose.rSx = -8 + 184 * Math.max(P, sm((e - stg[0].a + 3) / 5)); pose.rE = 40 * (1 - P); pose.lean = 16 - 26 * P; pose.dy = -8 * (1 - w) - 4 * P; pose.rK = 34 - 20 * P; pose.lK = 30 - 20 * P; pose.headX = -10 * P; }

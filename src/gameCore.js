@@ -1355,7 +1355,7 @@ class Fighter {
             if (this.char === 'driller' && !lowGfx() && this.attackTimer > 2) {                                  // every Driller melee throws wind swirls; the backwards kick whirls a twister like Zephyr's
                 const dr = this.swing.d || 1, cy = this.y + (this.zv === 'DG' && this.grounded ? (this.height || 70) * 0.3 : 0);
                 if (this.zv === 'K') {                                                                          // the drop kick: big (2x) wind swirls wrapped round the kicking leg as it drives out
-                    if (e >= 3 && e <= 20 && e % 2 === 1) { const reach = 30 + Math.min(1, (e - 3) / 8) * 50, ly = this.y + 6 - Math.min(1, (e - 3) / 8) * 8; fx('gust', this.x + dr * reach, ly, 92, 1, 'wind'); fx('gust', this.x + dr * (reach - 18), ly + 6, 70, 0, 'wind'); createParticles(this.x + dr * reach, ly, '#e0f2fe', 3); }
+                    if (e >= 3 && e <= 22 && e % 3 === 0) { const ly = this.y + 4; fx('legcone', this.x + dr * 12, ly, dr, 110); createParticles(this.x + dr * (40 + (e - 3) * 3), ly, '#e0f2fe', 2); }
                 }
                 else if (this.zv !== 'K' && e % 3 === 0) { fx('gust', this.x + dr * 44, cy, 46, 1, 'wind'); createParticles(this.x + dr * 40, cy, '#e0f2fe', 2); }
             }

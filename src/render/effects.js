@@ -599,6 +599,17 @@ export class Effects {
                     this.timed.push({ obj: g, t: 0, dur: 0.4, step: (u) => { const up = Math.min(1, u * 4), k = 1 - Math.max(0, (u - 0.3) / 0.7); o.scale.set(Ww * (0.5 + 0.5 * k) * (0.9 + 0.1 * Math.sin(u * 50)), Hh * up, 8); c.scale.set(Ww * 0.3 * k, Hh * up, 10); } });
                     break;
                 }
+                case 'legcone': {       // a = direction (+1 / -1), b = length: a cone of wind spiralling round the kicking leg, wide behind and narrow at the foot (Driller's drop kick); drawn every other frame, so geometry and materials are shared
+                    const dirx = (e.a || 1) < 0 ? -1 : 1, L = e.b || 100, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6; g.rotation.z = dirx * 0.16 * (dirx < 0 ? 1 : 1) * -1 + (dirx < 0 ? Math.PI : 0); g.renderOrder = 9;
+                    if (!this._lcS) { const mats = [new THREE.MeshBasicMaterial({ color: new THREE.Color('#bae6fd').multiplyScalar(0.9), transparent: true, opacity: 0.5, blending: ADD, depthWrite: false, toneMapped: false }), new THREE.MeshBasicMaterial({ color: new THREE.Color('#7dd3fc').multiplyScalar(0.8), transparent: true, opacity: 0.4, blending: ADD, depthWrite: false, toneMapped: false })]; this._lcS = { mats, geos: [], cone: new THREE.CylinderGeometry(1, 0.15, 1, 14, 1, true), cm: new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.13, blending: ADD, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }) }; for (let i = 0; i < 6; i++) this._lcS.geos.push(new THREE.TorusGeometry(1, 0.06, 4, 20, 4.4)); }
+                    const S = this._lcS, ax = new THREE.Group(); g.add(ax);
+                    const cn = new THREE.Mesh(S.cone, S.cm); cn.rotation.z = Math.PI / 2; cn.scale.set(24, L, 24); cn.position.x = L / 2; ax.add(cn);        // the cylinder's axis is y: lay it along x with the wide end at the body
+                    cn.rotation.z = -Math.PI / 2;
+                    for (let i = 0; i < 6; i++) { const k = i / 5, r = 26 * (1 - k * 0.8) + 3, m = new THREE.Mesh(S.geos[i], S.mats[i % 2]); m.scale.setScalar(r); m.rotation.y = Math.PI / 2; m.rotation.x = i * 1.1; m.position.x = L * (0.08 + 0.84 * k); ax.add(m); }
+                    this.scene.add(g);
+                    this.timed.push({ obj: g, t: 0, dur: 0.14, step: (u) => { ax.rotation.x += 0.9; ax.scale.set(1 + u * 0.25, 1 - u * 0.3, 1 - u * 0.3); } });
+                    break;
+                }
                 case 'giantsword': {    // a = scale: a colossal blade falls from the sky and stands in the ground, then fades (Bulwark's finisher)
                     const K = e.a || 1.6, g = new THREE.Group(); g.position.copy(pos); g.position.z += 6; g.scale.setScalar(K); g.renderOrder = 8;
                     const steel = new THREE.MeshBasicMaterial({ color: '#cbd5e1', toneMapped: false, transparent: true }), dark = new THREE.MeshBasicMaterial({ color: '#475569', toneMapped: false, transparent: true }), gold = new THREE.MeshBasicMaterial({ color: '#fbbf24', toneMapped: false, transparent: true });
