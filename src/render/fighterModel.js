@@ -960,7 +960,7 @@ export class FighterModel {
             o.rHx = lerp(42 * pun, 52, stag); o.lHx = lerp(-34 * pun, -26, stag); o.rK = lerp(20, 64, stag); o.lK = lerp(24, 40, stag); o.headX = 12 * stag; o.dy = -5 * stag;
             if (chg) { o.rSx = -20; o.rE = 70; o.lSx = 40; o.lean = 22; o.dy = -9; o.rK = 76; o.lK = 70; o.rHx = 36; o.lHx = -20; o.torsoY = 18; }       // charging: coiled low, about to spring
         } else if (v === 'K') {
-            const sg = 1, kz = f.char === 'zephyr' ? 1 : 0.55, chg = f.attackHeld && f.swing && f.swing.chargeable && f.atkN - f.attackTimer >= f.swing.a - 1;
+            const sg = 1, kz = f.char === 'zephyr' || f.char === 'driller' ? 1 : 0.55, chg = f.attackHeld && f.swing && f.swing.chargeable && f.atkN - f.attackTimer >= f.swing.a - 1;
             const tuck = Sg(0, 0.18), thr = Sg(0.18, 0.34), back = Sg(0.8, 1), lie = f.grounded ? Sg(0.6, 0.7) * (1 - Sg(0.86, 1)) : 0;
             o.pitch = sg * kz * (-82 * tuck - 8 * lie) * (1 - back);
             o.rHx = lerp(lerp(0, 92, tuck), 4, thr); o.rK = lerp(lerp(8, 122, tuck), 3, thr); o.lHx = lerp(0, -22, tuck); o.lK = lerp(8, 46, tuck);
@@ -1279,12 +1279,12 @@ export class FighterModel {
             pose.dy = -12 * k; pose.lean = 24 * k; pose.rSx = 6; pose.rSz = 4; pose.rE = 0; pose.lSx = 60; pose.lSz = 30; pose.lE = 80; pose.rK = 46 * k; pose.lK = 40 * k; pose.rHx = 24 * k; pose.lHx = -12 * k; pose.headX = 10 * k;
             pose.torsoY = Math.sin(performance.now() / 25) * 3; pose.spin = 0; pose.pitch = 0; pose.twist = 0;
         }
-        if (f.char === 'driller' && atk && f.zv && !(f.zv === 'DG' && f.grounded)) {      // Driller melees: the drill stays in his fist; punches cock back and drive forward, the uppercuts and the hammer use the whole arm
+        if (f.char === 'driller' && atk && f.zv && f.zv !== 'K' && !(f.zv === 'DG' && f.grounded)) {      // Driller melees: the drill stays in his fist; punches cock back and drive forward, the uppercuts and the hammer use the whole arm
             const zv = f.zv, N = f.atkN || 30, e = N - f.attackTimer, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
             const stg = (MELEE.driller[zv] || { st: [] }).st;
             let P = 0; for (const q of stg) { const mid = (q.a + q.b) / 2, hw = (q.b - q.a) / 2 + 3; P = Math.max(P, sm(1 - Math.abs(e - mid) / hw)); }      // 0 cocked ... 1 fully extended, once per hit
             pose.rSz = 2; pose.lSx = 28; pose.lSz = 30; pose.lE = 70; pose.torsoX = 0; pose.torsoY = 0; pose.spin = 0; pose.pitch = 0; pose.twist = 0; pose.rK = 20; pose.lK = 20; pose.aura = 0.5; pose.headX = 0;
-            if (zv === 'H' || zv === 'T') { pose.rSx = 92; pose.rE = 34 * (1 - P); pose.lean = -4 + 20 * P; pose.fwd = -6 + 16 * P; pose.rHx = 12 * P; pose.lHx = -10 * P; pose.lK = 28; pose.lSx = 20 - 14 * P; }      // a straight thrust: the arm stays level at the drill's height and the whole body drives forward on the hit
+            if (zv === 'H' || zv === 'T') { pose.rSx = 92; pose.rSz = 0; pose.rE = 0; pose.torsoY = -24 * (1 - P) + 14 * P; pose.lean = 2 + 12 * P; pose.fwd = -9 + 19 * P; pose.rHx = 12 * P; pose.lHx = -10 * P; pose.lK = 28; pose.lSx = 20 - 14 * P; }      // a straight thrust from the middle of the body: the drill stays level, the shoulder winds back and drives out (no elbow swing)
             else if (zv === 'K') { pose.rSx = 30; pose.rE = 40; pose.lSx = 20; pose.lean = -8 - 6 * P; pose.rHx = 20 + 80 * P; pose.rK = 70 - 62 * P; pose.lK = 26; pose.dy = -2 * P; }
             else if (zv === 'UG') { const w = sm(e / Math.max(1, stg[0].a)); pose.rSx = -8 + 184 * Math.max(P, sm((e - stg[0].a + 3) / 5)); pose.rE = 40 * (1 - P); pose.lean = 16 - 26 * P; pose.dy = -8 * (1 - w) - 4 * P; pose.rK = 34 - 20 * P; pose.lK = 30 - 20 * P; pose.headX = -10 * P; }
             else if (zv === 'UA') { const u = Math.min(1, e / N), c = Math.sin(Math.PI * Math.min(1, u * 1.4)); pose.rSx = 40 + 136 * sm(u * 4); pose.rE = 30 * (1 - sm(u * 4)); pose.lean = 34 - 74 * sm(u * 2.4) + 20 * sm((u - 0.5) * 2); pose.pitch = 0; pose.torsoX = -14 * c; pose.dy = 4 * (1 - sm(u * 3)); pose.rK = 50 * (1 - c * 0.6); pose.lK = 40 * (1 - c * 0.6); pose.rHx = 24 * c; pose.lHx = -10 * c; pose.headX = -12 * c; }
