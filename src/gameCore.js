@@ -942,9 +942,9 @@ class Fighter {
             } else this._drCarry = null;
         }
         if (this._upEsc > 0) {                                                          // Piercing the Heavens' knockback: a jump breaks out of it after 1.7 s (even with no jumps left), and it breaks by itself after 3 s, with 2 s of invincibility
-            if (this.hitstun > 0 || this.sprawl || this._sprawl || this.clashStunTimer > 0 || this._arcT > 0) this._upEsc++; else if (this._upG > 0) { this._upG--; this._upEsc++; } else this._upEsc = 0;       // _upG: a few frames of grace between the hits of a chain so the state (and its half knockback) holds
+            if (this.hitstun > 0 || this.sprawl || this._sprawl || this.clashStunTimer > 0 || this._arcT > 0) this._upEsc++; else if (this._upG > 0) { this._upG--; this._upEsc++; } else { this._upEsc = 0; this._upCaught = false; }       // _upG: a few frames of grace between the hits of a chain so the state (and its half knockback) holds
             if (this._upEsc >= 180 || (this._upEsc >= 102 && this._upJumpReq)) {
-                this._upEsc = 0; this.hitstun = 0; this.sprawl = 0; this._sprawl = 0; this.clashStunTimer = 0; this._arcT = 0; this.slamT = 0; this._slamD = 0; this.vy = -15; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 120);
+                this._upEsc = 0; this._upCaught = false; this.hitstun = 0; this.sprawl = 0; this._sprawl = 0; this.clashStunTimer = 0; this._arcT = 0; this.slamT = 0; this._slamD = 0; this.vy = -15; this.grounded = false; this.invincibleTimer = Math.max(this.invincibleTimer, 120);
                 fx('hit', this.x, this.y, 16, -Math.PI / 2); createParticles(this.x, this.y, '#ffffff', 10);
             }
         }
@@ -1330,6 +1330,7 @@ class Fighter {
         }
         if (this._bzCool > 0) this._bzCool--;
         if (this._mcd > 0) this._mcd--;
+        if (this._cgT > 0) this._cgT--;
     }
 
     // ------------------------------------------------------------ swings (J attack, Blink slash)
@@ -1348,19 +1349,9 @@ class Fighter {
             if (i !== this._stg) { this._stg = i; if (i >= 0) { this.swingHit = false; } }
             st = i >= 0 ? sw.stages[i] : null;
             if (this.char === 'driller' && this.zv === 'DG' && st && st.twin && e === st.a && this.grounded) {          // two green beams of light, his height, either side of him
-                const W = this.width || 44, gy = this.y + (this.height || 70) / 2;
-                for (const sd of [-1, 1]) { fx('gbeam', this.x + sd * W * 1.5, gy, (this.height || 70) * 1.6, W); createParticles(this.x + sd * W * 1.5, gy, '#4ade80', 8); }
+                const dmb = this.dBig > 0 ? 1 + (this.dSz - 1) * 0.5 : 1, W = (this.width || 44) * dmb, gy = this.y + (this.height || 70) / 2, o = (this.width || 44) * (1 + 0.5 * dmb);       // a grown drill makes wider, taller pillars
+                for (const sd of [-1, 1]) { fx('gbeam', this.x + sd * o, gy, (this.height || 70) * 1.6 * dmb, W); createParticles(this.x + sd * o, gy, '#4ade80', 8); }
                 S.screenShake = Math.max(S.screenShake, 6); audio.playHit(true);
-            }
-            if (this.char === 'driller' && this.attackTimer > 2) {                                  // every Driller melee throws a cone of wind swirls round its weapon (cheap: shared geometry); the drop kick's wraps the kicking leg
-                const dr = this.swing.d || 1, hh = this.height || 70, z = this.zv, lo = lowGfx(), cy = this.y + 4;
-                if (z === 'K') { if (e >= 3 && e <= 22 && e % (lo ? 6 : 3) === 0) { fx('legcone', this.x + dr * 12, cy, dr, 110); if (!lo) createParticles(this.x + dr * (40 + (e - 3) * 3), cy, '#e0f2fe', 2); } }
-                else if (e % (lo ? 8 : 5) === 0 && e >= 2) {
-                    if (z === 'H' || z === 'T') fx('legcone', this.x + dr * 22, cy - 2, dr, 84, 0);
-                    else if (z === 'UG' || z === 'UA') fx('legcone', this.x + dr * 6, cy - 10, 1, 96, Math.PI / 2);
-                    else if (z === 'DA') fx('legcone', this.x + dr * 4, cy + 14, 1, 96, -Math.PI / 2);
-                    else if (z === 'DG') fx('legcone', this.x + dr * 40, cy + hh * 0.35, 1, 70, -Math.PI / 2);
-                }
             }
         }
         if (this.zLeap && e >= sw.a - 1 && !(this.attackHeld && sw.chargeable && this.grounded && this.zv !== 'T')) {
@@ -1413,7 +1404,13 @@ class Fighter {
         if (gfo && isAlive(gfo) && Math.abs(gfo.x - this.x) < sw.w * 0.9 + gfo.width / 2 && Math.abs(gfo.y - this.y) < sw.h * 1.2 + gfo.height / 2) {
             const hb = this.activeHitbox; hb.x = gfo.x; hb.y = gfo.y; hb.w = Math.max(hb.w, gfo.width + 12); hb.h = Math.max(hb.h, gfo.height + 12);
         }
-        if (st && st.twin) { const W = this.width || 44, Hh = this.height || 68, o = W * 1.5, sd = this.swing.d || 1; this.activeHitbox.rects = [{ x: this.x - o, y: this.y, w: W, h: Hh }, { x: this.x + o, y: this.y, w: W, h: Hh }]; this.activeHitbox.w = W * 4; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = this.y; }
+        if (st && st.twin) {
+            const bw = this.width || 44, bh = this.height || 68, sd = this.swing.d || 1;
+            if (this.char === 'driller') {         // the pillars of green light: wider and taller with a grown drill, standing on the floor under him
+                const W = bw * dm, Hh = bh * 1.6 * dm, o = bw * (1 + 0.5 * dm), cy = this.y + bh / 2 - Hh / 2;
+                this.activeHitbox.rects = [{ x: this.x - o, y: cy, w: W, h: Hh }, { x: this.x + o, y: cy, w: W, h: Hh }]; this.activeHitbox.w = (o + W / 2) * 2; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = cy;
+            } else { const W = bw, Hh = bh, o = W * 1.5; this.activeHitbox.rects = [{ x: this.x - o, y: this.y, w: W, h: Hh }, { x: this.x + o, y: this.y, w: W, h: Hh }]; this.activeHitbox.w = W * 4; this.activeHitbox.h = Hh; this.activeHitbox.x = this.x; this.activeHitbox.y = this.y; }
+        }
         if (sw.type === 'J') this.setMove('J', 2);            // J only counters while its swing is live
     }
 
@@ -1779,7 +1776,7 @@ class Fighter {
                 if (x.t <= sp.frames + 1 && this.sx === x) { for (const v of V) { if (v.stocks <= 0) { V.delete(v); continue; } if (!v._hp) { v.vx = 0; v.vy = 0; v.hitstun = Math.max(v.hitstun, 12); } } }
                 else {                                            // the dash is over: every held foe flies in a calculated arc to where the Driller stopped
                     const T = 26, g = WORLD.gravity;
-                    for (const v of V) { if (v.stocks <= 0) continue; v._hp = null; v.vx = (this.x - v.x) / T; v.vy = (this.y - v.y) / T - 0.5 * g * (T + 1); v.hitstun = T + 8; v.grounded = false; v.slamT = 0; }
+                    for (const v of V) { if (v.stocks <= 0) continue; v._hp = null; const ks = v._upCaught || v.sprawl || v._sprawl || v.slamT > 0 || v._slamD ? 0.3 : 1; v.vx = (this.x - v.x) * ks / T; v.vy = (this.y - v.y) * ks / T - 0.5 * g * (T + 1); v.hitstun = T + 8; v.grounded = false; v.slamT = 0; }
                     V.clear();
                 }
             }
@@ -4889,7 +4886,11 @@ function launch(attacker, defender, hb) {
     if (attacker && attacker !== defender && DMG_MULT[attacker.char] && hb.damage) hb = { ...hb, damage: hb.damage * DMG_MULT[attacker.char] };      // balance pass
     if (attacker && attacker !== defender && !hb.finisher && hb.damage > 26) hb = { ...hb, damage: 26 };          // no single hit deals more than 26%
     if (attacker && attacker !== defender && attacker._edgeBoost && attacker.cloakT > 0 && hb.damage) { hb = { ...hb, damage: hb.damage * 1.5 }; attacker._edgeBoost = false; }      // Umbra: the hit after a re-backstab inside the cloak
-    if (defender && (defender._upEsc > 0 || defender._arcT > 0 || defender.sprawl || defender._sprawl) && attacker !== defender && !hb.arc) { hb = { ...hb, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; defender._arcT = 0; defender._upG = 14; }       // caught by Piercing the Heavens: every other hit knocks him back at half strength, and in any direction (the forced arc no longer overrides it)
+    const wasLying = !!(defender && attacker !== defender && (defender.sprawl || defender.clashStunTimer > 0));       // a foe lying stunned used to have his sideways knockback wiped every frame (only the upward part worked): a hit now ends the stun and the knockback applies in full
+    if (defender && attacker !== defender && !hb.arc && (defender._upCaught || defender._cgT > 0 || defender.sprawl || defender._sprawl || defender.slamT > 0 || defender._slamD)) {       // caught by Piercing the Heavens, driven down or left sprawled: every other hit knocks him back at 0.3x, in any direction (the forced arc, the slam and the sprawl no longer override it)
+        hb = { ...hb, bkb: (hb.bkb || 0) * 0.3, kbg: (hb.kbg || 0) * 0.3 }; defender._arcT = 0; defender.slamT = 0; defender._slamD = 0; defender._upG = 14; defender._cgT = 36;
+    }
+    if (wasLying && !hb.arc) { defender.clashStunTimer = 0; defender.sprawl = 0; }
     if (attacker && attacker !== defender && attacker.bleedT > 0) hb = { ...hb, damage: (hb.damage || 0) * 0.5, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; // bleeding fighters deal 50% less damage and knockback
     if (attacker && attacker !== defender) {                          // COMBO LIMIT (everyone): hits inside a 1.5 s window stack; from the 4th the knockback grows,
         if (defender.comboT <= 0) defender.comboN = 0;                // from the 5th any stun turns into knockback, and the 6th is a big finisher that breaks the combo
@@ -4930,7 +4931,7 @@ function launch(attacker, defender, hb) {
         return;
     }
     if (hb.carry && defender && attacker !== defender && !defender._drCarry) defender._drCarry = { by: attacker, up: hb.angle < -1.2 && hb.angle > -1.9, down: hb.angle > 1.2 && hb.angle < 1.9 };      // Driller (in the air): the foe stays on the drill
-    if (hb.arc && defender && attacker !== defender) { defender._arcT = 34; defender._arcVx = hb.arc; defender._upEsc = 1; }
+    if (hb.arc && defender && attacker !== defender) { defender._arcT = 34; defender._arcVx = hb.arc; defender._upEsc = 1; defender._upCaught = true; }
     if (hb.dshv && defender && attacker !== defender) { (attacker._dshVic = attacker._dshVic || new Set()).add(defender); }
     if (hb.attach && defender && attacker !== defender) { const ddx = defender.x - attacker.x, ddy = defender.y - attacker.y, dd = Math.hypot(ddx, ddy) || 1, spd = spec('driller', 'DG'), TR = 1520 * spd.w * 0.9 * 1.15; defender._dsAtt = { by: attacker, t: 0, dx: ddx / dd, dy: ddy / dd, r: Math.min(dd, TR), R: TR, ext: attacker.sx && attacker.sx.k === 'pound' ? Math.max(0, spd.windup - attacker.sx.t) : 0, y0: 0, gy: 0 }; defender.vx = defender.vy = 0; defender.hitstun = 40; defender.grounded = false; }
     else if (hb.slam && defender && attacker !== defender) defender.slamT = hb.slam;                    // Driller: launched foes are driven straight down after this many frames
@@ -6074,8 +6075,14 @@ function warmEffects() {
     try {
         const far = -9000;
         fx('drillstorm', far, far, 200, 8, 0); fx('drillbit', far, far, 1, 0, 'fin'); fx('drillbit', far, far, 1, 0, 'ghost'); fx('drillbit', far, far, 1, 0, 'x');
-        fx('drillrings', far, far, 0, 1); fx('ringbreak', far, far, 0, 0); fx('beam', far, far, 100, 0, 20); fx('trail', far, far, 0, 1, 'x'); fx('gust', far, far, 40, 1, 'x'); fx('legcone', far, far, 1, 80, 0); fx('gbeam', far, far, 100, 40);
-        setTimeout(() => { try { const v = window.__cbgView; if (v && v.renderer) v.renderer.compile(v.scene, v.camera); } catch (e) {} }, 250);
+        fx('drillrings', far, far, 0, 1); fx('ringbreak', far, far, 0, 0); fx('beam', far, far, 100, 0, 20); fx('trail', far, far, 0, 1, 'x'); fx('gust', far, far, 40, 1, 'x'); fx('gbeam', far, far, 100, 40); fx('hit', far, far, 20, 0); fx('hit', far, far, 30, 1.2); fx('explosion', far, far, 20, 0.2, 'drill'); fx('killcam', far, far, 0, 1, 1); createParticles(far, far, '#ffffff', 4);
+        setTimeout(() => {
+            try {
+                const v = window.__cbgView; if (!v || !v.renderer) return;
+                const hid = []; v.scene.traverse((o) => { if (o.visible === false) { hid.push(o); o.visible = true; } });       // programs of hidden effects (the drill's wind, the kick's wind, ...) are built now, not mid-fight (a first-use shader compile freezes a phone for a moment)
+                v.renderer.compile(v.scene, v.camera); for (const o of hid) o.visible = false;
+            } catch (e) {}
+        }, 250);
     } catch (e) {}
 }
 function startMatchSequence(mode, cfg) {

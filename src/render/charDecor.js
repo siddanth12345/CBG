@@ -168,7 +168,7 @@ const BUILD = {
         const aura = new THREE.Mesh(new THREE.ConeGeometry(7.4, 30, 12), glowMat('#f59e0b', 1.2, 0.22)); aura.position.y = 14; dr.add(aura); tint.push(aura.material);
         const wind = new THREE.Group(); dr.add(wind);                                                                          // one wind that winds round the bit in a helix; it speeds up as the charge grows
         { const pts = []; for (let i = 0; i <= 36; i++) { const k = i / 36, a = k * Math.PI * 5, r = 8.4 - k * 6; pts.push(new THREE.Vector3(Math.cos(a) * r, 2 + k * 25, Math.sin(a) * r)); }
-          const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.55, 5, false), glowMat('#fde68a', 1.8, 0.0)); wind.add(tube); tint.push(tube.material); wind.visible = false; m.decor.wind = wind; m.decor.windMat = tube.material; }
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 1.05, 6, false), glowMat('#fde68a', 1.8, 0.0)); wind.add(tube); tint.push(tube.material); wind.visible = false; m.decor.wind = wind; m.decor.windMat = tube.material; }
         m.decor.drillTint = tint;
         dr.scale.setScalar(2); m.decor.drill = dr;      // twice the size by default (twice again at the end of his Side-F uppercut)
         m.decor.spin.push({ g: dr, ax: 'y', sp: 9 });
