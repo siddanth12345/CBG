@@ -123,7 +123,7 @@ export class View {
             this.camDist = 0;
             this.applyTheme();
             this.applyQuality();
-            for (const g of this.stage.rocks) g.visible = this.inMatch !== false;
+            for (const g of this.stage.rocks) g.visible = this.inMatch !== false && !lowGfx();
         }
         fighters.forEach((f, i) => {
             const m = this.models[i];
@@ -201,7 +201,7 @@ export class View {
             this.dl.intensity = 40; this.#darkLight(m);
         } else {
             for (const l of [this.hemi, this.key, this.rim]) if (l._i != null) l.intensity = l._i;
-            if (st.decor) st.decor.visible = true; for (const g of st.rocks) g.visible = this.inMatch !== false;
+            if (st.decor) st.decor.visible = true; for (const g of st.rocks) g.visible = this.inMatch !== false && !lowGfx();
             if (this.dl) this.dl.intensity = 0;
             this.applyTheme(); this.applyQuality();
         }
@@ -235,6 +235,7 @@ export class View {
             const n = st.stars.userData.fullCount || st.stars.geometry.attributes.position.count;
             st.stars.geometry.setDrawRange(0, low ? Math.max(1, Math.floor(n * 0.5)) : n);
         }
+        for (const g of st.rocks || []) g.visible = this.inMatch !== false && !low;
         const list = st.details || [];
         const inMatch = this.inMatch !== false;
         for (let i = 0; i < list.length; i++) {
@@ -242,7 +243,7 @@ export class View {
             if (o === st.stars) continue;                         // stars use drawRange
             // menu already hides rocks; only budget small details
             if (o.userData && o.userData.detail) {
-                o.visible = inMatch && (!low || (i % 2 === 0));
+                o.visible = inMatch && !low;                          // Low: none of the dark floating rocks / islands / small details behind the arena
             }
         }
     }
@@ -553,7 +554,7 @@ export class View {
         const inMatch = S.gameState !== 'start' || !!S.demo;
         if (inMatch !== this.inMatch) {
             this.inMatch = inMatch;
-            for (const g of this.stage.rocks) g.visible = inMatch;
+            for (const g of this.stage.rocks) g.visible = inMatch && !lowGfx();
             this.stage.stars.material.opacity = inMatch ? 0.95 : 0.6;
             this.applyQuality();
             for (const m of this.models) m.root.visible = inMatch;

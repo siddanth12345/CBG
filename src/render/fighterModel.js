@@ -505,8 +505,8 @@ export class FighterModel {
             const blue = ch >= 0.95, wv = this.decor.wind, wk = Math.max(ch, evo, thr * 0.9, dsh * 0.9, f.char === 'driller' && f.attackTimer > 0 && f.zv ? 0.9 : 0);
             if (f.char === 'driller') {                                                    // the same helix of wind winds round both legs during the drop kick
                 if (!this._lw) {
-                    const pts = []; for (let i = 0; i <= 36; i++) { const k = i / 36, ang = k * Math.PI * 5, r = 6.4 - k * 1.6; pts.push(new THREE.Vector3(Math.cos(ang) * r, -1 - k * 23, Math.sin(ang) * r)); }
-                    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 0.95, 6, false), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fde68a').multiplyScalar(1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+                    const pts = []; for (let i = 0; i <= 36; i++) { const k = i / 36, ang = k * Math.PI * 5, r = 12.6 - k * 9; pts.push(new THREE.Vector3(Math.cos(ang) * r, -1 - k * 23, Math.sin(ang) * r)); }
+                    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 1.6, 6, false), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#fde68a').multiplyScalar(1.6), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
                     this._lw = [this.legR.hip, this.legL.hip].map((h) => { const g = new THREE.Group(); g.add(new THREE.Mesh(geo, mat)); g.visible = false; h.add(g); return g; }); this._lwMat = mat;
                 }
                 const kk = f.zv === 'K' && f.attackTimer > 0 && !(f.fin) ? 1 : 0;

@@ -4888,9 +4888,10 @@ function launch(attacker, defender, hb) {
     if (attacker && attacker !== defender && attacker._edgeBoost && attacker.cloakT > 0 && hb.damage) { hb = { ...hb, damage: hb.damage * 1.5 }; attacker._edgeBoost = false; }      // Umbra: the hit after a re-backstab inside the cloak
     const wasLying = !!(defender && attacker !== defender && (defender.sprawl || defender.clashStunTimer > 0));       // a foe lying stunned used to have his sideways knockback wiped every frame (only the upward part worked): a hit now ends the stun and the knockback applies in full
     if (defender && attacker !== defender && !hb.arc && (defender._upCaught || defender._cgT > 0 || defender.sprawl || defender._sprawl || defender.slamT > 0 || defender._slamD)) {       // caught by Piercing the Heavens, driven down or left sprawled: every other hit knocks him back at 0.3x, in any direction (the forced arc, the slam and the sprawl no longer override it)
-        hb = { ...hb, bkb: (hb.bkb || 0) * 0.3, kbg: (hb.kbg || 0) * 0.3 }; defender._arcT = 0; defender.slamT = 0; defender._slamD = 0; defender._upG = 14; defender._cgT = 36;
+        defender._k03 = true; defender._arcT = 0; defender.slamT = 0; defender._slamD = 0; defender._upG = 14; defender._cgT = 36;
     }
     if (wasLying && !hb.arc) { defender.clashStunTimer = 0; defender.sprawl = 0; }
+    const K03 = defender && defender._k03 ? 0.3 : 1; if (defender) defender._k03 = false;       // the 0.3x is applied to the FINAL launch too (combo-limit bonuses, fixed-velocity and pull hits used to bring it back)
     if (attacker && attacker !== defender && attacker.bleedT > 0) hb = { ...hb, damage: (hb.damage || 0) * 0.5, bkb: (hb.bkb || 0) * 0.5, kbg: (hb.kbg || 0) * 0.5 }; // bleeding fighters deal 50% less damage and knockback
     if (attacker && attacker !== defender) {                          // COMBO LIMIT (everyone): hits inside a 1.5 s window stack; from the 4th the knockback grows,
         if (defender.comboT <= 0) defender.comboN = 0;                // from the 5th any stun turns into knockback, and the 6th is a big finisher that breaks the combo
@@ -4998,7 +4999,7 @@ function launch(attacker, defender, hb) {
     if (hb.pull) {                                          // Whirlpool / Bubble: drag them toward the centre
         const px = hb.px !== undefined ? hb.px : hb.x, py = hb.py !== undefined ? hb.py : hb.y;
         const dx = px - defender.x, dy = py - defender.y, d = Math.hypot(dx, dy) || 1;
-        const pv = Math.min(hb.pull, d * 0.5);                  // a very strong pull still stops at the centre
+        const pv = Math.min(hb.pull, d * 0.5) * K03;                  // a very strong pull still stops at the centre
         defender.vx = dx / d * pv; defender.vy = dy / d * pv - 1;
         defender.hitstun = 22; defender.grounded = false;
         S.screenShake = Math.max(S.screenShake, 6); audio.playHit(false);
@@ -5007,8 +5008,8 @@ function launch(attacker, defender, hb) {
     }
 
     if (hb.fixed) {                                         // Spiral's chained hits keep the victim in the whirlwind
-        defender.vx = hb.fixed.vx;
-        defender.vy = hb.fixed.vy;
+        defender.vx = hb.fixed.vx * K03;
+        defender.vy = hb.fixed.vy * K03;
         defender.hitstun = hb.fixed.hitstun;
         defender.grounded = false;
         if (hb.cmb) comboHit(attacker, defender, hb);
@@ -5022,7 +5023,7 @@ function launch(attacker, defender, hb) {
 
     const effectiveDamage = defender.damage / 2;
     const percentFactor = (effectiveDamage / 10) + (effectiveDamage * (hb.kbDmg ?? hb.damage) / 20);
-    const kbForce = ((percentFactor * hb.kbg) + hb.bkb) * charOf(defender.char).kb * (S.instantBlow ? 7 : 1) * (S.sudden ? 2 : 1) * (S.race && S.match && S.match.race ? 1.5 : 1) * (defender.damage > 200 ? 1.3 : 1);      // sudden death: 2x knockback; Instant Final Blow practice: 7x
+    const kbForce = ((percentFactor * hb.kbg) + hb.bkb) * charOf(defender.char).kb * (S.instantBlow ? 7 : 1) * (S.sudden ? 2 : 1) * (S.race && S.match && S.match.race ? 1.5 : 1) * (defender.damage > 200 ? 1.3 : 1) * K03;      // sudden death: 2x knockback; Instant Final Blow practice: 7x
 
     defender.vx = Math.cos(hb.angle) * kbForce * 0.85;
     defender.vy = Math.sin(hb.angle) * kbForce * 0.85;
@@ -6076,11 +6077,13 @@ function warmEffects() {
         const far = -9000;
         fx('drillstorm', far, far, 200, 8, 0); fx('drillbit', far, far, 1, 0, 'fin'); fx('drillbit', far, far, 1, 0, 'ghost'); fx('drillbit', far, far, 1, 0, 'x');
         fx('drillrings', far, far, 0, 1); fx('ringbreak', far, far, 0, 0); fx('beam', far, far, 100, 0, 20); fx('trail', far, far, 0, 1, 'x'); fx('gust', far, far, 40, 1, 'x'); fx('gbeam', far, far, 100, 40); fx('hit', far, far, 20, 0); fx('hit', far, far, 30, 1.2); fx('explosion', far, far, 20, 0.2, 'drill'); fx('killcam', far, far, 0, 1, 1); createParticles(far, far, '#ffffff', 4);
+        for (const ty of ['blink', 'block', 'bubble', 'bulwark', 'burn', 'card', 'clash', 'core', 'counter', 'cross', 'crusher', 'drillball', 'drop', 'ember', 'flame', 'gale', 'grab', 'heal', 'helix', 'kick', 'lspiral', 'meteor', 'orangetrail', 'pickup', 'pillar', 'pool', 'quake', 'rocket', 'rockspire', 'sigil', 'spiral', 'stomp', 'terra', 'tide', 'twister', 'ktwister', 'umbra', 'volt', 'wave', 'whirlpool', 'zephyr', 'zigzag']) fx(ty, far, far, 60, 1, 0);       // every effect once, so no shader is first built in the middle of a fight
         setTimeout(() => {
             try {
                 const v = window.__cbgView; if (!v || !v.renderer) return;
                 const hid = []; v.scene.traverse((o) => { if (o.visible === false) { hid.push(o); o.visible = true; } });       // programs of hidden effects (the drill's wind, the kick's wind, ...) are built now, not mid-fight (a first-use shader compile freezes a phone for a moment)
                 v.renderer.compile(v.scene, v.camera); for (const o of hid) o.visible = false;
+                setTimeout(() => { try { fxClearAll(); } catch (e) {} }, 400);
             } catch (e) {}
         }, 250);
     } catch (e) {}
