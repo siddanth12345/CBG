@@ -228,6 +228,17 @@ export class View {
     }
 
     /** Low: keep half of small background details (stars, extra clouds, small islands). Big Horizon features stay. */
+    keepAlive() {          // three.js drops a shader program when the last material using it is disposed, so every effect that faded out and freed its material made the next one recompile (the random mid-fight hitch). Permanent never-disposed twins of each material in use keep every program alive.
+        const grp = new THREE.Group(), seen = new Set(), geo = new THREE.PlaneGeometry(0.01, 0.01); this.__anch = grp;
+        this.scene.traverse((o) => {
+            if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.material || Array.isArray(o.material) || o.__anchor) return;
+            const m = o.material, key = m.type + '|' + (m.isShaderMaterial ? m.vertexShader.length + ':' + m.fragmentShader.length : '') + '|' + m.side + '|' + m.vertexColors + '|' + m.fog + '|' + !!m.map + '|' + !!m.alphaMap + '|' + m.flatShading + '|' + m.toneMapped + '|' + m.transparent + '|' + m.blending;
+            if (seen.has(key)) return; seen.add(key);
+            try { const mesh = new THREE.Mesh(geo, m.clone()); mesh.__anchor = true; mesh.frustumCulled = false; mesh.position.set(0, -99999, 0); grp.add(mesh); } catch (e) {}
+        });
+        this.scene.add(grp);
+    }
+
     applyMapDetail() {
         const low = lowGfx();
         const st = this.stage; if (!st) return;

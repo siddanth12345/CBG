@@ -2854,7 +2854,7 @@ class Fighter {
 
     executeGrabDash(targetWorldX, targetWorldY) {
         if (this.heldItem && !this.actionBlocked()) return throwHeldItem(this, targetWorldX, targetWorldY);   // aimed grab with an item = throw it
-        if (this._mcd > 0) return false;
+        if (this.char === 'driller' && this.zv === 'UA' && (this.attackTimer > 0 || this._mcd > 0) && this.swing && !this.hitstun) { this.attackTimer = 0; this.swing = null; this.activeHitbox = null; this.actionLock = 0; this.zLeap = 0; }       // grab cancels the air uppercut (and its cooldown never blocks a grab)
         if (!(this.canGrab || this._dashUsed) || this.actionBlocked()) return false;      // the dashed grab is once per landing; the weak no-dash air grabs after it can be repeated
 
         const dx = targetWorldX - this.x;
@@ -6082,6 +6082,7 @@ function warmEffects() {
             try {
                 const v = window.__cbgView; if (!v || !v.renderer) return;
                 const hid = []; v.scene.traverse((o) => { if (o.visible === false) { hid.push(o); o.visible = true; } });       // programs of hidden effects (the drill's wind, the kick's wind, ...) are built now, not mid-fight (a first-use shader compile freezes a phone for a moment)
+                if (!v.__anch && v.keepAlive) v.keepAlive();
                 v.renderer.compile(v.scene, v.camera); for (const o of hid) o.visible = false;
                 setTimeout(() => { try { fxClearAll(); } catch (e) {} }, 400);
             } catch (e) {}
